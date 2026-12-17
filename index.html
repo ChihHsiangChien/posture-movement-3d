@@ -1,0 +1,474 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>搬重物姿勢 3D 互動模擬器</title>
+<style>
+  :root { color-scheme: dark; --panel: rgba(24,22,19,.92); --line: #4a4034; --text: #f5efe4; --muted: #cbbfa9; --accent: #f0b429; --red: #ef3b2d; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; font-family: "Noto Sans TC", "PingFang TC", system-ui, sans-serif; background: radial-gradient(circle at 35% 25%, #3a342b, #141210 68%); color: var(--text); }
+  #app { display: grid; grid-template-columns: minmax(0, 1fr) 330px; height: 100dvh; }
+  #stage { position: relative; min-width: 0; min-height: 0; }
+  canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+  #title { position: absolute; left: 18px; top: 16px; pointer-events: none; text-shadow: 0 2px 12px #000; }
+  #title h1 { margin: 0; font-size: clamp(22px, 3vw, 36px); letter-spacing: .02em; }
+  #title p { margin: 5px 0 0; color: var(--muted); font-size: 15px; }
+  #status { position: absolute; left: 18px; bottom: 16px; max-width: min(560px, calc(100% - 36px)); padding: 10px 13px; border: 1px solid var(--line); border-radius: 12px; background: rgba(20,18,15,.82); color: var(--muted); font-size: 14px; line-height: 1.45; }
+  aside { overflow-y: auto; padding: 16px; background: var(--panel); border-left: 1px solid var(--line); }
+  h2 { margin: 16px 0 9px; font-size: 16px; }
+  h2:first-child { margin-top: 0; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .grid.three { grid-template-columns: repeat(3, 1fr); }
+  button, select { min-height: 46px; border: 1px solid var(--line); border-radius: 11px; background: #2b261f; color: var(--text); font: inherit; font-size: 15px; cursor: pointer; }
+  button:hover, select:hover { border-color: var(--accent); }
+  button[aria-pressed="true"] { background: var(--accent); color: #211806; border-color: var(--accent); font-weight: 700; }
+  button.wide { width: 100%; }
+  label { display: block; margin: 12px 0 5px; color: var(--muted); font-size: 14px; }
+  input[type="range"] { width: 100%; min-height: 34px; accent-color: var(--accent); }
+  select { width: 100%; padding: 0 10px; }
+  .toggles { display: grid; gap: 8px; }
+  .toggles button { text-align: left; padding: 0 13px; }
+  #info { padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: #211d17; line-height: 1.55; font-size: 14px; }
+  #info strong { color: var(--accent); font-size: 17px; }
+  .legend { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; color: var(--muted); font-size: 13px; }
+  .dot { display: inline-block; width: 11px; height: 11px; border-radius: 50%; margin-right: 7px; vertical-align: -1px; }
+  .note { color: var(--muted); font-size: 12.5px; line-height: 1.55; }
+  @media (max-width: 820px) {
+    #app { grid-template-rows: minmax(0, 1fr) 46dvh; grid-template-columns: 1fr; }
+    aside { border-left: 0; border-top: 1px solid var(--line); }
+    #title { left: 12px; top: 10px; }
+    #status { display: none; }
+  }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "./vendor/three.module.js",
+  "three/addons/": "./vendor/addons/"
+} }
+</script>
+</head>
+<body>
+<div id="app">
+  <main id="stage">
+    <div id="title"><h1>搬重物姿勢 3D</h1><p>拖曳旋轉・雙指／滾輪縮放・點選脊椎逐節高亮</p></div>
+    <div id="status">正在載入 Blender GLB 模型…</div>
+  </main>
+  <aside>
+    <h2>動作</h2>
+    <div class="grid" id="modes">
+      <button data-mode="SquatLift" aria-pressed="true">深蹲搬箱</button>
+      <button data-mode="Deadlift" aria-pressed="false">硬舉</button>
+      <button data-mode="WrongLift" aria-pressed="false">錯誤彎腰</button>
+      <button data-mode="SitToStand" aria-pressed="false">坐姿起身</button>
+      <button data-mode="OverheadLift" aria-pressed="false">過頭舉箱</button>
+      <button data-mode="OneHandCarry" aria-pressed="false">單手提桶</button>
+    </div>
+    <label for="scrub">動作進度 <span id="timeLabel">2.0 秒</span></label>
+    <input id="scrub" type="range" min="0" max="5" step="0.01" value="2">
+    <div class="grid">
+      <button id="play">暫停</button>
+      <button id="restart">回到起點</button>
+    </div>
+    <label for="speed">播放速度 <span id="speedLabel">1.0×</span></label>
+    <input id="speed" type="range" min="0.3" max="1.8" step="0.1" value="1">
+
+    <h2>動作微調</h2>
+    <p class="note" style="margin:0 0 4px">滑桿即時疊加在目前動作上（預設 0＝原動作）。調好後按「匯出參數」，把 JSON 貼回給助理即可精確重現。</p>
+    <label for="tweakTrunk">軀幹前傾偏移 <span id="tweakTrunkLabel">0°</span></label>
+    <input id="tweakTrunk" type="range" min="-15" max="15" step="0.5" value="0">
+    <label for="tweakCurve">脊椎彎曲偏移 <span id="tweakCurveLabel">0°</span></label>
+    <input id="tweakCurve" type="range" min="-10" max="10" step="0.5" value="0">
+    <label for="tweakHip">髖部高度偏移 <span id="tweakHipLabel">0 cm</span></label>
+    <input id="tweakHip" type="range" min="-8" max="8" step="0.5" value="0">
+    <label for="tweakLoad">負重距離偏移 <span id="tweakLoadLabel">0 cm</span></label>
+    <input id="tweakLoad" type="range" min="-15" max="15" step="1" value="0">
+    <div class="grid">
+      <button id="tweakReset">微調歸零</button>
+      <button id="tweakExport">匯出參數</button>
+    </div>
+    <textarea id="tweakJson" readonly rows="6" placeholder="按「匯出參數」後，JSON 會顯示在這裡，可複製貼回給助理。"
+      style="width:100%;margin-top:8px;border:1px solid var(--line);border-radius:11px;background:#211d17;color:var(--text);font:12.5px/1.5 ui-monospace,monospace;padding:10px"></textarea>
+
+    <h2>視角</h2>
+    <div class="grid" id="views">
+      <button data-view="side">側面</button>
+      <button data-view="front">正面</button>
+      <button data-view="perspective">45 度</button>
+      <button data-view="top">俯視</button>
+    </div>
+    <button id="rotate" class="wide" aria-pressed="false" style="margin-top:8px">自動旋轉</button>
+
+    <h2>解剖圖層</h2>
+    <div class="toggles">
+      <button data-layer="muscle" aria-pressed="false">肌肉層</button>
+      <button data-layer="nerve" aria-pressed="false">神經／脊髓層</button>
+      <button data-layer="ribs" aria-pressed="true">肋骨</button>
+      <button data-layer="line" aria-pressed="true">紅色中立線（體表後側三點）</button>
+      <button data-layer="arrow" aria-pressed="true">髖部發力箭頭</button>
+    </div>
+
+    <h2>逐節脊椎</h2>
+    <select id="vertebra"></select>
+    <div id="info" style="margin-top:9px"><strong>點選一節脊椎</strong><br>可直接點 3D 模型，或用上方選單選 L5–C1。</div>
+
+    <h2>顏色圖例</h2>
+    <div class="legend">
+      <span><i class="dot" style="background:#e0c9a3"></i>腰椎 L1–L5</span>
+      <span><i class="dot" style="background:#dec7a6"></i>胸椎 T1–T12</span>
+      <span><i class="dot" style="background:#dcc9ad"></i>頸椎 C1–C7</span>
+      <span><i class="dot" style="background:#8c9eae"></i>椎間盤</span>
+      <span><i class="dot" style="background:#b81f1f"></i>肌肉</span>
+      <span><i class="dot" style="background:#f7b500"></i>神經</span>
+    </div>
+    <p class="note">骨骼與肌肉網格來自 BodyParts3D（© The Database Center for Life Science，CC BY 4.0），在 Blender 逐節綁定後匯出 GLB；同一套動作參數可回 Blender 輸出短片。教學模型，不是醫療診斷工具。</p>
+  </aside>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+const stage = document.getElementById('stage');
+const status = document.getElementById('status');
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+stage.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(0x171410, 6, 12);
+const camera = new THREE.PerspectiveCamera(42, 1, 0.05, 50);
+camera.position.set(2.55, 1.45, 2.3);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 0.88, 0);
+controls.enableDamping = true;
+controls.minDistance = 1.15;
+controls.maxDistance = 7;
+controls.maxPolarAngle = Math.PI * 0.55;
+
+scene.add(new THREE.HemisphereLight(0xfff2dd, 0x2b241c, 1.7));
+const key = new THREE.DirectionalLight(0xfff0d8, 3.2);
+key.position.set(2.8, 4.2, 2.4);
+key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048);
+scene.add(key);
+const fill = new THREE.DirectionalLight(0xbdd7ff, 1.15);
+fill.position.set(-3, 2, -2);
+scene.add(fill);
+
+const ground = new THREE.Mesh(
+  new THREE.CircleGeometry(2.5, 64),
+  new THREE.MeshStandardMaterial({ color: 0x2a251f, roughness: 0.95 })
+);
+ground.rotation.x = -Math.PI / 2;
+ground.receiveShadow = true;
+scene.add(ground);
+const grid = new THREE.GridHelper(4.6, 23, 0x6b5b43, 0x3d352a);
+grid.position.y = 0.002;
+scene.add(grid);
+
+const modeInfo = {
+  SquatLift: ['深蹲搬箱', '髖與膝同步伸展，箱子貼近身體，脊椎接近紅色中立線。'],
+  Deadlift: ['硬舉／髖鉸鏈', '髖部向後、膝彎較少，壺鈴沿腿上升，脊椎維持中立。'],
+  WrongLift: ['錯誤彎腰', '腿接近伸直、脊椎逐節彎曲；體表後側三點紅線（枕骨→胸椎→薦骨）在胸椎處折角，與彎曲脊椎對照。'],
+  SitToStand: ['坐姿起身', '坐在椅面、軀幹先前傾把重心移到腳上，再髖膝伸展站直；手輕扶大腿。'],
+  OverheadLift: ['過頭舉箱', '箱子從腰高舉到頭頂上方，脊椎維持中立，手臂伸直在頭兩側托住箱底。'],
+  OneHandCarry: ['單手提桶', '右手單側提壺鈴：下蹲髖鉸鏈加側彎去拿，站起後軀幹輕微向左代償，交錯站姿像行走中。']
+};
+const propModes = {
+  LoadBox: ['SquatLift', 'WrongLift', 'OverheadLift'],
+  Kettlebell: ['Deadlift', 'OneHandCarry'],
+  Chair: ['SitToStand']
+};
+const vertebraNames = [
+  ...Array.from({length:5}, (_,i)=>`L${5-i}`),
+  ...Array.from({length:12}, (_,i)=>`T${12-i}`),
+  ...Array.from({length:7}, (_,i)=>`C${7-i}`)
+];
+const select = document.getElementById('vertebra');
+select.innerHTML = '<option value="">選擇一節脊椎…</option>' + vertebraNames.map(n => {
+  const region = n[0] === 'L' ? '腰椎' : n[0] === 'T' ? '胸椎' : '頸椎';
+  return `<option value="${n}">${n}・${region}</option>`;
+}).join('');
+
+let model = null, mixer = null, actions = [], clipsByMode = {};
+let currentMode = 'SquatLift', playing = true, scrubbing = false;
+let highlighted = null, highlightedMaterial = null;
+const layers = { muscle:false, nerve:false, ribs:true, line:true, arrow:true };
+const clock = new THREE.Clock();
+// --- pose tweaks (additive offsets applied after the animation mixer) ---
+const tweaks = { trunkDeg: 0, curveDeg: 0, hipCm: 0, loadCm: 0 };
+let spineBones = [], pelvisBone = null, propNodes = [];
+const _q = new THREE.Quaternion(), _axisX = new THREE.Vector3(1, 0, 0);
+function collectBones() {
+  spineBones = []; pelvisBone = null; propNodes = [];
+  if (!model) return;
+  const byName = {};
+  model.traverse(obj => { byName[obj.name] = obj; });
+  spineBones = vertebraNames.slice().reverse().map(n => byName[n]).filter(Boolean); // L5..C1
+  pelvisBone = byName['Pelvis'] || null;
+  propNodes = ['Skeleton_LoadBox', 'Skeleton_Kettlebell'].map(n => byName[n]).filter(Boolean);
+}
+function applyTweaks() {
+  if (!model) return;
+  const n = spineBones.length;
+  if (n && (tweaks.trunkDeg || tweaks.curveDeg)) {
+    // Curve weights peak mid-spine; normalised so the total added bend
+    // equals curveDeg, on top of the uniform trunk lean.
+    const weights = spineBones.map((_, i) => Math.sin(Math.PI * (i + 0.5) / n));
+    const wSum = weights.reduce((a, b) => a + b, 0);
+    spineBones.forEach((bone, i) => {
+      const deg = tweaks.trunkDeg / n + tweaks.curveDeg * weights[i] / wSum;
+      _q.setFromAxisAngle(_axisX, THREE.MathUtils.degToRad(-deg)); // +deg = lean forward
+      bone.quaternion.multiply(_q);
+    });
+  }
+  if (pelvisBone && tweaks.hipCm) pelvisBone.position.y += tweaks.hipCm / 100;
+  if (tweaks.loadCm) {
+    // Character forward is -Z in glTF space; hands do not follow (note in UI export).
+    for (const prop of propNodes) if (prop.visible) prop.position.z -= tweaks.loadCm / 100;
+  }
+}
+function tweakJsonText() {
+  return JSON.stringify({
+    mode: currentMode,
+    timeSeconds: Number((actions[0]?.time || 0).toFixed(2)),
+    tweaks: { trunkDeg: tweaks.trunkDeg, curveDeg: tweaks.curveDeg,
+              hipCm: tweaks.hipCm, loadDistanceCm: tweaks.loadCm }
+  }, null, 2);
+}
+
+function resize() {
+  const w = stage.clientWidth, h = stage.clientHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize);
+resize();
+
+function nodeKind(name) {
+  if (name.includes('_Muscle_')) return 'muscle';
+  if (name.includes('_Nerve_')) return 'nerve';
+  if (/_Rib_[LR]$/.test(name)) return 'ribs';
+  if (name.includes('NeutralLine')) return 'line';
+  if (name.includes('HipForceArrow')) return 'arrow';
+  return null;
+}
+function applyLayers() {
+  if (!model) return;
+  model.traverse(obj => {
+    const kind = nodeKind(obj.name || '');
+    if (kind) obj.visible = layers[kind] && !(kind === 'arrow' && currentMode === 'WrongLift');
+    for (const [prop, modes] of Object.entries(propModes)) {
+      if (obj.name.includes(prop)) obj.visible = modes.includes(currentMode);
+    }
+  });
+}
+function setMode(mode, keepTime = true) {
+  currentMode = mode;
+  document.querySelectorAll('#modes button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
+  const oldTime = actions[0]?.time || 2;
+  actions.forEach(a => a.stop());
+  actions = (clipsByMode[mode] || []).map(clip => {
+    const action = mixer.clipAction(clip);
+    action.reset();
+    action.setLoop(THREE.LoopRepeat, Infinity);
+    action.time = keepTime ? Math.min(oldTime, clip.duration) : 0;
+    action.paused = !playing;
+    action.play();
+    return action;
+  });
+  applyLayers();
+  status.textContent = `${modeInfo[mode][0]}：${modeInfo[mode][1]}`;
+}
+function setTime(seconds) {
+  actions.forEach(a => { a.time = Math.min(seconds, a.getClip().duration); });
+  mixer?.update(0);
+  document.getElementById('timeLabel').textContent = `${seconds.toFixed(1)} 秒`;
+}
+function clearHighlight() {
+  if (highlighted) highlighted.forEach(({mesh, material}) => mesh.material = material);
+  highlighted = null; highlightedMaterial = null;
+}
+function highlightVertebra(code) {
+  clearHighlight();
+  if (!model || !code) return;
+  let found = null;
+  model.traverse(obj => { if (!found && obj.name === `Skeleton_${code}_Vertebra`) found = obj; });
+  if (!found) { console.warn('Vertebra not found', code); return; }
+  highlighted = [];
+  found.traverse(obj => {
+    if (!obj.isMesh) return;
+    highlighted.push({mesh: obj, material: obj.material});
+    const mat = obj.material.clone();
+    if ('emissive' in mat) { mat.emissive = new THREE.Color(0xff8a00); mat.emissiveIntensity = 0.95; }
+    obj.material = mat;
+  });
+  select.value = code;
+  const region = code[0] === 'L' ? '腰椎' : code[0] === 'T' ? '胸椎' : '頸椎';
+  const note = code[0] === 'L' ? '承受較大負荷；搬重物時觀察它是否偏離紅色中立線。'
+    : code[0] === 'T' ? '與肋骨相連；錯誤彎腰時整段胸椎會形成明顯弧度。'
+    : '支撐頭部；錯誤姿勢常伴隨頭頸前垂。';
+  document.getElementById('info').innerHTML = `<strong>${code}・${region}</strong><br>${note}`;
+}
+
+const viewPositions = {
+  side: [3.45, 1.05, 0.05], front: [0, 1.08, 3.65],
+  perspective: [2.55, 1.72, 2.65], top: [0.01, 4.4, 0.65]
+};
+new GLTFLoader().load('exports/spine_lifting_3d.glb', gltf => {
+  model = gltf.scene;
+  // Blender character faces +Y; glTF Y-up conversion leaves it facing -Z in Three.js.
+  model.rotation.y = Math.PI;
+  model.traverse(obj => {
+    if (obj.isMesh) { obj.castShadow = true; obj.receiveShadow = true; }
+  });
+  scene.add(model);
+  collectBones();
+  mixer = new THREE.AnimationMixer(model);
+  for (const clip of gltf.animations) {
+    const mode = Object.keys(modeInfo).find(m => clip.name.startsWith(m));
+    if (mode) (clipsByMode[mode] ||= []).push(clip);
+  }
+  console.log('GLB animations', gltf.animations.map(c => c.name));
+  const params = new URLSearchParams(location.search);
+  const initialMode = Object.keys(modeInfo).includes(params.get('mode')) ? params.get('mode') : 'SquatLift';
+  if (params.get('playing') === '0') {
+    playing = false;
+    document.getElementById('play').textContent = '播放';
+  }
+  for (const layer of (params.get('layers') || '').split(',').filter(Boolean)) {
+    if (layer in layers) {
+      layers[layer] = true;
+      document.querySelector(`[data-layer="${layer}"]`)?.setAttribute('aria-pressed', 'true');
+    }
+  }
+  for (const [param, key, inputId, labelId, unit] of [
+      ['trunk', 'trunkDeg', 'tweakTrunk', 'tweakTrunkLabel', '°'],
+      ['curve', 'curveDeg', 'tweakCurve', 'tweakCurveLabel', '°'],
+      ['hip', 'hipCm', 'tweakHip', 'tweakHipLabel', ' cm'],
+      ['load', 'loadCm', 'tweakLoad', 'tweakLoadLabel', ' cm']]) {
+    const v = Number(params.get(param));
+    if (params.has(param) && Number.isFinite(v)) {
+      tweaks[key] = v;
+      document.getElementById(inputId).value = v;
+      document.getElementById(labelId).textContent = `${v}${unit}`;
+    }
+  }
+  setMode(initialMode, false);
+  const initialTime = Number(params.get('t') ?? 2);
+  scrub.value = Number.isFinite(initialTime) ? initialTime : 2;
+  setTime(Number(scrub.value));
+  applyLayers();
+  if (params.get('vertebra')) highlightVertebra(params.get('vertebra'));
+  const view = params.get('view');
+  if (view && viewPositions[view]) camera.position.set(...viewPositions[view]);
+  status.textContent = '模型已載入：六組動作可切換（深蹲、硬舉、錯誤彎腰、坐姿起身、過頭舉箱、單手提桶），肌肉與神經層預設關閉。';
+}, undefined, error => {
+  console.error(error);
+  status.textContent = '模型載入失敗。若直接以 file:// 開啟，請改用本機伺服器或已部署的網頁版。';
+});
+
+document.querySelectorAll('#modes button').forEach(btn => btn.addEventListener('click', () => setMode(btn.dataset.mode)));
+const scrub = document.getElementById('scrub');
+scrub.addEventListener('input', () => { scrubbing = true; setTime(Number(scrub.value)); });
+scrub.addEventListener('change', () => scrubbing = false);
+document.getElementById('play').addEventListener('click', e => {
+  playing = !playing;
+  actions.forEach(a => a.paused = !playing);
+  e.currentTarget.textContent = playing ? '暫停' : '播放';
+});
+document.getElementById('restart').addEventListener('click', () => { scrub.value = 0; setTime(0); });
+document.getElementById('speed').addEventListener('input', e => {
+  const speed = Number(e.target.value);
+  document.getElementById('speedLabel').textContent = `${speed.toFixed(1)}×`;
+  if (mixer) mixer.timeScale = speed;
+});
+for (const [inputId, key, labelId, unit] of [
+    ['tweakTrunk', 'trunkDeg', 'tweakTrunkLabel', '°'],
+    ['tweakCurve', 'curveDeg', 'tweakCurveLabel', '°'],
+    ['tweakHip', 'hipCm', 'tweakHipLabel', ' cm'],
+    ['tweakLoad', 'loadCm', 'tweakLoadLabel', ' cm']]) {
+  document.getElementById(inputId).addEventListener('input', e => {
+    tweaks[key] = Number(e.target.value);
+    document.getElementById(labelId).textContent = `${e.target.value}${unit}`;
+  });
+}
+document.getElementById('tweakReset').addEventListener('click', () => {
+  for (const key of Object.keys(tweaks)) tweaks[key] = 0;
+  for (const [inputId, labelId, unit] of [
+      ['tweakTrunk', 'tweakTrunkLabel', '°'], ['tweakCurve', 'tweakCurveLabel', '°'],
+      ['tweakHip', 'tweakHipLabel', ' cm'], ['tweakLoad', 'tweakLoadLabel', ' cm']]) {
+    document.getElementById(inputId).value = 0;
+    document.getElementById(labelId).textContent = `0${unit}`;
+  }
+});
+document.getElementById('tweakExport').addEventListener('click', async () => {
+  const box = document.getElementById('tweakJson');
+  box.value = tweakJsonText();
+  box.select();
+  try { await navigator.clipboard.writeText(box.value); } catch (e) { /* manual copy */ }
+});
+let cameraTween = null;
+document.querySelectorAll('#views button').forEach(btn => btn.addEventListener('click', () => {
+  cameraTween = {
+    from: camera.position.clone(),
+    to: new THREE.Vector3(...viewPositions[btn.dataset.view]),
+    start: performance.now(), duration: 650
+  };
+}));
+document.getElementById('rotate').addEventListener('click', e => {
+  controls.autoRotate = !controls.autoRotate;
+  controls.autoRotateSpeed = 1.4;
+  e.currentTarget.setAttribute('aria-pressed', String(controls.autoRotate));
+});
+document.querySelectorAll('[data-layer]').forEach(btn => btn.addEventListener('click', () => {
+  const layer = btn.dataset.layer;
+  layers[layer] = !layers[layer];
+  btn.setAttribute('aria-pressed', String(layers[layer]));
+  applyLayers();
+}));
+select.addEventListener('change', () => highlightVertebra(select.value));
+
+const raycaster = new THREE.Raycaster();
+const pointer = new THREE.Vector2();
+let downAt = null;
+renderer.domElement.addEventListener('pointerdown', e => downAt = [e.clientX, e.clientY]);
+renderer.domElement.addEventListener('pointerup', e => {
+  if (!model || !downAt || Math.hypot(e.clientX-downAt[0], e.clientY-downAt[1]) > 6) return;
+  const rect = renderer.domElement.getBoundingClientRect();
+  pointer.x = ((e.clientX-rect.left)/rect.width)*2-1;
+  pointer.y = -((e.clientY-rect.top)/rect.height)*2+1;
+  raycaster.setFromCamera(pointer, camera);
+  const hit = raycaster.intersectObject(model, true).find(h => /_(L[1-5]|T(?:[1-9]|1[0-2])|C[1-7])_Vertebra/.test(h.object.name));
+  if (hit) highlightVertebra(hit.object.name.match(/_(L[1-5]|T(?:[1-9]|1[0-2])|C[1-7])_Vertebra/)[1]);
+});
+
+function animate() {
+  requestAnimationFrame(animate);
+  const delta = clock.getDelta();
+  if (mixer) {
+    mixer.update(playing && !scrubbing ? delta : 0);
+    applyTweaks();
+    if (playing && !scrubbing) {
+      const t = actions[0]?.time || 0;
+      scrub.value = t;
+      document.getElementById('timeLabel').textContent = `${t.toFixed(1)} 秒`;
+    }
+  }
+  if (cameraTween) {
+    const u = Math.min(1, (performance.now()-cameraTween.start)/cameraTween.duration);
+    const eased = 1 - Math.pow(1-u, 3);
+    camera.position.lerpVectors(cameraTween.from, cameraTween.to, eased);
+    if (u >= 1) cameraTween = null;
+  }
+  controls.update();
+  renderer.render(scene, camera);
+}
+animate();
+</script>
+</body>
+</html>

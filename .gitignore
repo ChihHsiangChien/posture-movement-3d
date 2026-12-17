@@ -1,0 +1,5 @@
+*.blend
+*.blend1
+source/
+archive-v1-stylized/
+__pycache__/

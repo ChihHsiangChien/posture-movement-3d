@@ -1,0 +1,790 @@
+"""Realistic v2: BodyParts3D anatomical meshes rigged with the shared
+lifting-motion parameters. Geometry: BodyParts3D, (c) The Database Center
+for Life Science, CC BY 4.0. See ../ATTRIBUTION.md.
+Run: blender --background --python build_realistic_v2.py
+"""
+import bpy, csv, importlib.util, json, math, os, zipfile
+from collections import defaultdict
+from mathutils import Matrix, Vector
+
+ROOT = os.path.expanduser("~/workspace/blender/spine-lifting-3d")
+SRC = os.path.join(ROOT, "source", "bodyparts3d")
+RENDER_DIR = os.path.join(ROOT, "renders")
+EXPORT_DIR = os.path.join(ROOT, "exports")
+
+spec = importlib.util.spec_from_file_location(
+    "v1", os.path.join(ROOT, "scripts", "build_spine_lifting_3d.py"))
+v1 = importlib.util.module_from_spec(spec); spec.loader.exec_module(v1)
+MAT = v1.MAT
+
+# ---------------------------------------------------------------- source data
+def load_index(txt):
+    idx = defaultdict(list)
+    with open(os.path.join(SRC, txt), encoding="utf-8") as fh:
+        for row in csv.DictReader(fh, delimiter="\t"):
+            idx[row["name"]].append(row["element file id"])
+    return idx
+
+PARTOF = load_index("partof_element_parts.txt")
+ISA = load_index("isa_element_parts.txt")
+ZIPS = {
+    "partof": zipfile.ZipFile(os.path.join(SRC, "partof_BP3D_4.0_obj_99.zip")),
+    "isa": zipfile.ZipFile(os.path.join(SRC, "isa_BP3D_4.0_obj_99.zip")),
+}
+ZIP_DIR = {"partof": "partof_BP3D_4.0_obj_99", "isa": "isa_BP3D_4.0_obj_99"}
+
+def to_blender(v):
+    # Source: millimetres, left side +X, anterior -Y, up +Z, feet below 0.
+    # Blender character: left side -X, anterior +Y, spine centred near y=0.
+    return Vector((-v[0] / 1000.0, -v[1] / 1000.0 - 0.055, v[2] / 1000.0 + 0.070))
+
+_mesh_cache = {}
+def element_mesh(archive, fid):
+    key = (archive, fid)
+    if key in _mesh_cache:
+        return _mesh_cache[key]
+    text = ZIPS[archive].read(f"{ZIP_DIR[archive]}/{fid}.obj").decode("utf-8", "ignore")
+    verts, faces = [], []
+    for line in text.splitlines():
+        if line.startswith("v "):
+            verts.append(to_blender(tuple(map(float, line.split()[1:4]))))
+        elif line.startswith("f "):
+            idx = [int(p.split("/")[0]) - 1 for p in line.split()[1:]]
+            for i in range(1, len(idx) - 1):
+                faces.append((idx[0], idx[i], idx[i + 1]))
+    _mesh_cache[key] = (verts, faces)
+    return verts, faces
+
+def concept_mesh(archive, name):
+    index = PARTOF if archive == "partof" else ISA
+    if name not in index:
+        print("MISSING_CONCEPT", archive, name); return [], []
+    verts, faces = [], []
+    for fid in index[name]:
+        v, f = element_mesh(archive, fid)
+        base = len(verts); verts.extend(v)
+        faces.extend(tuple(i + base for i in face) for face in f)
+    return verts, faces
+
+# ------------------------------------------------------------------- rig rest
+SPINE_NAMES = v1.SPINE_NAMES
+# Vertebral centroids measured from the BodyParts3D meshes (y_src, z_src mm).
+CENTROIDS = [
+    (-55, 934), (-64, 964), (-68, 991), (-68, 1019), (-63, 1046),      # L5-L1
+    (-55, 1078), (-46, 1107), (-38, 1134), (-33, 1164), (-29, 1190),   # T12-T8
+    (-26, 1219), (-26, 1247), (-29, 1275), (-35, 1301), (-44, 1325),   # T7-T3
+    (-55, 1347), (-60, 1362),                                           # T2-T1
+    (-67, 1379), (-72, 1392), (-72, 1406), (-72, 1421), (-68, 1435),   # C7-C3
+    (-69, 1452), (-68, 1471),                                           # C2-C1
+]
+CENT = [Vector((0, -y / 1000.0 - 0.055, z / 1000.0 + 0.070)) for y, z in CENTROIDS]
+SPINE_PTS = [CENT[0] - (CENT[1] - CENT[0]) / 2]
+SPINE_PTS += [(CENT[i] + CENT[i + 1]) / 2 for i in range(23)]
+SPINE_PTS.append(CENT[-1] + (CENT[-1] - CENT[-2]) / 2)
+
+def rest_joints(offset):
+    o = Vector(offset)
+    joints = {"Pelvis": (o + Vector((0, 0, 0.890)), o + SPINE_PTS[0], None)}
+    parent = "Pelvis"
+    for i, name in enumerate(SPINE_NAMES):
+        joints[name] = (o + SPINE_PTS[i], o + SPINE_PTS[i + 1], parent); parent = name
+    joints["Head"] = (o + SPINE_PTS[-1], o + SPINE_PTS[-1] + Vector((0, 0.010, 0.190)), "C1")
+    for side, sx in (("L", -1), ("R", 1)):
+        shoulder = o + Vector((sx * 0.185, 0.020, 1.380))
+        elbow = o + Vector((sx * 0.225, 0.010, 1.090))
+        wrist = o + Vector((sx * 0.250, 0.035, 0.870))
+        joints[f"UpperArm_{side}"] = (shoulder, elbow, "T1")
+        joints[f"Forearm_{side}"] = (elbow, wrist, f"UpperArm_{side}")
+        joints[f"Hand_{side}"] = (wrist, o + Vector((sx * 0.275, 0.075, 0.720)), f"Forearm_{side}")
+        hip = o + Vector((sx * 0.095, 0.000, 0.890))
+        knee = o + Vector((sx * 0.085, 0.035, 0.440))
+        ankle = o + Vector((sx * 0.075, 0.025, 0.075))
+        joints[f"Thigh_{side}"] = (hip, knee, "Pelvis")
+        joints[f"Shin_{side}"] = (knee, ankle, f"Thigh_{side}")
+        joints[f"Foot_{side}"] = (ankle, o + Vector((sx * 0.085, 0.200, 0.035)), f"Shin_{side}")
+    return joints
+
+def build_armature(collection, prefix, offset):
+    joints = rest_joints(offset)
+    data = bpy.data.armatures.new(prefix + "_ArmatureData")
+    arm = bpy.data.objects.new(prefix + "_Armature", data)
+    v1.link_obj(arm, collection)
+    bpy.context.view_layer.objects.active = arm; arm.select_set(True)
+    bpy.ops.object.mode_set(mode='EDIT')
+    edit = {}
+    for name, (head, tail, parent) in joints.items():
+        eb = data.edit_bones.new(name)
+        eb.head, eb.tail, eb.use_connect = head, tail, False
+        eb.matrix = v1.orientation_matrix(head, tail - head)
+        eb.head, eb.tail = head, tail
+        if parent: eb.parent = edit[parent]
+        edit[name] = eb
+    bpy.ops.object.mode_set(mode='OBJECT')
+    data.display_type = 'STICK'
+    for pb in arm.pose.bones: pb.rotation_mode = 'QUATERNION'
+    return arm, joints
+
+# ------------------------------------------------------------- mesh placement
+def add_mesh(collection, name, verts, faces, mat, arm, bone, joints, offset,
+             decimate=0.0, hidden=False):
+    if not verts or not faces:
+        print("EMPTY_MESH", name); return None
+    head, tail, _ = joints[bone]
+    rest = v1.orientation_matrix(head, tail - head)
+    inv = rest.inverted()
+    local = [tuple(inv @ (Vector(offset) + v)) for v in verts]
+    mesh = bpy.data.meshes.new(name + "Mesh")
+    mesh.from_pydata(local, [], faces); mesh.update()
+    obj = bpy.data.objects.new(name, mesh)
+    v1.link_obj(obj, collection)
+    if mat: mesh.materials.append(mat)
+    for poly in mesh.polygons: poly.use_smooth = True
+    if decimate:
+        mod = obj.modifiers.new("Decimate", 'DECIMATE'); mod.ratio = decimate
+        bpy.context.view_layer.objects.active = obj
+        bpy.ops.object.modifier_apply(modifier=mod.name)
+    v1.parent_to_bone(obj, arm, bone)
+    if hidden: obj.hide_viewport = obj.hide_render = True
+    return obj
+
+def add_concept(collection, name, archive, concept, mat, arm, bone, joints,
+                offset, decimate=0.0, hidden=False):
+    verts, faces = concept_mesh(archive, concept)
+    return add_mesh(collection, name, verts, faces, mat, arm, bone, joints,
+                    offset, decimate, hidden)
+
+def add_sliced(collection, name, archive, concept, mat, arm, joints, offset,
+               bands, decimate=0.0, hidden=True):
+    """Split a long trunk muscle/cord into z-bands, each rigidly following
+    the nearest vertebra so it bends with the spine instead of staying rigid.
+    bands: list of (z_min, z_max, bone)."""
+    verts, faces = concept_mesh(archive, concept)
+    made = []
+    for z0, z1, bone in bands:
+        keep = [f for f in faces
+                if z0 <= sum(verts[i].z for i in f) / 3.0 < z1]
+        if not keep: continue
+        used = sorted({i for f in keep for i in f})
+        remap = {old: new for new, old in enumerate(used)}
+        obj = add_mesh(collection, f"{name}_{bone}", [verts[i] for i in used],
+                       [tuple(remap[i] for i in f) for f in keep], mat, arm,
+                       bone, joints, offset, decimate, hidden)
+        if obj: made.append(obj)
+    return made
+
+VERTEBRA_CONCEPTS = {
+    "L5": "fifth lumbar vertebra", "L4": "fourth lumbar vertebra",
+    "L3": "third lumbar vertebra", "L2": "second lumbar vertebra",
+    "L1": "first lumbar vertebra",
+    "T12": "twelfth thoracic vertebra", "T11": "eleventh thoracic vertebra",
+    "T10": "tenth thoracic vertebra", "T9": "ninth thoracic vertebra",
+    "T8": "eighth thoracic vertebra", "T7": "seventh thoracic vertebra",
+    "T6": "sixth thoracic vertebra", "T5": "fifth thoracic vertebra",
+    "T4": "fourth thoracic vertebra", "T3": "third thoracic vertebra",
+    "T2": "second thoracic vertebra", "T1": "first thoracic vertebra",
+    "C7": "seventh cervical vertebra", "C6": "sixth cervical vertebra",
+    "C5": "fifth cervical vertebra", "C4": "fourth cervical vertebra",
+    "C3": "third cervical vertebra", "C2": "axis", "C1": "atlas",
+}
+DISC_CONCEPTS = {
+    "L5": "fifth lumbar intervertebral symphysis",
+    "L4": "fourth lumbar intervertebral symphysis",
+    "L3": "third lumbar intervertebral symphysis",
+    "L2": "second lumbar intervertebral symphysis",
+    "L1": "first lumbar intervertebral symphysis",
+    "T11": "eleventh thoracic intervertebral symphysis",
+    "T10": "tenth thoracic intervertebral symphysis",
+    "T9": "ninth thoracic intervertebral symphysis",
+    "T8": "eighth thoracic intervertebral symphysis",
+    "T7": "seventh thoracic intervertebral symphysis",
+    "T6": "sixth thoracic intervertebral symphysis",
+    "T5": "fifth thoracic intervertebral symphysis",
+    "T4": "fourth thoracic intervertebral symphysis",
+    "T3": "third thoracic intervertebral symphysis",
+    "T2": "second thoracic intervertebral symphysis",
+    "T1": "first thoracic intervertebral symphysis",
+    "C7": "seventh cervical intervertebral symphysis",
+    "C6": "sixth cervical intervertebral symphysis",
+    "C5": "fifth cervical intervertebral symphysis",
+    "C4": "fourth cervical intervertebral symphysis",
+    "C3": "third cervical intervertebral symphysis",
+    "C2": "intervertebral disk of axis",
+}
+RIB_WORDS = ["first", "second", "third", "fourth", "fifth", "sixth",
+             "seventh", "eighth", "ninth", "tenth", "eleventh", "twelfth"]
+HAND_BONES = ["scaphoid", "lunate", "triquetral", "pisiform", "trapezium",
+              "trapezoid", "capitate", "hamate",
+              "first metacarpal bone", "second metacarpal bone",
+              "third metacarpal bone", "fourth metacarpal bone",
+              "fifth metacarpal bone"]
+FINGERS = ["thumb", "index finger", "middle finger", "ring finger", "little finger"]
+FOOT_BONES = ["calcaneus", "talus", "cuboid bone", "medial cuneiform bone",
+              "intermediate cuneiform bone", "lateral cuneiform bone",
+              "first metatarsal bone", "second metatarsal bone",
+              "third metatarsal bone", "fourth metatarsal bone",
+              "fifth metatarsal bone"]
+TOES = ["big toe", "second toe", "third toe", "fourth toe", "little toe"]
+
+def build_skeleton(collection, prefix, arm, joints, offset):
+    dec = 0.34  # web-weight; shape checked in renders
+    for name in SPINE_NAMES:
+        mat = MAT["lumbar"] if name[0] == "L" else MAT["thoracic"] if name[0] == "T" else MAT["cervical"]
+        add_concept(collection, f"{prefix}_{name}_Vertebra", "partof",
+                    VERTEBRA_CONCEPTS[name], mat, arm, name, joints, offset, dec)
+        if name in DISC_CONCEPTS:
+            add_concept(collection, f"{prefix}_{name}_Disc", "partof",
+                        DISC_CONCEPTS[name], MAT["disc"], arm, name, joints, offset, dec)
+    for i, word in enumerate(RIB_WORDS):
+        bone = f"T{i + 1}"
+        for side in ("left", "right"):
+            add_concept(collection, f"{prefix}_{bone}_Rib_{side[0].upper()}",
+                        "partof", f"{side} {word} rib", MAT["rib"], arm, bone,
+                        joints, offset, dec)
+    add_concept(collection, f"{prefix}_Sternum", "partof", "sternum",
+                MAT["bone"], arm, "T4", joints, offset, dec)
+    for side in ("left", "right"):
+        s = side[0].upper()
+        add_concept(collection, f"{prefix}_Clavicle_{s}", "partof",
+                    f"{side} clavicle", MAT["bone"], arm, "T1", joints, offset, dec)
+        add_concept(collection, f"{prefix}_Scapula_{s}", "partof",
+                    f"{side} scapula", MAT["bone"], arm, "T3", joints, offset, dec)
+        add_concept(collection, f"{prefix}_HipBone_{s}", "partof",
+                    f"{side} hip bone", MAT["pelvis"], arm, "Pelvis", joints, offset, dec)
+    add_concept(collection, f"{prefix}_Sacrum", "partof", "sacrum",
+                MAT["lumbar"], arm, "Pelvis", joints, offset, dec)
+    # Skull excluding the mandible element, then the mandible rotated
+    # closed around the TMJ (source pose has the jaw hanging open).
+    skull_v, skull_f = [], []
+    for fid in PARTOF["skull"]:
+        if fid == PARTOF["mandible"][0]:
+            continue
+        v, f = element_mesh("partof", fid)
+        base = len(skull_v); skull_v.extend(v)
+        skull_f.extend(tuple(i + base for i in face) for face in f)
+    add_mesh(collection, f"{prefix}_Skull", skull_v, skull_f, MAT["skull"],
+             arm, "Head", joints, offset, 0.28)
+    mand_v, mand_f = concept_mesh("partof", "mandible")
+    pivot = Vector((0, 0.035, 1.550)); ang = 0.22
+    ca, sa = math.cos(ang), math.sin(ang)
+    closed = []
+    for v in mand_v:
+        dy, dz = v.y - pivot.y, v.z - pivot.z
+        closed.append(Vector((v.x, pivot.y + dy * ca - dz * sa,
+                              pivot.z + dy * sa + dz * ca)))
+    add_mesh(collection, f"{prefix}_Mandible", closed, mand_f, MAT["skull"],
+             arm, "Head", joints, offset, 0.28)
+    for side in ("left", "right"):
+        s = side[0].upper()
+        add_concept(collection, f"{prefix}_UpperArm_{s}", "partof",
+                    f"{side} humerus", MAT["bone"], arm, f"UpperArm_{s}", joints, offset, dec)
+        for bone_name in ("radius", "ulna"):
+            add_concept(collection, f"{prefix}_Forearm_{s}_{bone_name}", "partof",
+                        f"{side} {bone_name}", MAT["bone"], arm, f"Forearm_{s}", joints, offset, dec)
+        hand_v, hand_f = [], []
+        concepts = [f"{side} {b}" for b in HAND_BONES]
+        concepts += [f"{part} phalanx of {side} {f}"
+                     for f in FINGERS for part in ("proximal", "middle", "distal")
+                     if not (f == "thumb" and part == "middle")]
+        for concept in concepts:
+            v, f = concept_mesh("partof", concept)
+            base = len(hand_v); hand_v.extend(v)
+            hand_f.extend(tuple(i + base for i in face) for face in f)
+        add_mesh(collection, f"{prefix}_Hand_{s}", hand_v, hand_f, MAT["bone"],
+                 arm, f"Hand_{s}", joints, offset, dec)
+        add_concept(collection, f"{prefix}_Thigh_{s}", "partof",
+                    f"{side} femur", MAT["bone"], arm, f"Thigh_{s}", joints, offset, dec)
+        add_concept(collection, f"{prefix}_Patella_{s}", "partof",
+                    f"{side} patella", MAT["bone"], arm, f"Thigh_{s}", joints, offset, dec)
+        for bone_name in ("tibia", "fibula"):
+            add_concept(collection, f"{prefix}_Shin_{s}_{bone_name}", "partof",
+                        f"{side} {bone_name}", MAT["bone"], arm, f"Shin_{s}", joints, offset, dec)
+        foot_v, foot_f = [], []
+        concepts = [f"{side} {b}" for b in FOOT_BONES]
+        concepts.append(f"navicular bone of {side} foot")
+        concepts += [f"{part} phalanx of {side} {t}"
+                     for t in TOES for part in ("proximal", "middle", "distal")
+                     if not (t == "big toe" and part == "middle")]
+        for concept in concepts:
+            v, f = concept_mesh("partof", concept)
+            base = len(foot_v); foot_v.extend(v)
+            foot_f.extend(tuple(i + base for i in face) for face in f)
+        add_mesh(collection, f"{prefix}_Foot_{s}", foot_v, foot_f, MAT["bone"],
+                 arm, f"Foot_{s}", joints, offset, dec)
+
+# (concept template with {side}, parent bone template with {s}, material key)
+MUSCLES = [
+    ("{side} gluteus maximus", "Thigh_{s}", "muscle"),
+    ("{side} gluteus medius", "Pelvis", "muscle"),
+    ("{side} gluteus minimus", "Pelvis", "muscle_dark"),
+    ("{side} iliacus", "Pelvis", "muscle_dark"),
+    ("{side} psoas major", "Pelvis", "muscle_dark"),
+    ("{side} tensor fasciae latae", "Thigh_{s}", "muscle"),
+    ("{side} sartorius", "Thigh_{s}", "muscle"),
+    ("{side} gracilis", "Thigh_{s}", "muscle_dark"),
+    ("{side} adductor longus", "Thigh_{s}", "muscle_dark"),
+    ("{side} adductor magnus", "Thigh_{s}", "muscle_dark"),
+    ("{side} pectineus", "Thigh_{s}", "muscle_dark"),
+    ("{side} rectus femoris", "Thigh_{s}", "muscle"),
+    ("{side} vastus lateralis", "Thigh_{s}", "muscle"),
+    ("{side} vastus medialis", "Thigh_{s}", "muscle"),
+    ("{side} vastus intermedius", "Thigh_{s}", "muscle_dark"),
+    ("long head of {side} biceps femoris", "Thigh_{s}", "muscle_dark"),
+    ("short head of {side} biceps femoris", "Thigh_{s}", "muscle_dark"),
+    ("{side} semitendinosus", "Thigh_{s}", "muscle_dark"),
+    ("{side} semimembranosus", "Thigh_{s}", "muscle_dark"),
+    ("lateral head of {side} gastrocnemius", "Shin_{s}", "muscle"),
+    ("medial head of {side} gastrocnemius", "Shin_{s}", "muscle"),
+    ("{side} soleus", "Shin_{s}", "muscle_dark"),
+    ("{side} tibialis anterior", "Shin_{s}", "muscle"),
+    ("{side} tibialis posterior", "Shin_{s}", "muscle_dark"),
+    ("{side} fibularis longus", "Shin_{s}", "muscle"),
+    ("{side} fibularis brevis", "Shin_{s}", "muscle_dark"),
+    ("{side} extensor digitorum longus", "Shin_{s}", "muscle"),
+    ("{side} flexor digitorum longus", "Shin_{s}", "muscle_dark"),
+    ("{side} popliteus", "Shin_{s}", "muscle_dark"),
+    ("acromial part of {side} deltoid", "UpperArm_{s}", "muscle"),
+    ("clavicular part of {side} deltoid", "UpperArm_{s}", "muscle"),
+    ("spinal part of {side} deltoid", "UpperArm_{s}", "muscle"),
+    ("long head of {side} biceps brachii", "UpperArm_{s}", "muscle"),
+    ("short head of {side} biceps brachii", "UpperArm_{s}", "muscle"),
+    ("long head of {side} triceps brachii", "UpperArm_{s}", "muscle_dark"),
+    ("lateral head of {side} triceps brachii", "UpperArm_{s}", "muscle_dark"),
+    ("medial head of {side} triceps brachii", "UpperArm_{s}", "muscle_dark"),
+    ("{side} brachialis", "UpperArm_{s}", "muscle_dark"),
+    ("{side} coracobrachialis", "UpperArm_{s}", "muscle_dark"),
+    ("{side} brachioradialis", "Forearm_{s}", "muscle"),
+    ("humeral head of {side} pronator teres", "Forearm_{s}", "muscle"),
+    ("{side} flexor carpi radialis", "Forearm_{s}", "muscle"),
+    ("humeral head of {side} flexor carpi ulnaris", "Forearm_{s}", "muscle_dark"),
+    ("{side} extensor carpi radialis longus", "Forearm_{s}", "muscle"),
+    ("{side} extensor carpi radialis brevis", "Forearm_{s}", "muscle"),
+    ("{side} extensor digitorum", "Forearm_{s}", "muscle_dark"),
+    ("{side} pectoralis minor", "T3", "muscle_dark"),
+    ("{side} serratus anterior", "T5", "muscle"),
+    ("{side} rhomboid major", "T4", "muscle_dark"),
+    ("{side} rhomboid minor", "T3", "muscle_dark"),
+    ("{side} levator scapulae", "T1", "muscle_dark"),
+    ("{side} infraspinatus muscle", "T3", "muscle"),
+    ("{side} supraspinatus", "T2", "muscle"),
+    ("{side} teres major", "T4", "muscle_dark"),
+    ("{side} teres minor", "T3", "muscle_dark"),
+    ("ascending part of {side} trapezius", "T6", "muscle"),
+    ("transverse part of {side} trapezius", "T3", "muscle"),
+    ("descending part of {side} trapezius", "C4", "muscle"),
+    ("{side} external oblique", "L2", "muscle"),
+]
+ERECTOR = ["{side} longissimus thoracis", "{side} iliocostalis lumborum",
+           "{side} iliocostalis thoracis", "{side} spinalis thoracis",
+           "{side} semispinalis thoracis", "{side} longissimus cervicis",
+           "{side} iliocostalis cervicis", "{side} semispinalis cervicis"]
+
+def spine_bands(z_lo=0.80, z_hi=1.56):
+    bands = []
+    pts = SPINE_PTS
+    for i, name in enumerate(SPINE_NAMES):
+        bands.append((pts[i].z, pts[i + 1].z, name))
+    bands[0] = (z_lo, bands[0][1], bands[0][2])
+    bands[-1] = (bands[-1][0], z_hi, bands[-1][2])
+    return bands
+
+def build_muscles_nerves(collection, prefix, arm, joints, offset):
+    for template, bone_t, mat_key in MUSCLES:
+        for side in ("left", "right"):
+            s = side[0].upper()
+            concept = template.format(side=side)
+            label = concept.replace(" ", "_").replace("-", "_")
+            add_concept(collection, f"{prefix}_Muscle_{label}", "isa", concept,
+                        MAT[mat_key], arm, bone_t.format(s=s), joints, offset,
+                        0.31, hidden=True)
+    for side in ("left", "right"):
+        add_concept(collection, f"{prefix}_Muscle_{side}_pectoralis_major",
+                    "partof", f"{side} pectoralis major", MAT["muscle"], arm,
+                    "T3", joints, offset, 0.31, hidden=True)
+    bands = spine_bands()
+    for template in ERECTOR:
+        for side in ("left", "right"):
+            concept = template.format(side=side)
+            label = concept.replace(" ", "_")
+            add_sliced(collection, f"{prefix}_Muscle_{label}", "isa", concept,
+                       MAT["muscle_dark"], arm, joints, offset, bands, 0.31)
+    build_nerves(collection, prefix, arm, joints, offset)
+
+def build_nerves(collection, prefix, arm, joints, offset):
+    # Spinal cord: real canal centreline approximated inside the vertebral
+    # canal, sliced per vertebra so it follows the curve.
+    cord_pts = []
+    for i, name in enumerate(SPINE_NAMES):
+        c = CENT[i]
+        cord_pts.append(Vector((0, c.y - 0.012, c.z)))
+    for i, name in enumerate(SPINE_NAMES):
+        a = cord_pts[i]
+        b = cord_pts[i + 1] if i + 1 < len(cord_pts) else a + Vector((0, 0, 0.02))
+        head, tail, _ = joints[name]
+        inv = v1.orientation_matrix(head, tail - head).inverted()
+        seg = v1.capsule_between(collection, f"{prefix}_Nerve_SpinalCord_{name}",
+                                 tuple(inv @ (Vector(offset) + a)),
+                                 tuple(inv @ (Vector(offset) + b)),
+                                 0.0085, MAT["cord"])
+        v1.parent_to_bone(seg, arm, name)
+        seg.hide_viewport = seg.hide_render = True
+        if name[0] in "LT":
+            for sx in (-1, 1):
+                root = v1.capsule_between(
+                    collection, f"{prefix}_Nerve_Root_{name}_{sx}",
+                    tuple(inv @ (Vector(offset) + a)),
+                    tuple(inv @ (Vector(offset) + a + Vector((sx * 0.085, 0.030, -0.018)))),
+                    0.0035, MAT["nerve"])
+                v1.parent_to_bone(root, arm, name)
+                root.hide_viewport = root.hide_render = True
+
+def build_character(collection, prefix, offset):
+    arm, joints = build_armature(collection, prefix, offset)
+    build_skeleton(collection, prefix, arm, joints, offset)
+    build_muscles_nerves(collection, prefix, arm, joints, offset)
+    box = v1.load_box_mesh(collection, prefix + "_LoadBox")
+    kettlebell = v1.kettlebell_mesh(collection, prefix + "_Kettlebell")
+    chair = v1.chair_mesh(collection, prefix + "_Chair")
+    line = v1.red_line_mesh(collection, prefix + "_NeutralLine")
+    line_b = v1.red_line_mesh(collection, prefix + "_NeutralLine_B")
+    arrow = v1.arrow_mesh(collection, prefix + "_HipForceArrow")
+    return {"prefix": prefix, "offset": Vector(offset), "armature": arm,
+            "joints": joints, "box": box, "kettlebell": kettlebell,
+            "chair": chair, "line": line, "line_b": line_b, "arrow": arrow}
+
+def copy_character(collection, prefix, offset, source):
+    """Linked-duplicate the main character (shared mesh data) for compare."""
+    arm, joints = build_armature(collection, prefix, offset)
+    src_arm = source["armature"]
+    for obj in list(src_arm.children):
+        dup = obj.copy()  # shares mesh data
+        dup.name = prefix + obj.name[len(source["prefix"]):]
+        v1.link_obj(dup, collection)
+        v1.parent_to_bone(dup, arm, obj.parent_bone)
+        dup.hide_viewport, dup.hide_render = obj.hide_viewport, obj.hide_render
+    box = v1.load_box_mesh(collection, prefix + "_LoadBox")
+    kettlebell = v1.kettlebell_mesh(collection, prefix + "_Kettlebell")
+    chair = v1.chair_mesh(collection, prefix + "_Chair")
+    line = v1.red_line_mesh(collection, prefix + "_NeutralLine")
+    line_b = v1.red_line_mesh(collection, prefix + "_NeutralLine_B")
+    arrow = v1.arrow_mesh(collection, prefix + "_HipForceArrow")
+    return {"prefix": prefix, "offset": Vector(offset), "armature": arm,
+            "joints": joints, "box": box, "kettlebell": kettlebell,
+            "chair": chair, "line": line, "line_b": line_b, "arrow": arrow}
+
+# --------------------------------------------------------------------- motion
+MODES = {
+    "SquatLift": {"load": "box", "hip0": (-0.34, 0.50), "hip1": (-0.02, 0.89),
+                  "trunk0": 55, "trunk1": 5, "curve0": 0.010, "curve1": 0.003,
+                  "neck0": 4, "neck1": 2, "load_y0": 0.27, "load_y1": 0.18, "forearm_twist": 0},
+    "Deadlift": {"load": "kettlebell", "hip0": (-0.40, 0.62), "hip1": (-0.02, 0.89),
+                 "trunk0": 65, "trunk1": 5, "curve0": 0.010, "curve1": 0.003,
+                 "neck0": 8, "neck1": 2, "load_y0": 0.26, "load_y1": 0.16, "forearm_twist": -65, "hand_twist": -75},
+    "WrongLift": {"load": "box", "hip0": (-0.28, 0.76), "hip1": (-0.02, 0.89),
+                  "trunk0": 82, "trunk1": 8, "curve0": 0.170, "curve1": 0.025,
+                  "neck0": 26, "neck1": 8, "load_y0": 0.28, "load_y1": 0.18, "forearm_twist": 0},
+    # Sit on a chair (seat top z=0.45, chair centre y=-0.24), lean forward,
+    # then stand; hands rest on thighs then hang free. No load.
+    "SitToStand": {"load": "chair", "hip0": (-0.30, 0.52), "hip1": (-0.02, 0.89),
+                   "trunk0": 38, "trunk1": 5, "curve0": 0.020, "curve1": 0.003,
+                   "neck0": 6, "neck1": 2, "load_y0": -0.24, "load_y1": -0.24,
+                   "hand_mode": "thigh_hang", "forearm_twist": -40, "hand_twist": -70},
+    # Box from waist height to overhead, spine neutral, arms end straight
+    # beside the head supporting the box bottom.
+    "OverheadLift": {"load": "box", "hip0": (-0.04, 0.86), "hip1": (-0.02, 0.89),
+                     "trunk0": 8, "trunk1": 3, "curve0": 0.005, "curve1": 0.003,
+                     "neck0": 2, "neck1": -4, "load_y0": 0.22, "load_y1": 0.02,
+                     "load_z0": 0.95, "load_z1": 1.98, "hand_mode": "overhead", "forearm_twist": 65, "hand_twist": 90},
+    # Suitcase-style one-hand kettlebell lift on the right (+X) side:
+    # hinge + lateral bend toward the load to reach it, then stand with a
+    # slight compensating lean away; feet staggered like a walking stance.
+    "OneHandCarry": {"load": "kettlebell", "hip0": (-0.30, 0.58), "hip1": (-0.02, 0.89),
+                     "trunk0": 48, "trunk1": 4, "curve0": 0.010, "curve1": 0.003,
+                     "neck0": 10, "neck1": 2, "load_y0": 0.14, "load_y1": 0.03,
+                     "load_x": 0.33, "load_z0": 0.20, "load_z1": 0.585,
+                     "lateral0": 12, "lateral1": -6, "hand_mode": "one_hand", "forearm_twist": -65, "hand_twist": -75},
+}
+TRUNK_LEN = (SPINE_PTS[-1] - SPINE_PTS[0]).length  # pelvis base to C1 top
+
+def pose_points(char, mode_name, raw_t):
+    m = MODES[mode_name]; t = v1.smoothstep(raw_t); offset = char["offset"]
+    hip_y = v1.lerp(m["hip0"][0], m["hip1"][0], t)
+    hip_z = v1.lerp(m["hip0"][1], m["hip1"][1], t)
+    trunk_deg = v1.lerp(m["trunk0"], m["trunk1"], t)
+    trunk = Vector((0, math.sin(math.radians(trunk_deg)), math.cos(math.radians(trunk_deg))))
+    pelvis_base = offset + Vector((0, hip_y, hip_z)) + trunk * 0.10
+    # Lateral (side-bend) offset: rotate upper-body points around the
+    # pelvis base in the X-Z plane; positive degrees lean toward +X (right).
+    lateral_deg = v1.lerp(m.get("lateral0", 0), m.get("lateral1", 0), t)
+    lat = math.radians(lateral_deg)
+    def side_bend(point, weight=1.0):
+        if not lat:
+            return point
+        a = lat * weight
+        rel = point - pelvis_base
+        ca, sa = math.cos(a), math.sin(a)
+        return pelvis_base + Vector((rel.x * ca + rel.z * sa, rel.y,
+                                     -rel.x * sa + rel.z * ca))
+    pelvis_factor = 0.35 if mode_name == "WrongLift" else 0.68
+    pelvis_deg = trunk_deg * pelvis_factor
+    pelvis_dir = Vector((0, math.sin(math.radians(pelvis_deg)),
+                         math.cos(math.radians(pelvis_deg))))
+    # Sacrum top follows the pelvis bone; L5 must stay seated on it even
+    # when the trunk rotates far more than the pelvis (WrongLift).
+    sacrum_top = offset + Vector((0, hip_y, hip_z)) + pelvis_dir * 0.099
+    shoulder_center = side_bend(pelvis_base + trunk * (TRUNK_LEN - 0.175))  # refined below
+    curve = v1.lerp(m["curve0"], m["curve1"], t)
+    dorsal = Vector((0, -math.cos(math.radians(trunk_deg)), math.sin(math.radians(trunk_deg))))
+    # Rest spine shape (relative offsets along the trunk) so the natural
+    # curves survive; wrong lifting adds a dorsal bow on top.
+    rest_dir = (SPINE_PTS[-1] - SPINE_PTS[0]).normalized()
+    rest_dorsal = Vector((0, -rest_dir.z, rest_dir.y))
+    spine_points = []
+    for i in range(25):
+        u = i / 24.0
+        rel = SPINE_PTS[i] - SPINE_PTS[0]
+        along = rel.dot(rest_dir) / TRUNK_LEN
+        side = rel.dot(rest_dorsal)
+        point = pelvis_base + trunk * (along * TRUNK_LEN) + dorsal * side
+        bow = curve * 4.0 * u * (1.0 - u)
+        point += dorsal * bow
+        # Blend the first third of the spine from the sacrum-anchored
+        # position to the trunk curve so L5 never separates from sacrum.
+        anchored = sacrum_top + (point - pelvis_base)
+        point = anchored.lerp(point, v1.smoothstep(u * 3.0))
+        spine_points.append(side_bend(point, u))
+    # Shoulder anchor follows the bowed/laterally-bent T1 point (where
+    # clavicle/scapula meshes sit), not the straight trunk line, so the
+    # humeral head stays in the glenoid at large trunk angles.
+    t1 = spine_points[SPINE_NAMES.index("T1")]
+    shoulder_center = t1.lerp(spine_points[SPINE_NAMES.index("T1") + 1], 0.3) - trunk * 0.045 - dorsal * 0.01
+    neck_deg = trunk_deg + v1.lerp(m["neck0"], m["neck1"], t)
+    head_dir = Vector((0, math.sin(math.radians(neck_deg)), math.cos(math.radians(neck_deg))))
+    head_top = side_bend(spine_points[-1] + head_dir * 0.19)
+    load_t = t ** 0.6 if mode_name == "OverheadLift" else t
+    # Overhead: box rises in front of the face first, only moving back
+    # over the head late, so it never clips the skull.
+    load_y_t = v1.smoothstep((t - 0.55) / 0.45) if mode_name == "OverheadLift" else load_t
+    load_y = v1.lerp(m["load_y0"], m["load_y1"], load_y_t)
+    load_x = m.get("load_x", 0)
+    chair_center = offset + Vector((0, -0.24, 0))
+    if m["load"] == "box":
+        load_center = offset + Vector((load_x, load_y,
+                                       v1.lerp(m.get("load_z0", 0.175), m.get("load_z1", 0.715), load_t)))
+        hand_y, hand_z = load_y, load_center.z - offset.z + 0.170
+    elif m["load"] == "kettlebell":
+        load_center = offset + Vector((load_x, load_y,
+                                       v1.lerp(m.get("load_z0", 0.145), m.get("load_z1", 0.675), t)))
+        hand_y, hand_z = load_y, load_center.z - offset.z + 0.195
+    else:  # chair: no hand load; prop stays on the floor behind the sitter
+        load_center = chair_center
+        hand_y, hand_z = load_y, 0.55
+    hand_mode = m.get("hand_mode", "load")
+    twists = {}
+    points = {"Pelvis": (offset + Vector((0, hip_y, hip_z)),
+                         offset + Vector((0, hip_y, hip_z)) + pelvis_dir * 0.10),
+              "Head": (spine_points[-1], head_top)}
+    for i, name in enumerate(SPINE_NAMES):
+        points[name] = (spine_points[i], spine_points[i + 1])
+    for side_name, sx in (("L", -1), ("R", 1)):
+        knee_x = 0.205 if mode_name == "SquatLift" else 0.095
+        foot_x = 0.145 if mode_name == "SquatLift" else 0.080
+        # OneHandCarry uses a staggered walking stance (left foot forward).
+        ankle_y = 0.025
+        if mode_name == "OneHandCarry":
+            ankle_y = 0.11 if side_name == "L" else -0.05
+        knee = v1.ik_2d((hip_y, hip_z), (ankle_y, 0.075), 0.452, 0.368, 1)
+        points[f"Thigh_{side_name}"] = (offset + Vector((sx * 0.095, hip_y, hip_z)),
+                                        offset + Vector((sx * knee_x, knee[0], knee[1])))
+        points[f"Shin_{side_name}"] = (offset + Vector((sx * knee_x, knee[0], knee[1])),
+                                       offset + Vector((sx * foot_x, ankle_y, 0.075)))
+        points[f"Foot_{side_name}"] = (offset + Vector((sx * foot_x, ankle_y, 0.075)),
+                                       offset + Vector((sx * (foot_x + 0.01), ankle_y + 0.175, 0.035)))
+        shoulder = shoulder_center + Vector((sx * 0.185 * math.cos(lat), 0.005,
+                                            0.010 - sx * 0.185 * math.sin(lat)))
+        # Wrist target depends on the hand mode; default grips the load.
+        if hand_mode == "thigh_hang":
+            # Hands on thighs while seated, hanging free once standing.
+            wrist = offset + Vector((sx * v1.lerp(0.20, 0.255, t),
+                                     v1.lerp(0.02, 0.035, t),
+                                     v1.lerp(0.56, 0.87, t)))
+            elbow_x = 0.235
+        elif hand_mode == "overhead":
+            # Palms under the box bottom, arms ending beside the head.
+            wrist = offset + Vector((sx * 0.20, load_y,
+                                     load_center.z - offset.z - 0.175))
+            elbow_x = 0.30
+        elif hand_mode == "one_hand" and side_name == "L":
+            wrist = offset + Vector((-0.255, v1.lerp(0.00, 0.035, t),
+                                     v1.lerp(0.60, 0.85, t)))
+            elbow_x = 0.240
+        elif hand_mode == "one_hand":  # right hand grips the kettlebell
+            wrist = offset + Vector((load_x, hand_y, hand_z))
+            elbow_x = 0.300
+        else:
+            wrist = offset + Vector((sx * 0.235, hand_y, hand_z))
+            elbow_x = 0.225
+        elbow = v1.ik_2d((shoulder.y - offset.y, shoulder.z - offset.z),
+                         (wrist.y - offset.y, wrist.z - offset.z), 0.295, 0.228, -1)
+        elbow_pt = offset + Vector((sx * elbow_x, elbow[0], elbow[1]))
+        points[f"UpperArm_{side_name}"] = (shoulder, elbow_pt)
+        points[f"Forearm_{side_name}"] = (elbow_pt, wrist)
+        # Hand direction: fingers forward under the box overhead, along
+        # the thigh when seated, hanging/gripping downward otherwise.
+        if hand_mode == "overhead":
+            hand_dir = Vector((0, 0.150, -0.010))
+        elif hand_mode == "thigh_hang":
+            hand_dir = Vector((0, v1.lerp(0.120, 0.020, t), v1.lerp(-0.080, -0.150, t)))
+        elif m["load"] == "kettlebell":
+            # Grip aligned with the forearm so the wrist stays straight.
+            hand_dir = (wrist - elbow_pt).normalized() * 0.150
+        else:
+            hand_dir = Vector((0, 0.020, -0.150))
+        points[f"Hand_{side_name}"] = (wrist - hand_dir.normalized() * 0.03, wrist + hand_dir)
+        # Pronation/supination around the forearm long axis. The param is
+        # signed for the right hand; the left hand mirrors it. A free
+        # (non-gripping) hand stays neutral.
+        twist = m.get("forearm_twist", 0) * sx
+        if hand_mode == "one_hand" and side_name == "L":
+            twist = 0
+        if hand_mode == "thigh_hang":
+            twist *= (1.0 - t)  # palms on thighs -> neutral hang
+        twists[f"Forearm_{side_name}"] = twist
+        hand_twist = m.get("hand_twist", m.get("forearm_twist", 0)) * sx
+        if hand_mode == "one_hand" and side_name == "L":
+            hand_twist = 0
+        if hand_mode == "thigh_hang":
+            hand_twist *= (1.0 - t)
+        twists[f"Hand_{side_name}"] = hand_twist
+    # Posterior three-point neutral-line anchors (surface landmarks,
+    # offset behind the body so the polyline never enters the trunk):
+    # occiput (most posterior skull point), thoracic spinous process
+    # around T7, and the posterior sacrum.
+    head_dorsal = Vector((0, -math.cos(math.radians(neck_deg)),
+                          math.sin(math.radians(neck_deg))))
+    occiput = side_bend(spine_points[-1] + head_dir * 0.07 + head_dorsal * 0.08)
+    thoracic = spine_points[SPINE_NAMES.index("T7")] + dorsal * 0.07
+    pelvis_dorsal = Vector((0, -math.cos(math.radians(pelvis_deg)),
+                            math.sin(math.radians(pelvis_deg))))
+    sacrum = (offset + Vector((0, hip_y, hip_z))
+              + pelvis_dorsal * 0.095 - pelvis_dir * 0.01)
+    return {"t": t, "points": points, "pelvis_base": pelvis_base,
+            "neutral_anchors": (occiput, thoracic, sacrum), "twists": twists,
+            "shoulder_center": shoulder_center, "trunk_dir": trunk,
+            "load_center": load_center, "chair_center": chair_center,
+            "hip": offset + Vector((0, hip_y, hip_z)), "mode": m}
+
+# Reuse v1 action/environment/export machinery with v2 motion.
+v1.MODES = MODES
+v1.pose_points = pose_points
+
+def main():
+    v1.clear_scene(); v1.make_materials()
+    # More realistic bone/muscle shading than the stylised v1 palette.
+    tweaks = {
+        "bone": (0.87, 0.80, 0.68, 1), "lumbar": (0.88, 0.79, 0.64, 1),
+        "thoracic": (0.87, 0.78, 0.65, 1), "cervical": (0.86, 0.79, 0.68, 1),
+        "rib": (0.86, 0.79, 0.66, 1), "pelvis": (0.88, 0.80, 0.66, 1),
+        "skull": (0.89, 0.82, 0.70, 1), "disc": (0.55, 0.62, 0.68, 1),
+        "muscle": (0.55, 0.16, 0.13, 1), "muscle_dark": (0.42, 0.11, 0.10, 1),
+    }
+    for key, color in tweaks.items():
+        bsdf = MAT[key].node_tree.nodes.get("Principled BSDF")
+        if bsdf:
+            bsdf.inputs["Base Color"].default_value = color
+            bsdf.inputs["Roughness"].default_value = 0.55
+    main_scene = bpy.context.scene; main_scene.name = "SpineLifting_Main"
+    main_collection = bpy.data.collections.new("Main_Character")
+    main_scene.collection.children.link(main_collection)
+    compare_collection = bpy.data.collections.new("Compare_Characters")
+    char = build_character(main_collection, "Skeleton", (0, 0, 0))
+    print("MAIN_OBJECTS", len(main_collection.all_objects))
+    main_cameras = v1.build_environment(main_collection, "Main", [
+        ("Camera_Side", (3.35, 0.05, 0.95), (0, 0.02, 0.82), 52),
+        ("Camera_Front", (0.0, 3.55, 1.00), (0, 0.0, 0.82), 52),
+        ("Camera_Perspective", (2.45, 2.65, 1.65), (0, 0.02, 0.80), 50),
+    ])
+    v1.setup_scene(main_scene, main_collection, main_cameras["Camera_Perspective"])
+    bpy.context.window.scene = main_scene
+    v1.create_actions(char)
+    compare_scene = bpy.data.scenes.new("SpineLifting_Compare")
+    compare_scene.collection.children.link(compare_collection)
+    bpy.context.window.scene = compare_scene
+    correct = copy_character(compare_collection, "Correct", (0, -0.88, 0), char)
+    wrong = copy_character(compare_collection, "Wrong", (0, 0.88, 0), char)
+    compare_cameras = v1.build_environment(compare_collection, "Compare", [
+        ("Camera_CompareSide", (4.15, 0.0, 0.98), (0, 0.0, 0.80), 46),
+        ("Camera_ComparePerspective", (3.15, 2.75, 1.70), (0, 0.0, 0.78), 46),
+    ])
+    v1.setup_scene(compare_scene, compare_collection, compare_cameras["Camera_CompareSide"])
+    bpy.context.window.scene = compare_scene
+    v1.apply_pose(correct, "SquatLift", 0.45)
+    v1.apply_pose(wrong, "WrongLift", 0.45)
+    main_scene["project"] = "Blender true-3D remake of the 2021 lifting-posture skeleton series (realistic v2)"
+    main_scene["actions"] = "SquatLift, Deadlift, WrongLift, SitToStand, OverheadLift, OneHandCarry; 121 frames at 24 fps"
+    main_scene["model_note"] = ("Anatomical meshes from BodyParts3D (CC BY 4.0), "
+                                "rigidly rigged per segment; teaching model, not clinical")
+    blend_path = os.path.join(ROOT, "spine_lifting_3d.blend")
+    bpy.context.window.scene = main_scene
+    v1.select_action_set(char, "SquatLift"); main_scene.frame_set(49)
+    bpy.ops.wm.save_as_mainfile(filepath=blend_path); print("SAVED", blend_path)
+    for mode_name, frame, camera_name, filename in [
+            ("SquatLift", 49, "Camera_Side", "squat_mid_side.png"),
+            ("SquatLift", 49, "Camera_Perspective", "squat_mid_perspective.png"),
+            ("SquatLift", 97, "Camera_Front", "squat_finish_front.png"),
+            ("Deadlift", 49, "Camera_Side", "deadlift_mid_side.png"),
+            ("WrongLift", 49, "Camera_Side", "wrong_mid_side.png"),
+            ("SitToStand", 37, "Camera_Side", "sit_to_stand_mid_side.png"),
+            ("OverheadLift", 85, "Camera_Side", "overhead_mid_side.png"),
+            ("OneHandCarry", 49, "Camera_Side", "one_hand_mid_side.png")]:
+        v1.select_action_set(char, mode_name)
+        v1.render_scene(main_scene, main_cameras[camera_name],
+                        os.path.join(RENDER_DIR, filename), frame=frame)
+    v1.render_scene(compare_scene, compare_cameras["Camera_CompareSide"],
+                    os.path.join(RENDER_DIR, "compare_side.png"), frame=1)
+    # Muscle-layer preview: unhide muscles for one render.
+    bpy.context.window.scene = main_scene
+    v1.select_action_set(char, "Deadlift"); main_scene.frame_set(49)
+    for obj in main_collection.all_objects:
+        if "_Muscle_" in obj.name or "_Nerve_" in obj.name:
+            obj.hide_render = False
+    v1.render_scene(main_scene, main_cameras["Camera_Perspective"],
+                    os.path.join(RENDER_DIR, "muscle_layer_perspective.png"), frame=49)
+    for obj in main_collection.all_objects:
+        if "_Muscle_" in obj.name or "_Nerve_" in obj.name:
+            obj.hide_render = True
+    # GLB export (same recipe as v1).
+    v1.select_action_set(char, "SquatLift"); main_scene.frame_set(49)
+    hidden_states = {o.name: o.hide_viewport for o in main_collection.all_objects}
+    for obj in main_collection.all_objects:
+        if "_Muscle_" in obj.name or "_Nerve_" in obj.name or obj.name.endswith(("Kettlebell", "Chair", "HipForceArrow")):
+            obj.hide_viewport = False; obj.hide_render = False
+    bpy.context.view_layer.update()
+    bpy.context.view_layer.objects.active = char["armature"]
+    for lc in bpy.context.view_layer.layer_collection.children:
+        if lc.collection == main_collection:
+            bpy.context.view_layer.active_layer_collection = lc
+    bpy.ops.object.select_all(action='DESELECT')
+    for obj in main_collection.all_objects:
+        if not obj.name.startswith("Main_Grid") and not obj.name.startswith("Main_Backdrop") and obj.name != "Main_Ground":
+            obj.select_set(True)
+    glb_path = os.path.join(EXPORT_DIR, "spine_lifting_3d.glb")
+    bpy.ops.export_scene.gltf(filepath=glb_path, export_format='GLB',
+        use_selection=True, export_apply=True, export_yup=True,
+        export_animations=True, export_animation_mode='NLA_TRACKS',
+        export_frame_range=False, export_force_sampling=True,
+        export_skins=True, export_morph=False)
+    print("EXPORTED", glb_path)
+    v1.fix_glb_scene_roots(glb_path)
+    with open(os.path.join(EXPORT_DIR, "motion_params.json"), "w", encoding="utf-8") as fh:
+        json.dump({"fps": 24, "frames": 121, "lift_frames": [1, 97],
+                   "model": "BodyParts3D CC BY 4.0 anatomical meshes, rigid per-segment rig",
+                   "modes": MODES}, fh, ensure_ascii=False, indent=2)
+    for obj in main_collection.all_objects:
+        obj.hide_viewport = hidden_states[obj.name]
+        if "_Muscle_" in obj.name or "_Nerve_" in obj.name:
+            obj.hide_render = True
+    bpy.ops.wm.save_as_mainfile(filepath=blend_path)
+    print("DONE", blend_path, glb_path)
+
+if __name__ == "__main__":
+    main()
