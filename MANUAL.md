@@ -3,7 +3,7 @@
 
 線上互動：https://chihhsiangchien.github.io/posture-movement-3d/
 Repo：https://github.com/ChihHsiangChien/posture-movement-3d
-（舊名 spine-lifting-3d／搬重物姿勢 3D，舊網址自動 redirect）
+（舊名 spine-lifting-3d／搬重物姿勢 3D；repo 舊網址自動 redirect，舊 Pages 網址已失效請用新網址）
 
 本手冊說明：檔案地圖、線上操作、姿勢調整、自訂動作編輯器、影片錄製、
 以及未來新動作如何加入（JSON 貼到哪裡）。教學模型，不是醫療診斷工具。

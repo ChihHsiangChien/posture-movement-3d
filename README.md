@@ -6,7 +6,7 @@
 瑜伽九組（山式／戰士一／戰士二／三角／下犬／樹式／眼鏡蛇／嬰兒／椅子），
 含滑桿與點選旋轉姿勢編輯、自訂動作編輯器、腳掌貼地解算與重心投影。
 
-**完整操作手冊見 [`MANUAL.md`](MANUAL.md)**：檔案地圖、姿勢調整（滑桿／點選旋轉／編輯器）、影片錄製、自訂動作 JSON 放哪裡、新動作如何加入。線上互動：https://chihhsiangchien.github.io/posture-movement-3d/（舊 repo 名 spine-lifting-3d，舊網址自動 redirect）
+**完整操作手冊見 [`MANUAL.md`](MANUAL.md)**：檔案地圖、姿勢調整（滑桿／點選旋轉／編輯器）、影片錄製、自訂動作 JSON 放哪裡、新動作如何加入。線上互動：https://chihhsiangchien.github.io/posture-movement-3d/（舊 repo 名 spine-lifting-3d，repo 舊網址自動 redirect、舊 Pages 網址已失效）
 
 骨骼使用 BodyParts3D 真實解剖網格（肌肉層已於 2026-12-17 依指示全部移除，保留骨骼與神經／脊髓層，避免不必要的誤會和微調）（© The Database Center for Life Science，CC BY 4.0，詳見 `ATTRIBUTION.md`），在 Blender 逐節綁定；保留原片的紅色中立棒、貼在骨盆後側的髖部發力箭頭（固定大小、錯誤彎腰時隱藏）、黃色箱子與藍色壺鈴。
 
