@@ -316,6 +316,7 @@ const TWEAK_DEFS = [
   ['loadHeight', 'loadHeightCm', 'tweakLoadHeight', 'tweakLoadHeightLabel', ' cm']];
 let spineBones = [], pelvisBone = null, propNodes = [], bonesByName = {};
 let girdleNodes = []; // scapula/clavicle meshes + rest transforms (scapular rhythm)
+let ulnaNodes = []; // ulna meshes + rest transforms (pronation counter-rotation)
 const _q = new THREE.Quaternion(), _axisX = new THREE.Vector3(1, 0, 0);
 function collectBones() {
   spineBones = []; pelvisBone = null; propNodes = [];
@@ -327,8 +328,11 @@ function collectBones() {
   pelvisBone = byName['Pelvis'] || null;
   propNodes = ['Skeleton_LoadBox', 'Skeleton_Kettlebell', 'Skeleton_Chair'].map(n => byName[n]).filter(Boolean);
   // Capture shoulder-girdle rest transforms before any animation runs.
-  girdleNodes = [];
+  girdleNodes = []; ulnaNodes = [];
   for (const side of ['L', 'R']) {
+    const ulna = byName[`Skeleton_Forearm_${side}_ulna`];
+    if (ulna) ulnaNodes.push({ node: ulna, side,
+      restPos: ulna.position.clone(), restQuat: ulna.quaternion.clone() });
     for (const kind of ['Scapula', 'Clavicle']) {
       const node = byName[`Skeleton_${kind}_${side}`];
       if (node) girdleNodes.push({ node, side, kind,
@@ -553,7 +557,30 @@ function rotateNodeAboutWorldPivot(node, pivotWorld, axisWorld, deg) {
     node.position.clone().sub(pivotParent).applyQuaternion(rotParent).negate());
   node.quaternion.copy(rotParent.multiply(node.quaternion));
 }
+function applyUlnaStabilization() {
+  // Pronation/supination is the radius rotating around a stable ulna.
+  // The forearm bone twist (slider + DesignDoll offset) would carry the
+  // ulna mesh with it, so counter-rotate the ulna about the forearm
+  // long axis by the editor-applied twist amount.
+  if (!model || !ulnaNodes.length) return;
+  for (const u of ulnaNodes) {
+    u.node.position.copy(u.restPos);
+    u.node.quaternion.copy(u.restQuat);
+    const sideSign = u.side === 'R' ? -1 : 1;
+    const offsetY = boneOffsetEulerDeg(`Forearm_${u.side}`)[1];
+    const twistDeg = sideSign * (tweaks.pronationDeg || 0) + offsetY;
+    if (!twistDeg) continue;
+    model.updateMatrixWorld(true);
+    const elbow = bonesByName[`Forearm_${u.side}`].getWorldPosition(new THREE.Vector3());
+    const wrist = bonesByName[`Hand_${u.side}`].getWorldPosition(new THREE.Vector3());
+    const axis = wrist.sub(elbow).normalize();
+    // Local +Y twist in bone space == rotation about elbow->wrist axis
+    // by the same signed angle in world space; undo it for the ulna.
+    rotateNodeAboutWorldPivot(u.node, elbow, axis, -twistDeg);
+  }
+}
 function applyScapularRhythm() {
+  applyUlnaStabilization();
   if (!model || !girdleNodes.length) return;
   for (const g of girdleNodes) {
     g.node.position.copy(g.restPos);
