@@ -472,11 +472,11 @@ scene.add(grid);
 const modeInfo = {
   SquatLift: ['深蹲搬箱', '髖與膝同步伸展，箱子貼近身體，脊椎貼近紅色中立棒。'],
   Deadlift: ['相撲硬舉', '雙腳寬站、腳尖外轉，雙手在兩腿內側握壺鈴，髖鉸鏈起身，脊椎維持中立。'],
-  WrongLift: ['錯誤彎腰', '腿接近伸直、脊椎逐節彎曲；紅色中立棒改貼腰椎／下胸椎凸點，頭部離開棒身，與彎曲脊椎對照。'],
+  WrongLift: ['錯誤彎腰', '腿接近伸直、脊椎逐節彎曲；紅棒固定貼胸椎後凸，枕骨與薦椎離開棒身兩端，與彎曲脊椎對照。'],
   SitToStand: ['坐姿起身', '坐在椅面、軀幹先前傾把重心移到腳上，再髖膝伸展站直；手輕扶大腿。'],
   GolfersLift: ['高爾夫式拾取', '單腿髖鉸鏈：右腳支撐、左腿向後伸展膝微彎，左手掌心平貼左前方椅面，支撐腳同側的右手下伸握小壺鈴把手，脊椎維持中立貼紅棒，適合拾取輕物。'],
   TechNeck: ['科技頸', '頭部前移、下頸屈曲、上頸伸展代償、圓肩；枕骨偏離紅色中立棒，頸椎負荷隨前移距離增加。滑桿可調頸屈曲（極限約 45-50°）與前移距離。'],
-  Kyphosis: ['駝背', '胸椎後凸加大（正常約 40°，駝背可達 70°+）、肩胛前引、頭前移；紅棒改貼胸椎凸點。滑桿可調後凸增加角。'],
+  Kyphosis: ['駝背', '胸椎後凸加大（正常約 40°，駝背可達 70°+）、肩胛前引、頭前移；紅棒貼胸椎後凸頂點，兩端離開枕骨與薦椎顯示偏離。滑桿可調後凸增加角。'],
   AnteriorPelvicTilt: ['骨盆前傾', '骨盆前旋、腰椎前凸加大、腹部前凸；傾角可調約 0-30°，注意腰椎小面關節壓力。'],
   PosteriorPelvicTilt: ['骨盆後傾', '骨盆後旋、腰椎屈曲變平、胸椎代償後凸；久坐駝背常見，椎間盤後側壓力增加。'],
   MountainPose: ['山式 Tadasana', '要點：雙腳併攏或與髖同寬、腳掌三點均勻承重、膝蓋朝前不鎖死、骨盆中立、脊椎向上延伸、肩膀下沉、掌心朝前。常見錯誤：重心偏腳跟／腳尖、骨盆前傾翹臀、聳肩、頭前移（對照紅棒枕骨與薦椎）。'],
@@ -1887,6 +1887,186 @@ function loadGripCheck() {
   return out;
 }
 
+
+// --- red neutral rod (2026-12-18 definition) ---
+// One straight rigid dowel anchored tangent to the thoracic kyphosis
+// apex (posterior spinous processes of T6-T8), direction following
+// the thoracic tangent, fixed length. It never passes through the
+// occiput, sacrum or spinous processes: if another point would
+// penetrate, the whole rod shifts posteriorly just enough. In a
+// neutral spine both ends sit close to occiput and sacrum; out of
+// neutral, one end moves away from its landmark, showing the
+// deviation. Recomputed every frame from the posed skeleton, so
+// sliders, custom motions and yoga poses all follow the same rule
+// (the GLB animation channel for the rod is overridden).
+const NEUTRAL_ROD = { radius: 0.0085, gap: 0.002, length: 0.72, anchorFromLower: 0.34 };
+let neutralRodState = null;
+const _rodSampleCache = new Map();
+function rodSamplePoints(mesh, maxPts) {
+  const key = mesh.name + ':' + maxPts;
+  if (!_rodSampleCache.has(key)) {
+    const pos = mesh.geometry.attributes.position;
+    const stride = Math.max(1, Math.floor(pos.count / maxPts));
+    const pts = [];
+    for (let i = 0; i < pos.count; i += stride)
+      pts.push(new THREE.Vector3().fromBufferAttribute(pos, i));
+    _rodSampleCache.set(key, pts);
+  }
+  return _rodSampleCache.get(key).map(pt => pt.clone().applyMatrix4(mesh.matrixWorld));
+}
+function rodPosteriorPoint(meshNames, posterior, lateral, midRef, latTol, maxPts = 1000) {
+  let best = null, bestScore = -Infinity;
+  for (const name of meshNames) {
+    const mesh = bonesByName[name];
+    if (!mesh?.isMesh) continue;
+    for (const pt of rodSamplePoints(mesh, maxPts)) {
+      if (Math.abs(pt.clone().sub(midRef).dot(lateral)) > latTol) continue;
+      const score = pt.dot(posterior);
+      if (score > bestScore) { bestScore = score; best = pt; }
+    }
+  }
+  return best;
+}
+function rodSegmentDistance(pt, a, b) {
+  const ab = b.clone().sub(a);
+  const u = THREE.MathUtils.clamp(pt.clone().sub(a).dot(ab) / ab.lengthSq(), 0, 1);
+  return pt.distanceTo(a.clone().addScaledVector(ab, u));
+}
+function applyNeutralRod() {
+  const rod = bonesByName['Skeleton_NeutralLine'];
+  if (!model || !rod) return;
+  model.updateMatrixWorld(true);
+  const t4 = bonesByName['T4']?.getWorldPosition(new THREE.Vector3());
+  const t7 = bonesByName['T7']?.getWorldPosition(new THREE.Vector3());
+  const t10 = bonesByName['T10']?.getWorldPosition(new THREE.Vector3());
+  const sternum = bonesByName['Skeleton_Sternum'];
+  if (!t4 || !t7 || !t10 || !sternum) return;
+  const tangent = t4.clone().sub(t10).normalize(); // up along thorax
+  const sternumPts = rodSamplePoints(sternum, 500);
+  const sternumCentre = sternumPts.reduce((a, pt) => a.add(pt), new THREE.Vector3())
+    .divideScalar(sternumPts.length);
+  let anterior = sternumCentre.sub(t7);
+  anterior.addScaledVector(tangent, -anterior.dot(tangent)).normalize();
+  const lateral = new THREE.Vector3().crossVectors(tangent, anterior).normalize();
+  anterior = new THREE.Vector3().crossVectors(lateral, tangent).normalize();
+  const posterior = anterior.clone().negate();
+  // Anchor: most posterior midline point of T6-T8 (kyphosis apex),
+  // snapped to the spinal midline laterally.
+  let anchor = rodPosteriorPoint(
+    ['Skeleton_T6_Vertebra', 'Skeleton_T7_Vertebra', 'Skeleton_T8_Vertebra'],
+    posterior, lateral, t7, 0.025, 400);
+  if (!anchor) return;
+  anchor.addScaledVector(lateral, -anchor.clone().sub(t7).dot(lateral));
+  const occiput = rodPosteriorPoint(['Skeleton_Skull'], posterior, lateral,
+    bonesByName['Head']?.getWorldPosition(new THREE.Vector3()) || t7, 0.04, 3000);
+  const sacrum = rodPosteriorPoint(['Skeleton_Sacrum'], posterior, lateral,
+    pelvisBone?.getWorldPosition(new THREE.Vector3()) || t7, 0.04, 1500);
+  // Direction follows the thoracic tangent (T4-T10 chord). The
+  // sacral top and occiput protrude slightly past a pure tangent
+  // line in this model, so a constrained tilt/offset search below
+  // keeps the rod clear of skull, sacrum and spinous processes.
+  // Guard set for the tilt/offset search: spinous-process profile
+  // point of every vertebra plus the midline strip of skull and
+  // sacrum (the rod lives in the sagittal plane). A denser set is
+  // used once at the end to report the verified clearance.
+  const guardPts = [];
+  for (const n of vertebraNames) {
+    const pt = rodPosteriorPoint([`Skeleton_${n}_Vertebra`], posterior, lateral, t7, 0.025, 400);
+    if (pt) guardPts.push({ name: `Skeleton_${n}_Vertebra`, pt });
+  }
+  for (const [name, maxPts] of [['Skeleton_Skull', 2500], ['Skeleton_Sacrum', 1000]]) {
+    const mesh = bonesByName[name];
+    if (!mesh?.isMesh) continue;
+    for (const pt of rodSamplePoints(mesh, maxPts))
+      if (Math.abs(pt.clone().sub(t7).dot(lateral)) < 0.02) guardPts.push({ name, pt });
+  }
+  if (occiput) guardPts.push({ name: 'occiput', pt: occiput });
+  if (sacrum) guardPts.push({ name: 'sacrum', pt: sacrum });
+  const baseCentre = anchor.clone().addScaledVector(posterior, NEUTRAL_ROD.radius + NEUTRAL_ROD.gap);
+  const baseDir = tangent.clone();
+  const lowerOf = (c, dir) => c.clone().addScaledVector(dir, -NEUTRAL_ROD.anchorFromLower);
+  const upperOf = (c, dir) => c.clone().addScaledVector(dir, NEUTRAL_ROD.length - NEUTRAL_ROD.anchorFromLower);
+  const clearance = (c, dir, earlyBelow = 0) => {
+    const a = lowerOf(c, dir), b = upperOf(c, dir);
+    let min = Infinity;
+    for (const g of guardPts) {
+      const d = rodSegmentDistance(g.pt, a, b);
+      if (d < min) { min = d; clearance.guardName = g.name; }
+      if (min < earlyBelow) break;
+    }
+    return min;
+  };
+  // Constrained search: stay near the apex tangent (tilt <= 10 deg,
+  // offset mostly <= 20 mm) and minimise offset + tilt + penetration.
+  // Extreme extension (cobra) cannot clear every spinous process
+  // with a straight rod of this length; the objective keeps the rod
+  // on the back instead of floating it away to chase clearance.
+  let best = null;
+  const needClear = NEUTRAL_ROD.radius + NEUTRAL_ROD.gap - 0.0005;
+  for (let tiltDeg = -10; tiltDeg <= 10; tiltDeg += 2) {
+    const dir = baseDir.clone().applyAxisAngle(lateral, THREE.MathUtils.degToRad(tiltDeg));
+    for (const shiftTry of [0, 0.004, 0.008, 0.013, 0.02, 0.028, 0.04]) {
+      const c = baseCentre.clone().addScaledVector(posterior, shiftTry);
+      const minDist = clearance(c, dir);
+      const penetration = Math.max(0, needClear - minDist);
+      const cost = shiftTry * 2 + Math.max(0, shiftTry - 0.02) * 4
+        + Math.abs(tiltDeg) * 0.0015 + penetration * 25;
+      if (!best || cost < best.cost)
+        best = { cost, centre: c, dir, shift: shiftTry, tiltDeg, minDist, guardName: clearance.guardName };
+    }
+  }
+  best.minDist = clearance(best.centre, best.dir); best.guardName = clearance.guardName;
+  // Dense verification set (all vertebrae + skull + sacrum samples).
+  let denseMin = Infinity, denseName = null;
+  {
+    const a = lowerOf(best.centre, best.dir), b = upperOf(best.centre, best.dir);
+    for (const name of ['Skeleton_Skull', 'Skeleton_Sacrum',
+        ...vertebraNames.map(n => `Skeleton_${n}_Vertebra`)]) {
+      const mesh = bonesByName[name];
+      if (!mesh?.isMesh) continue;
+      for (const pt of rodSamplePoints(mesh, name.includes('Skull') ? 2500 : name.includes('Sacrum') ? 1000 : 150)) {
+        if (Math.abs(pt.clone().sub(t7).dot(lateral)) >= 0.028) continue;
+        const d = rodSegmentDistance(pt, a, b);
+        if (d < denseMin) { denseMin = d; denseName = name; }
+      }
+    }
+  }
+  const { centre, dir, shift, minDist } = best;
+  const lower = lowerOf(centre, dir), upper = upperOf(centre, dir);
+  // Rod geometry: unit tube along local -Z from the origin, radius
+  // in local X/Y. Place origin at the lower end, -Z along dir.
+  const zAxis = dir.clone().negate();
+  const xAxis = lateral.clone();
+  const yAxis = new THREE.Vector3().crossVectors(zAxis, xAxis).normalize();
+  const xOrtho = new THREE.Vector3().crossVectors(yAxis, zAxis).normalize();
+  const world = new THREE.Matrix4().makeBasis(xOrtho, yAxis, zAxis);
+  world.setPosition(lower);
+  world.multiply(new THREE.Matrix4().makeScale(1, 1, NEUTRAL_ROD.length));
+  const parentInv = rod.parent.matrixWorld.clone().invert();
+  const local = parentInv.multiply(world);
+  local.decompose(rod.position, rod.quaternion, rod.scale);
+  rod.updateMatrixWorld(true);
+  const gapOf = pt => pt ? Math.round((rodSegmentDistance(pt, lower, upper) - NEUTRAL_ROD.radius) * 10000) / 10 : null;
+  neutralRodState = {
+    mode: currentMode,
+    anchor: anchor.toArray().map(v => Math.round(v * 1000) / 1000),
+    upperEnd: upper.toArray().map(v => Math.round(v * 1000) / 1000),
+    lowerEnd: lower.toArray().map(v => Math.round(v * 1000) / 1000),
+    occiputGapMm: gapOf(occiput), sacrumGapMm: gapOf(sacrum),
+    occiputEndMm: occiput ? Math.round(occiput.distanceTo(upper) * 10000) / 10 : null,
+    sacrumEndMm: sacrum ? Math.round(sacrum.distanceTo(lower) * 10000) / 10 : null,
+    minClearanceMm: Math.round((minDist - NEUTRAL_ROD.radius) * 10000) / 10,
+    denseClearanceMm: Math.round((denseMin - NEUTRAL_ROD.radius) * 10000) / 10, denseGuardName: denseName,
+    posteriorShiftMm: Math.round(shift * 10000) / 10, tiltDeg: best.tiltDeg, guardName: best.guardName, guardPts: guardPts.length,
+    lengthM: NEUTRAL_ROD.length,
+    occiput: occiput?.toArray().map(v => Math.round(v * 1000) / 1000),
+    sacrum: sacrum?.toArray().map(v => Math.round(v * 1000) / 1000),
+    tangent: dir.toArray().map(v => Math.round(v * 1000) / 1000),
+    posterior: posterior.toArray().map(v => Math.round(v * 1000) / 1000)
+  };
+}
+function neutralRodCheck() { applyNeutralRod(); return neutralRodState; }
+
 const PROP_ADJ_DEFS = [
   ['x', 'propAdjX', 'propAdjXLabel', ' cm'], ['y', 'propAdjY', 'propAdjYLabel', ' cm'],
   ['z', 'propAdjZ', 'propAdjZLabel', ' cm'], ['scale', 'propAdjScale', 'propAdjScaleLabel', '%'],
@@ -3027,7 +3207,7 @@ function hingeCheck() {
   return out;
 }
 window.__poseEditor = { selectBone, rotateSelectedBone, tweakJsonText, hipCheck, hingeCheck, squatCheck, wristCheck, gripPalmCheck, fingerCheck, collisionCheck, postureCheck, groundCheck, propGroundCheck, loadGripCheck, testIdempotent,
-  highlightBones, armElevationDeg, upperLimbCheck, shoulderCheck,
+  highlightBones, armElevationDeg, upperLimbCheck, shoulderCheck, neutralRodCheck,
   get selectedBoneName() { return selectedBoneName; },
   get scapAngles() { return scapAngles; }, standAtAttention, captureStandingPose };
 
@@ -3978,6 +4158,7 @@ function setTime(seconds) {
   applyGroundContact();
   applyPropAdjust();
   applyPropGround();
+  applyNeutralRod();
   document.getElementById('timeLabel').textContent = `${seconds.toFixed(1)} 秒`;
 }
 function clearHighlight() {
@@ -4085,7 +4266,7 @@ new GLTFLoader().load('exports/spine_lifting_3d.glb', gltf => {
     playing = false;
     if (activeCustom) { customTime = seconds; applyCustomPose(activeCustom, seconds);
       applyBoneOffsets(); applyAttachCurrent(); applyScapularRhythm();
-      applyPosture(); applyGroundContact(); applyPropAdjust(); applyPropGround(); }
+      applyPosture(); applyGroundContact(); applyPropAdjust(); applyPropGround(); applyNeutralRod(); }
     else setTime(seconds);
     renderer.render(scene, camera);
   };
@@ -4355,6 +4536,27 @@ new GLTFLoader().load('exports/spine_lifting_3d.glb', gltf => {
       ground: groundCheck(), posture: postureCheck() };
     document.getElementById('customJson').value = JSON.stringify(result, null, 2);
     console.log('STAND_TEST', JSON.stringify(result));
+  }
+
+  if (params.get('testNeutralRod') === '1') {
+    const rows = [];
+    for (const mode of Object.keys(modeInfo)) {
+      setMode(mode, false);
+      for (const t of [0, 1.25, 2.5, 3.75, 4.9]) {
+        setTime(t);
+        const r = neutralRodCheck();
+        rows.push({ mode, t, occiputGapMm: r.occiputGapMm, sacrumGapMm: r.sacrumGapMm,
+          occiputEndMm: r.occiputEndMm, sacrumEndMm: r.sacrumEndMm,
+          minClearanceMm: r.minClearanceMm, denseClearanceMm: r.denseClearanceMm, shiftMm: r.posteriorShiftMm, tiltDeg: r.tiltDeg });
+      }
+    }
+    standAtAttention();
+    const stand = neutralRodCheck();
+    const result = { stand, rows,
+      worstClearanceMm: Math.min(...rows.map(r => r.minClearanceMm)),
+      worstDenseClearanceMm: Math.min(...rows.map(r => r.denseClearanceMm)) };
+    document.getElementById('customJson').value = JSON.stringify(result, null, 2);
+    console.log('NEUTRAL_ROD_TEST', JSON.stringify(result));
   }
   if (params.get('testProps') === '1') {
     const pm = window.__propManager;
@@ -4962,7 +5164,7 @@ function animate() {
     camera.position.lerpVectors(cameraTween.from, cameraTween.to, eased);
     if (u >= 1) cameraTween = null;
   }
-  if (mixer) { applyScapularRhythm(); applyPosture(); applyGroundContact(); applyPropAdjust(); applyPropGround(); syncPropProxy(); }
+  if (mixer) { applyScapularRhythm(); applyPosture(); applyGroundContact(); applyPropAdjust(); applyPropGround(); syncPropProxy(); applyNeutralRod(); }
   controls.update();
   renderer.render(scene, camera);
   if (model && !window.__recordReady) window.__recordReady = true;

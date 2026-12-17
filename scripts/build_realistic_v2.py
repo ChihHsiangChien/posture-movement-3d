@@ -782,12 +782,15 @@ def pose_points(char, mode_name, raw_t):
             palm = wrist + hand_dir.normalized() * 0.100
             pick = v1.smoothstep((raw_t - 0.5) / 0.12)
             load_center = load_center.lerp(palm + Vector((0, 0.010, -0.100)), pick)
-    # Straight red neutral rod (a dowel, never bent, never inside the
-    # body): lower end rests on the posterior sacrum; the rod rotates
-    # about that point until it is tangent to the most posterior
-    # spinous process. Neutral spine: it also touches occiput and
-    # thoracic processes. Flexed spine: it rests on lower thoracic /
-    # lumbar processes and the occiput/sacrum gaps show the deviation.
+    # Straight red neutral rod (2026-12-18 definition): one rigid
+    # dowel anchored tangent to the thoracic kyphosis apex (T6-T8
+    # posterior points), direction following the thoracic tangent
+    # (T4-T10 chord), fixed length 0.72 m with the anchor 0.34 m
+    # from the lower end. Neutral spine: both ends sit close to
+    # occiput and sacrum; out of neutral one end moves away. A
+    # constrained tilt/offset search keeps it clear of the occiput,
+    # sacrum and spinous-process profile points. The viewer
+    # recomputes the same rule per frame from the posed meshes.
     head_dorsal = Vector((0, -math.cos(math.radians(neck_deg)),
                           math.sin(math.radians(neck_deg))))
     occiput = side_bend(spine_points[-1] + head_dir * 0.07 + head_dorsal * 0.08)
@@ -795,24 +798,43 @@ def pose_points(char, mode_name, raw_t):
                             math.sin(math.radians(pelvis_deg))))
     sacrum = (offset + Vector((0, hip_y, hip_z))
               + pelvis_dorsal * 0.095 - pelvis_dir * 0.01)
-    posterior = [("occiput", occiput)]
+    posterior = [("occiput", occiput), ("sacrum", sacrum)]
     for i, name in enumerate(SPINE_NAMES):
-        tangent = (spine_points[i + 1] - spine_points[i]).normalized()
-        seg_dorsal = Vector((0, -tangent.z, tangent.y))
+        tangent_i = (spine_points[i + 1] - spine_points[i]).normalized()
+        seg_dorsal = Vector((0, -tangent_i.z, tangent_i.y))
         off = 0.050 if name[0] == "L" else 0.045 if name[0] == "T" else 0.030
         posterior.append((name, (spine_points[i] + spine_points[i + 1]) / 2
                           + seg_dorsal * off))
-    def rod_theta(point):  # sagittal angle from +Z toward +Y, about sacrum
-        return math.atan2(point.y - sacrum.y, point.z - sacrum.z)
-    contact_name, contact_pt = min(posterior, key=lambda kv: rod_theta(kv[1]))
-    theta = rod_theta(contact_pt)
-    rod_dir = Vector((0, math.sin(theta), math.cos(theta)))
-    rod_normal = Vector((0, -math.cos(theta), math.sin(theta)))  # posterior
-    rod_base = sacrum + rod_normal * 0.009  # centreline offset by radius
-    rod_start = rod_base - rod_dir * 0.04
-    rod_len = max((occiput - sacrum).dot(rod_dir),
-                  (contact_pt - sacrum).dot(rod_dir)) + 0.11
-    rod_end = rod_base + rod_dir * (rod_len - 0.04)
+    idx = {n: i for i, n in enumerate(SPINE_NAMES)}
+    tangent = (spine_points[idx["T4"]] - spine_points[idx["T10"]]).normalized()
+    posterior_dir = Vector((0, -tangent.z, tangent.y)).normalized()
+    anchor_name, anchor = max(
+        (kv for kv in posterior if kv[0] in ("T6", "T7", "T8")),
+        key=lambda kv: kv[1].dot(posterior_dir))
+    rod_radius, rod_gap, rod_len, anchor_from_lower = 0.0085, 0.002, 0.72, 0.34
+    base_centre = anchor + posterior_dir * (rod_radius + rod_gap)
+    def seg_dist(pt, a, b):
+        ab = b - a
+        u = max(0.0, min(1.0, (pt - a).dot(ab) / ab.length_squared))
+        return (pt - (a + ab * u)).length
+    best = None
+    for tilt_deg in range(-10, 11, 2):
+        # Rotate tangent in the sagittal plane about the lateral axis.
+        a = math.radians(tilt_deg)
+        rod_dir = Vector((0, tangent.y * math.cos(a) - tangent.z * math.sin(a),
+                          tangent.y * math.sin(a) + tangent.z * math.cos(a))).normalized()
+        for shift in (0.0, 0.004, 0.008, 0.013, 0.020):
+            centre = base_centre + posterior_dir * shift
+            rod_start = centre - rod_dir * anchor_from_lower
+            rod_end = centre + rod_dir * (rod_len - anchor_from_lower)
+            min_dist = min(seg_dist(pt, rod_start, rod_end) for _, pt in posterior)
+            penetration = max(0.0, rod_radius + rod_gap - 0.0005 - min_dist)
+            cost = shift * 2 + abs(tilt_deg) * 0.0015 + penetration * 10
+            if best is None or cost < best[0]:
+                best = (cost, rod_start, rod_end, tilt_deg, shift, min_dist)
+    _, rod_start, rod_end, rod_tilt, rod_shift, rod_clear = best
+    contact_name = anchor_name
+    theta = math.atan2((rod_end - rod_start).y, (rod_end - rod_start).z)
     return {"t": t, "points": points, "pelvis_base": pelvis_base,
             "neutral_rod": (rod_start, rod_end, contact_name,
                             math.degrees(theta)), "twists": twists,

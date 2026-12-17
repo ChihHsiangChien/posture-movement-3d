@@ -462,8 +462,10 @@ def chair_mesh(collection, name):
 
 def red_line_mesh(collection, name):
     """Straight red neutral rod. Unit tube along +Y from the origin;
-    apply_pose orients/stretches it as one rigid dowel resting on the
-    posterior sacrum and tangent to the most posterior spinous process."""
+    apply_pose orients/stretches it as one rigid dowel anchored
+    tangent to the thoracic kyphosis apex (T6-T8), direction
+    following the thoracic tangent, fixed length; neutral ends sit
+    close to occiput and sacrum, deviation moves one end away."""
     return tube_curve(collection, name, [(0, 0, 0), (0, 0.5, 0), (0, 1, 0)], 0.0085, MAT["red"])
 
 def arrow_mesh(collection, name):
@@ -811,9 +813,9 @@ def apply_pose(char, mode_name, raw_t, frame=None, keyframe=False):
         set_object_transform(chair, pose.get("chair_center", pose["load_center"]))
         chair.rotation_mode = 'XYZ'
         chair.rotation_euler = (0, 0, math.radians(pose.get("chair_rot_z", 0)))
-    # Straight red neutral rod: one rigid dowel, sacrum contact at the
-    # bottom, tangent to the most posterior spinous process, never
-    # bent and never inside the body.
+    # Straight red neutral rod: one rigid dowel anchored tangent to
+    # the thoracic kyphosis apex, never bent, never through the
+    # occiput or sacrum (see pose_points in build_realistic_v2.py).
     rod = pose.get("neutral_rod")
     if rod:
         rod_start, rod_end = rod[0], rod[1]
