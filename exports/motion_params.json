@@ -94,7 +94,7 @@
       "hand_twist": -70
     },
     "GolfersLift": {
-      "load": "ball",
+      "load": "kettlebell",
       "hip0": [
         -0.02,
         0.89
@@ -109,17 +109,24 @@
       "curve1": 0.003,
       "neck0": 2,
       "neck1": 0,
-      "load_y0": 0.22,
-      "load_y1": 0.22,
-      "ball_pos": [
+      "load_y0": 0.24,
+      "load_y1": 0.24,
+      "kettlebell_pos": [
         0.17,
-        0.22,
-        0.035
+        0.24,
+        0.1
       ],
+      "kettlebell_scale": 0.72,
       "chair_pos": [
-        -0.5,
-        0.02,
+        -0.52,
+        0.3,
         0
+      ],
+      "chair_rot_z": -90,
+      "chair_hand": [
+        -0.42,
+        0.28,
+        0.491
       ],
       "support_side": "R",
       "rear_knee_bend_deg": 15,

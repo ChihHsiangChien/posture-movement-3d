@@ -35,6 +35,11 @@
   .legend { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; color: var(--muted); font-size: 13px; }
   .dot { display: inline-block; width: 11px; height: 11px; border-radius: 50%; margin-right: 7px; vertical-align: -1px; }
   .note { color: var(--muted); font-size: 12.5px; line-height: 1.55; }
+  details { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-top: 16px; background: #211d17; }
+  details summary { min-height: 44px; display: flex; align-items: center; font-size: 16px; font-weight: 700; cursor: pointer; }
+  input[type="text"], input[type="number"] { width: 100%; min-height: 46px; border: 1px solid var(--line); border-radius: 11px; background: #2b261f; color: var(--text); font: inherit; font-size: 15px; padding: 0 10px; }
+  .keyframe-list { display: grid; gap: 8px; margin-top: 8px; }
+  .keyframe-list button { text-align: left; padding: 0 13px; }
   @media (max-width: 820px) {
     #app { grid-template-rows: minmax(0, 1fr) 46dvh; grid-template-columns: 1fr; }
     aside { border-left: 0; border-top: 1px solid var(--line); }
@@ -113,6 +118,49 @@
       <button id="boneMirror">左右鏡像</button>
       <button id="poseReset">回復原姿勢</button>
     </div>
+
+    <details id="customEditor" open>
+      <summary>自訂動作編輯器</summary>
+      <p class="note">自己命名動作，逐個關鍵姿勢用上方滑桿＋點選肢體旋轉擺好，按「記錄此姿勢」存入時間軸。關鍵點之間自動補間播放；存檔保存在此瀏覽器，也可匯出／匯入 JSON 或分享連結。</p>
+      <label for="customName">動作名稱</label>
+      <input id="customName" type="text" placeholder="例如：農夫走路" maxlength="40">
+      <label for="customProp">道具</label>
+      <select id="customProp">
+        <option value="none">無</option>
+        <option value="box">箱子</option>
+        <option value="kettlebell">壺鈴</option>
+        <option value="chair">椅子</option>
+      </select>
+      <div class="grid three">
+        <div><label for="propOffsetX">道具左右 cm</label><input id="propOffsetX" type="number" step="1" value="0"></div>
+        <div><label for="propOffsetY">道具前後 cm</label><input id="propOffsetY" type="number" step="1" value="0"></div>
+        <div><label for="propOffsetZ">道具高度 cm</label><input id="propOffsetZ" type="number" step="1" value="0"></div>
+      </div>
+      <h2>關鍵姿勢時間軸</h2>
+      <div class="keyframe-list" id="keyframeList"></div>
+      <label for="keyframeTime">選中關鍵點時間（秒）</label>
+      <input id="keyframeTime" type="number" min="0" max="30" step="0.1" value="0">
+      <div class="grid">
+        <button id="keyframeAdd">新增關鍵點</button>
+        <button id="keyframeDuplicate">複製關鍵點</button>
+        <button id="keyframeDelete">刪除關鍵點</button>
+        <button id="keyframeRecord">記錄此姿勢</button>
+      </div>
+      <div class="grid" style="margin-top:8px">
+        <button id="customNew">新增自訂動作</button>
+        <button id="customSave">儲存動作</button>
+        <button id="customDelete">刪除此自訂動作</button>
+        <button id="customPlay">播放自訂動作</button>
+      </div>
+      <div class="grid" style="margin-top:8px">
+        <button id="customExport">匯出 JSON</button>
+        <button id="customShare">分享連結</button>
+      </div>
+      <label for="customImport">匯入 JSON</label>
+      <input id="customImport" type="file" accept="application/json,.json" style="width:100%;min-height:46px">
+      <textarea id="customJson" readonly rows="5" placeholder="匯出的自訂動作 JSON／分享連結會顯示在這裡。"
+        style="width:100%;margin-top:8px;border:1px solid var(--line);border-radius:11px;background:#171410;color:var(--text);font:12.5px/1.5 ui-monospace,monospace;padding:10px"></textarea>
+    </details>
 
     <h2>視角</h2>
     <div class="grid" id="views">
@@ -197,13 +245,12 @@ const modeInfo = {
   Deadlift: ['相撲硬舉', '雙腳寬站、腳尖外轉，雙手在兩腿內側握壺鈴，髖鉸鏈起身，脊椎維持中立。'],
   WrongLift: ['錯誤彎腰', '腿接近伸直、脊椎逐節彎曲；紅色中立棒改貼腰椎／下胸椎凸點，頭部離開棒身，與彎曲脊椎對照。'],
   SitToStand: ['坐姿起身', '坐在椅面、軀幹先前傾把重心移到腳上，再髖膝伸展站直；手輕扶大腿。'],
-  GolfersLift: ['高爾夫式拾取', '單腿髖鉸鏈：右腳支撐、左腿向後伸展膝微彎，左手扶椅面，支撐腳同側的右手下伸拾球，脊椎維持中立貼紅棒，適合拾取輕物。']
+  GolfersLift: ['高爾夫式拾取', '單腿髖鉸鏈：右腳支撐、左腿向後伸展膝微彎，左手掌心平貼左前方椅面，支撐腳同側的右手下伸握小壺鈴把手，脊椎維持中立貼紅棒，適合拾取輕物。']
 };
 const propModes = {
   LoadBox: ['SquatLift', 'WrongLift'],
-  Kettlebell: ['Deadlift'],
-  Chair: ['SitToStand', 'GolfersLift'],
-  Ball: ['GolfersLift']
+  Kettlebell: ['Deadlift', 'GolfersLift'],
+  Chair: ['SitToStand', 'GolfersLift']
 };
 const vertebraNames = [
   ...Array.from({length:5}, (_,i)=>`L${5-i}`),
@@ -245,7 +292,7 @@ function collectBones() {
   bonesByName = byName;
   spineBones = vertebraNames.slice().reverse().map(n => byName[n]).filter(Boolean); // L5..C1
   pelvisBone = byName['Pelvis'] || null;
-  propNodes = ['Skeleton_LoadBox', 'Skeleton_Kettlebell', 'Skeleton_Ball'].map(n => byName[n]).filter(Boolean);
+  propNodes = ['Skeleton_LoadBox', 'Skeleton_Kettlebell', 'Skeleton_Chair'].map(n => byName[n]).filter(Boolean);
 }
 // Idempotent tweaks: remember exactly what was applied last frame and
 // undo it before the mixer runs, so offsets can never accumulate
@@ -468,6 +515,214 @@ function meshToBoneName(meshName) {
 window.__poseEditor = { selectBone, rotateSelectedBone, tweakJsonText,
   get selectedBoneName() { return selectedBoneName; } };
 
+
+// --- custom action editor ---
+const CUSTOM_STORAGE_KEY = 'spineCustomActionsV1';
+const PROP_NODES = { box:'Skeleton_LoadBox', kettlebell:'Skeleton_Kettlebell', chair:'Skeleton_Chair' };
+let customActions = [];
+try { customActions = JSON.parse(localStorage.getItem(CUSTOM_STORAGE_KEY) || '[]'); } catch (e) { customActions = []; }
+if (!Array.isArray(customActions)) customActions = [];
+let activeCustom = null;      // action being played from the mode list
+let editingCustom = null;     // draft shown in the editor panel
+let selectedKeyframe = 0;
+let customTime = 0;
+function newCustomDraft() {
+  return { id: 'custom-' + Date.now().toString(36), name: '', prop: 'none',
+    keyframes: [0, 2.5, 5].map(time => ({ time, pose: null })) };
+}
+function customDuration(action) {
+  const times = (action?.keyframes || []).map(k => k.time);
+  return Math.max(0.1, ...times, 0.1);
+}
+function sortedKeyframes(action) {
+  return [...(action?.keyframes || [])].sort((a, b) => a.time - b.time);
+}
+function capturePose() {
+  const bones = {};
+  for (const [name, obj] of Object.entries(bonesByName)) {
+    if (!obj.isBone) continue;
+    bones[name] = { q: [obj.quaternion.x, obj.quaternion.y, obj.quaternion.z, obj.quaternion.w],
+                    p: [obj.position.x, obj.position.y, obj.position.z] };
+  }
+  const prop = document.getElementById('customProp').value;
+  const propNode = bonesByName[PROP_NODES[prop]];
+  return {
+    baseMode: activeCustom ? (editingCustom?.keyframes[selectedKeyframe]?.pose?.baseMode || 'SquatLift') : currentMode,
+    baseTime: activeCustom ? customTime : (actions[0]?.time || 0),
+    tweaks: { ...tweaks },
+    boneOffsets: Object.fromEntries([...boneOffsets].map(([n, q]) => [n, [q.x, q.y, q.z, q.w]])),
+    bones,
+    prop,
+    propOffset: { x: Number(document.getElementById('propOffsetX').value) || 0,
+                  y: Number(document.getElementById('propOffsetY').value) || 0,
+                  z: Number(document.getElementById('propOffsetZ').value) || 0 },
+    propTransform: propNode ? {
+      p: [propNode.position.x, propNode.position.y, propNode.position.z],
+      q: [propNode.quaternion.x, propNode.quaternion.y, propNode.quaternion.z, propNode.quaternion.w],
+      s: [propNode.scale.x, propNode.scale.y, propNode.scale.z] } : null
+  };
+}
+function applyCustomPose(action, time) {
+  const frames = sortedKeyframes(action).filter(k => k.pose);
+  if (!frames.length || !model) return;
+  let a = frames[0], b = frames[frames.length - 1];
+  if (time <= a.time) b = a;
+  else if (time >= b.time) a = b;
+  else for (let i = 0; i < frames.length - 1; i++)
+    if (time >= frames[i].time && time <= frames[i + 1].time) { a = frames[i]; b = frames[i + 1]; break; }
+  const u = a === b ? 0 : (time - a.time) / Math.max(0.0001, b.time - a.time);
+  const qa = new THREE.Quaternion(), qb = new THREE.Quaternion();
+  for (const [name, obj] of Object.entries(bonesByName)) {
+    if (!obj.isBone || !a.pose.bones[name] || !b.pose.bones[name]) continue;
+    qa.fromArray(a.pose.bones[name].q); qb.fromArray(b.pose.bones[name].q);
+    obj.quaternion.copy(qa).slerp(qb, u);
+    obj.position.fromArray(a.pose.bones[name].p).lerp(new THREE.Vector3().fromArray(b.pose.bones[name].p), u);
+  }
+  // Interpolated slider values (shown for reference; full pose is baked).
+  for (const key of Object.keys(tweaks)) {
+    const va = a.pose.tweaks?.[key] || 0, vb = b.pose.tweaks?.[key] || 0;
+    tweaks[key] = va + (vb - va) * u;
+  }
+  syncTweakInputs();
+  for (const nodeName of Object.values(PROP_NODES)) {
+    const node = bonesByName[nodeName];
+    if (node) node.visible = false;
+  }
+  const propNode = bonesByName[PROP_NODES[action.prop]];
+  if (propNode && a.pose.propTransform && b.pose.propTransform) {
+    propNode.visible = true;
+    propNode.position.fromArray(a.pose.propTransform.p)
+      .lerp(new THREE.Vector3().fromArray(b.pose.propTransform.p), u);
+    const offA = a.pose.propOffset || {}, offB = b.pose.propOffset || {};
+    const lerpOff = k => ((offA[k] || 0) + ((offB[k] || 0) - (offA[k] || 0)) * u) / 100;
+    propNode.position.x += lerpOff('x');
+    propNode.position.z -= lerpOff('y');
+    propNode.position.y += lerpOff('z');
+    qa.fromArray(a.pose.propTransform.q); qb.fromArray(b.pose.propTransform.q);
+    propNode.quaternion.copy(qa).slerp(qb, u);
+    propNode.scale.fromArray(a.pose.propTransform.s)
+      .lerp(new THREE.Vector3().fromArray(b.pose.propTransform.s), u);
+  }
+  document.getElementById('timeLabel').textContent = `${time.toFixed(1)} 秒`;
+}
+function syncTweakInputs() {
+  for (const [, key, inputId, labelId, unit] of TWEAK_DEFS) {
+    const v = Math.round(tweaks[key] * 10) / 10;
+    document.getElementById(inputId).value = v;
+    document.getElementById(labelId).textContent = `${v}${unit}`;
+  }
+}
+function renderCustomModeButtons() {
+  document.querySelectorAll('#modes [data-custom-id]').forEach(b => b.remove());
+  const modes = document.getElementById('modes');
+  for (const action of customActions) {
+    const btn = document.createElement('button');
+    btn.textContent = action.name || '未命名動作';
+    btn.dataset.customId = action.id;
+    btn.setAttribute('aria-pressed', String(activeCustom?.id === action.id));
+    btn.addEventListener('click', () => setCustomMode(action));
+    modes.appendChild(btn);
+  }
+}
+function renderEditor() {
+  if (!editingCustom) editingCustom = newCustomDraft();
+  document.getElementById('customName').value = editingCustom.name || '';
+  document.getElementById('customProp').value = editingCustom.prop || 'none';
+  const list = document.getElementById('keyframeList');
+  list.innerHTML = '';
+  editingCustom.keyframes.forEach((kf, i) => {
+    const btn = document.createElement('button');
+    btn.textContent = `${i + 1}. ${kf.time.toFixed(1)} 秒${kf.pose ? '（已記錄）' : '（未記錄）'}`;
+    btn.setAttribute('aria-pressed', String(i === selectedKeyframe));
+    btn.addEventListener('click', () => selectKeyframe(i));
+    list.appendChild(btn);
+  });
+  const kf = editingCustom.keyframes[selectedKeyframe];
+  if (kf) {
+    document.getElementById('keyframeTime').value = kf.time;
+    const off = kf.pose?.propOffset || {};
+    document.getElementById('propOffsetX').value = off.x || 0;
+    document.getElementById('propOffsetY').value = off.y || 0;
+    document.getElementById('propOffsetZ').value = off.z || 0;
+  }
+}
+function selectKeyframe(i) {
+  selectedKeyframe = i;
+  const kf = editingCustom?.keyframes[i];
+  renderEditor();
+  if (!kf?.pose || !model) return;
+  // Restore the recorded editing state so it can be adjusted and re-recorded.
+  activeCustom = null;
+  setMode(kf.pose.baseMode || 'SquatLift', false);
+  for (const key of Object.keys(tweaks)) tweaks[key] = kf.pose.tweaks?.[key] || 0;
+  syncTweakInputs();
+  boneOffsets.clear();
+  for (const [name, q] of Object.entries(kf.pose.boneOffsets || {}))
+    boneOffsets.set(name, new THREE.Quaternion().fromArray(q));
+  setTime(kf.pose.baseTime || 0);
+  document.getElementById('scrub').max = 5;
+  document.getElementById('scrub').value = kf.pose.baseTime || 0;
+}
+function setCustomMode(action) {
+  activeCustom = action;
+  editingCustom = JSON.parse(JSON.stringify(action));
+  selectedKeyframe = 0;
+  customTime = 0;
+  playing = true;
+  document.getElementById('play').textContent = '暫停';
+  document.querySelectorAll('#modes button').forEach(b =>
+    b.setAttribute('aria-pressed', String(b.dataset.customId === action.id)));
+  const scrubEl = document.getElementById('scrub');
+  scrubEl.max = customDuration(action); scrubEl.value = 0;
+  renderEditor();
+  status.textContent = `自訂動作「${action.name}」：${action.keyframes.length} 個關鍵姿勢補間播放。`;
+}
+function saveCustomActions() {
+  localStorage.setItem(CUSTOM_STORAGE_KEY, JSON.stringify(customActions));
+  renderCustomModeButtons();
+}
+function validateCustomAction(action) {
+  if (!action || typeof action.name !== 'string' || !action.name.trim()) return '請先輸入動作名稱';
+  if (!Array.isArray(action.keyframes) || action.keyframes.filter(k => k.pose).length < 2)
+    return '至少需要兩個已記錄的關鍵姿勢';
+  return null;
+}
+function upsertCustomAction(action) {
+  const idx = customActions.findIndex(a => a.id === action.id);
+  if (idx >= 0) customActions[idx] = action; else customActions.push(action);
+  saveCustomActions();
+}
+function readEditorDraft() {
+  if (!editingCustom) editingCustom = newCustomDraft();
+  editingCustom.name = document.getElementById('customName').value.trim();
+  editingCustom.prop = document.getElementById('customProp').value;
+  return editingCustom;
+}
+window.__customEditor = {
+  get actions() { return customActions; },
+  get activeCustom() { return activeCustom; },
+  get customTime() { return customTime; },
+  newDraft() { editingCustom = newCustomDraft(); selectedKeyframe = 0; renderEditor(); return editingCustom; },
+  setName(name) { document.getElementById('customName').value = name; readEditorDraft(); },
+  setProp(prop) { document.getElementById('customProp').value = prop; readEditorDraft(); },
+  selectKeyframe, setCustomMode,
+  recordKeyframe(i) {
+    if (i !== undefined) selectedKeyframe = i;
+    editingCustom.keyframes[selectedKeyframe].pose = capturePose();
+    renderEditor();
+    return editingCustom.keyframes[selectedKeyframe];
+  },
+  save() {
+    const draft = readEditorDraft();
+    const err = validateCustomAction(draft);
+    if (err) throw new Error(err);
+    upsertCustomAction(JSON.parse(JSON.stringify(draft)));
+    return draft;
+  },
+  exportJson() { return JSON.stringify(readEditorDraft(), null, 2); },
+  setCustomTime(t) { customTime = t; if (activeCustom) applyCustomPose(activeCustom, t); }
+};
+
 function resize() {
   const w = stage.clientWidth, h = stage.clientHeight;
   renderer.setSize(w, h, false);
@@ -489,12 +744,14 @@ function applyLayers() {
   model.traverse(obj => {
     const kind = nodeKind(obj.name || '');
     if (kind) obj.visible = layers[kind] && !(kind === 'arrow' && (currentMode === 'WrongLift' || currentMode === 'GolfersLift'));
-    for (const [prop, modes] of Object.entries(propModes)) {
+    if (!activeCustom) for (const [prop, modes] of Object.entries(propModes)) {
       if (obj.name.includes(prop)) obj.visible = modes.includes(currentMode);
     }
   });
 }
 function setMode(mode, keepTime = true) {
+  activeCustom = null;
+  document.getElementById('scrub').max = 5;
   currentMode = mode;
   document.querySelectorAll('#modes button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
   const oldTime = actions[0]?.time || 2;
@@ -601,7 +858,36 @@ new GLTFLoader().load('exports/spine_lifting_3d.glb', gltf => {
   }
   const view = params.get('view');
   if (view && viewPositions[view]) camera.position.set(...viewPositions[view]);
-  status.textContent = '模型已載入：五組動作可切換（深蹲、硬舉、錯誤彎腰、坐姿起身、高爾夫式拾取），神經層預設關閉。';
+  if (params.get('custom')) {
+    try {
+      const json = decodeURIComponent(escape(atob(
+        params.get('custom').replaceAll('-', '+').replaceAll('_', '/'))));
+      const action = JSON.parse(json);
+      if (!validateCustomAction(action)) { upsertCustomAction(action); setCustomMode(action); }
+    } catch (e) { console.warn('shared custom action failed', e); }
+  }
+  if (params.get('testCustom') === '1') {
+    // Headless self-test: build a two-keyframe custom action, save,
+    // play the midpoint and expose the export in the textarea/console.
+    const ed = window.__customEditor;
+    ed.newDraft(); ed.setName('測試自訂動作'); ed.setProp('kettlebell');
+    ed.recordKeyframe(0);
+    selectBone('Thigh_R'); rotateSelectedBone(25);
+    editingCustom.keyframes[1].time = 2.5;
+    ed.recordKeyframe(1);
+    editingCustom.keyframes = editingCustom.keyframes.slice(0, 2);
+    ed.save();
+    setCustomMode(JSON.parse(JSON.stringify(editingCustom)));
+    ed.setCustomTime(1.25);
+    document.getElementById('customJson').value = ed.exportJson();
+    console.log('CUSTOM_TEST', JSON.stringify({
+      saved: customActions.map(a => a.name),
+      localStorage: (localStorage.getItem(CUSTOM_STORAGE_KEY) || '').includes('測試自訂動作'),
+      active: activeCustom?.name, time: customTime,
+      exportHasKeyframes: ed.exportJson().includes('"keyframes"') }));
+  }
+  status.textContent = activeCustom ? status.textContent
+    : '模型已載入：五組動作可切換（深蹲、硬舉、錯誤彎腰、坐姿起身、高爾夫式拾取），神經層預設關閉。';
 }, undefined, error => {
   console.error(error);
   status.textContent = '模型載入失敗。若直接以 file:// 開啟，請改用本機伺服器或已部署的網頁版。';
@@ -609,14 +895,21 @@ new GLTFLoader().load('exports/spine_lifting_3d.glb', gltf => {
 
 document.querySelectorAll('#modes button').forEach(btn => btn.addEventListener('click', () => setMode(btn.dataset.mode)));
 const scrub = document.getElementById('scrub');
-scrub.addEventListener('input', () => { scrubbing = true; setTime(Number(scrub.value)); });
+scrub.addEventListener('input', () => {
+  scrubbing = true;
+  if (activeCustom) { customTime = Number(scrub.value); applyCustomPose(activeCustom, customTime); }
+  else setTime(Number(scrub.value));
+});
 scrub.addEventListener('change', () => scrubbing = false);
 document.getElementById('play').addEventListener('click', e => {
   playing = !playing;
   actions.forEach(a => a.paused = !playing);
   e.currentTarget.textContent = playing ? '暫停' : '播放';
 });
-document.getElementById('restart').addEventListener('click', () => { scrub.value = 0; setTime(0); });
+document.getElementById('restart').addEventListener('click', () => {
+  scrub.value = 0;
+  if (activeCustom) { customTime = 0; applyCustomPose(activeCustom, 0); } else setTime(0);
+});
 document.getElementById('speed').addEventListener('input', e => {
   const speed = Number(e.target.value);
   document.getElementById('speedLabel').textContent = `${speed.toFixed(1)}×`;
@@ -677,6 +970,116 @@ document.querySelectorAll('[data-layer]').forEach(btn => btn.addEventListener('c
 }));
 select.addEventListener('change', () => highlightVertebra(select.value));
 
+
+// --- custom editor UI events ---
+renderEditor();
+renderCustomModeButtons();
+document.getElementById('customName').addEventListener('input', readEditorDraft);
+document.getElementById('customProp').addEventListener('change', readEditorDraft);
+document.getElementById('keyframeTime').addEventListener('change', e => {
+  const kf = editingCustom?.keyframes[selectedKeyframe];
+  if (!kf) return;
+  kf.time = Math.max(0, Math.min(30, Number(e.target.value) || 0));
+  editingCustom.keyframes.sort((a, b) => a.time - b.time);
+  selectedKeyframe = editingCustom.keyframes.indexOf(kf);
+  renderEditor();
+});
+document.getElementById('keyframeAdd').addEventListener('click', () => {
+  const last = editingCustom.keyframes[editingCustom.keyframes.length - 1];
+  editingCustom.keyframes.push({ time: Math.min(30, (last?.time || 0) + 1), pose: null });
+  selectedKeyframe = editingCustom.keyframes.length - 1;
+  renderEditor();
+});
+document.getElementById('keyframeDuplicate').addEventListener('click', () => {
+  const kf = editingCustom.keyframes[selectedKeyframe];
+  if (!kf) return;
+  const copy = JSON.parse(JSON.stringify(kf));
+  copy.time = Math.min(30, copy.time + 0.5);
+  editingCustom.keyframes.splice(selectedKeyframe + 1, 0, copy);
+  selectedKeyframe++;
+  renderEditor();
+});
+document.getElementById('keyframeDelete').addEventListener('click', () => {
+  if (editingCustom.keyframes.length <= 2) { status.textContent = '至少保留兩個關鍵姿勢。'; return; }
+  editingCustom.keyframes.splice(selectedKeyframe, 1);
+  selectedKeyframe = Math.max(0, selectedKeyframe - 1);
+  renderEditor();
+});
+document.getElementById('keyframeRecord').addEventListener('click', () => {
+  readEditorDraft();
+  editingCustom.keyframes[selectedKeyframe].pose = capturePose();
+  renderEditor();
+  status.textContent = `已記錄第 ${selectedKeyframe + 1} 個關鍵姿勢（${editingCustom.keyframes[selectedKeyframe].time.toFixed(1)} 秒）。`;
+});
+document.getElementById('customNew').addEventListener('click', () => {
+  editingCustom = newCustomDraft(); selectedKeyframe = 0; renderEditor();
+  status.textContent = '已建立新的自訂動作草稿，先命名再逐點記錄姿勢。';
+});
+document.getElementById('customSave').addEventListener('click', () => {
+  const draft = readEditorDraft();
+  const err = validateCustomAction(draft);
+  if (err) { status.textContent = err; return; }
+  upsertCustomAction(JSON.parse(JSON.stringify(draft)));
+  status.textContent = `自訂動作「${draft.name}」已儲存，出現在動作清單中。`;
+});
+document.getElementById('customDelete').addEventListener('click', () => {
+  const id = editingCustom?.id;
+  customActions = customActions.filter(a => a.id !== id);
+  if (activeCustom?.id === id) { activeCustom = null; setMode('SquatLift', false); }
+  saveCustomActions();
+  editingCustom = newCustomDraft(); selectedKeyframe = 0; renderEditor();
+  status.textContent = '自訂動作已刪除（內建五組動作不受影響）。';
+});
+document.getElementById('customPlay').addEventListener('click', () => {
+  const draft = readEditorDraft();
+  const err = validateCustomAction(draft);
+  if (err) { status.textContent = err; return; }
+  setCustomMode(JSON.parse(JSON.stringify(draft)));
+});
+document.getElementById('customExport').addEventListener('click', () => {
+  const text = JSON.stringify(readEditorDraft(), null, 2);
+  document.getElementById('customJson').value = text;
+  const blob = new Blob([text], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `${editingCustom.name || 'custom-action'}.json`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
+document.getElementById('customShare').addEventListener('click', async () => {
+  const draft = readEditorDraft();
+  const err = validateCustomAction(draft);
+  if (err) { status.textContent = err; return; }
+  const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(draft))))
+    .replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
+  const url = `${location.origin}${location.pathname}?custom=${encoded}`;
+  const box = document.getElementById('customJson');
+  if (url.length > 1800) {
+    box.value = '分享連結太長，請改用「匯出 JSON」檔案分享。';
+    status.textContent = '分享連結太長，請改用匯出 JSON 檔案。';
+    return;
+  }
+  box.value = url;
+  try { await navigator.clipboard.writeText(url); status.textContent = '分享連結已複製。'; }
+  catch (e) { status.textContent = '分享連結已顯示在下方文字框。'; }
+});
+document.getElementById('customImport').addEventListener('change', async e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  try {
+    const action = JSON.parse(await file.text());
+    const err = validateCustomAction(action);
+    if (err) throw new Error(err);
+    if (!action.id) action.id = 'custom-' + Date.now().toString(36);
+    upsertCustomAction(action);
+    setCustomMode(action);
+    status.textContent = `已匯入自訂動作「${action.name}」。`;
+  } catch (err) {
+    status.textContent = `匯入失敗：${err.message}`;
+  }
+  e.target.value = '';
+});
+
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
 let downAt = null;
@@ -700,13 +1103,23 @@ function animate() {
   if (mixer) {
     undoBoneOffsets();
     undoTweaks();
-    mixer.update(playing && !scrubbing ? delta : 0);
-    applyTweaks();
-    applyBoneOffsets();
-    if (playing && !scrubbing) {
-      const t = actions[0]?.time || 0;
-      scrub.value = t;
-      document.getElementById('timeLabel').textContent = `${t.toFixed(1)} 秒`;
+    if (activeCustom) {
+      if (playing && !scrubbing) {
+        customTime += delta * (mixer.timeScale || 1);
+        if (customTime > customDuration(activeCustom)) customTime = 0;
+        scrub.value = customTime;
+      }
+      applyCustomPose(activeCustom, customTime);
+      applyBoneOffsets(); // editor overlay on top of the custom pose
+    } else {
+      mixer.update(playing && !scrubbing ? delta : 0);
+      applyTweaks();
+      applyBoneOffsets();
+      if (playing && !scrubbing) {
+        const t = actions[0]?.time || 0;
+        scrub.value = t;
+        document.getElementById('timeLabel').textContent = `${t.toFixed(1)} 秒`;
+      }
     }
   }
   if (cameraTween) {

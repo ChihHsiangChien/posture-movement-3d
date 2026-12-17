@@ -457,11 +457,6 @@ def chair_mesh(collection, name):
     parts.append(primitive_cube(collection, name + "_Stretcher", (0, 0.18, 0.14), (0.40, 0.025, 0.025), MAT.get("dark") or mat))
     return join_parts(parts, name)
 
-def ball_mesh(collection, name):
-    """Small ball for the golfer's lift pickup; origin at centre."""
-    mat = MAT.get("ball") or bpy.data.materials.get("Ball_Orange") or material("Ball_Orange", (0.92, 0.45, 0.08), 0.45)
-    return primitive_sphere(collection, name, (0, 0, 0), (0.035, 0.035, 0.035), mat, segments=24)
-
 def red_line_mesh(collection, name):
     """Straight red neutral rod. Unit tube along +Y from the origin;
     apply_pose orients/stretches it as one rigid dowel resting on the
@@ -751,16 +746,16 @@ def apply_pose(char, mode_name, raw_t, frame=None, keyframe=False):
     char["box"].hide_viewport = char["box"].hide_render = (m["load"] != "box")
     char["kettlebell"].hide_viewport = char["kettlebell"].hide_render = (m["load"] != "kettlebell")
     set_object_transform(char["box"], pose["load_center"])
-    set_object_transform(char["kettlebell"], pose["load_center"])
+    kb_scale = pose.get("load_scale", 1.0)
+    set_object_transform(char["kettlebell"], pose["load_center"],
+                         scale=(kb_scale, kb_scale, kb_scale))
     chair = char.get("chair")
     if chair is not None:
         chair.hide_viewport = chair.hide_render = not (
             m["load"] == "chair" or mode_name == "GolfersLift")
         set_object_transform(chair, pose.get("chair_center", pose["load_center"]))
-    ball = char.get("ball")
-    if ball is not None:
-        ball.hide_viewport = ball.hide_render = (m["load"] != "ball")
-        set_object_transform(ball, pose["load_center"])
+        chair.rotation_mode = 'XYZ'
+        chair.rotation_euler = (0, 0, math.radians(pose.get("chair_rot_z", 0)))
     # Straight red neutral rod: one rigid dowel, sacrum contact at the
     # bottom, tangent to the most posterior spinous process, never
     # bent and never inside the body.
@@ -788,11 +783,12 @@ def apply_pose(char, mode_name, raw_t, frame=None, keyframe=False):
     set_object_transform(char["arrow"], arrow_start, arrow_dir, (arrow_scale, arrow_scale, arrow_scale))
     char["arrow"].hide_viewport = char["arrow"].hide_render = arrow_scale <= 0.01
     if keyframe:
-        for obj in (char["box"], char["kettlebell"], char.get("chair"), char.get("ball"), char["line"], char.get("line_b"), char["arrow"]):
+        for obj in (char["box"], char["kettlebell"], char.get("chair"), char["line"], char.get("line_b"), char["arrow"]):
             if obj is None:
                 continue
             obj.keyframe_insert(data_path="location", frame=frame)
             obj.keyframe_insert(data_path="rotation_quaternion", frame=frame)
+            obj.keyframe_insert(data_path="rotation_euler", frame=frame)
             obj.keyframe_insert(data_path="scale", frame=frame)
             obj.keyframe_insert(data_path="hide_render", frame=frame)
     bpy.context.view_layer.update()
@@ -812,8 +808,6 @@ def create_actions(char):
         animated.append(char["line_b"])
     if char.get("chair") is not None:
         animated.append(char["chair"])
-    if char.get("ball") is not None:
-        animated.append(char["ball"])
     for mode_name in MODES:
         mode_actions = {}
         for obj in animated:
@@ -910,7 +904,7 @@ def render_scene(scene, camera, filepath, frame=None):
     print("RENDERED", filepath)
 
 def select_action_set(char, mode_name):
-    for obj in (char["armature"], char["box"], char["kettlebell"], char.get("chair"), char.get("ball"), char["line"], char.get("line_b"), char["arrow"]):
+    for obj in (char["armature"], char["box"], char["kettlebell"], char.get("chair"), char["line"], char.get("line_b"), char["arrow"]):
         if obj is not None:
             assign_action(obj, f"{mode_name}_{obj.name}")
 
@@ -925,7 +919,7 @@ def fix_glb_scene_roots(path):
     names = [node.get('name', '') for node in gltf['nodes']]
     roots = [names.index(name) for name in (
         'Skeleton_Armature', 'Skeleton_LoadBox', 'Skeleton_Kettlebell',
-        'Skeleton_Chair', 'Skeleton_Ball', 'Skeleton_NeutralLine', 'Skeleton_HipForceArrow')
+        'Skeleton_Chair', 'Skeleton_NeutralLine', 'Skeleton_HipForceArrow')
         if name in names]
     main_scene = gltf['scenes'][gltf.get('scene', 0)]
     main_scene['nodes'] = roots
