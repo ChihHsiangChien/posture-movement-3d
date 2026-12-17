@@ -106,6 +106,14 @@
     <textarea id="tweakJson" readonly rows="6" placeholder="按「匯出參數」後，JSON 會顯示在這裡，可複製貼回給助理。"
       style="width:100%;margin-top:8px;border:1px solid var(--line);border-radius:11px;background:#211d17;color:var(--text);font:12.5px/1.5 ui-monospace,monospace;padding:10px"></textarea>
 
+    <h2>點選肢體旋轉</h2>
+    <p class="note" style="margin:0 0 4px">點選上臂／前臂／手、大腿／小腿／腳、頭、骨盆或脊椎節段，拖曳旋轉環調整（子肢體跟隨）。點選肢體時動畫自動暫停，偏移會保留在目前姿勢上。</p>
+    <div id="boneInfo" style="padding:12px;border:1px solid var(--line);border-radius:12px;background:#211d17;line-height:1.55;font-size:14px">尚未選取肢體</div>
+    <div class="grid" style="margin-top:8px">
+      <button id="boneMirror">左右鏡像</button>
+      <button id="poseReset">回復原姿勢</button>
+    </div>
+
     <h2>視角</h2>
     <div class="grid" id="views">
       <button data-view="side">側面</button>
@@ -142,6 +150,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { TransformControls } from 'three/addons/controls/TransformControls.js';
 
 const stage = document.getElementById('stage');
 const status = document.getElementById('status');
@@ -301,9 +310,163 @@ function tweakJsonText() {
               pelvisDeg: tweaks.pelvisDeg, neckDeg: tweaks.neckDeg,
               hipCm: tweaks.hipCm, kneeDeg: tweaks.kneeDeg,
               stanceCm: tweaks.stanceCm, elbowDeg: tweaks.elbowDeg,
-              loadDistanceCm: tweaks.loadCm, loadHeightCm: tweaks.loadHeightCm }
+              loadDistanceCm: tweaks.loadCm, loadHeightCm: tweaks.loadHeightCm },
+    boneOffsets: Object.fromEntries([...boneOffsets].map(([name, q]) => [name, {
+      eulerDeg: boneOffsetEulerDeg(name),
+      quaternion: [q.x, q.y, q.z, q.w].map(v => Math.round(v * 10000) / 10000) }]))
   }, null, 2);
 }
+
+
+// --- DesignDoll-style bone rotation editor ---
+const BONE_LABELS = { Pelvis:'骨盆', Head:'頭部',
+  UpperArm_L:'左上臂（肩）', UpperArm_R:'右上臂（肩）',
+  Forearm_L:'左前臂（肘）', Forearm_R:'右前臂（肘）',
+  Hand_L:'左手（腕）', Hand_R:'右手（腕）',
+  Thigh_L:'左大腿（髖）', Thigh_R:'右大腿（髖）',
+  Shin_L:'左小腿（膝）', Shin_R:'右小腿（膝）',
+  Foot_L:'左腳（踝）', Foot_R:'右腳（踝）' };
+function boneLabel(name) {
+  if (BONE_LABELS[name]) return BONE_LABELS[name];
+  const m = name.match(/^([LTC])(\d+)$/);
+  if (m) return `${name} ${m[1]==='L'?'腰椎':m[1]==='T'?'胸椎':'頸椎'}`;
+  return name;
+}
+function boneLimits(name) {
+  // Offset Euler limits in degrees [xMin,xMax,yMin,yMax,zMin,zMax].
+  if (/^Shin_/.test(name)) return [-30, 120, 0, 0, 0, 0];       // knee flexion only
+  if (/^Forearm_/.test(name)) return [-30, 130, 0, 0, 0, 0];    // elbow flexion only
+  if (/^(Thigh|UpperArm)_/.test(name)) return [-120, 120, -90, 90, -90, 90];
+  if (/^[LTC]\d+$/.test(name)) return [-15, 15, -15, 15, -15, 15];
+  if (name === 'Head') return [-60, 60, -70, 70, -45, 45];
+  if (name === 'Pelvis') return [-45, 45, -45, 45, -45, 45];
+  if (/^Hand_/.test(name)) return [-70, 70, -30, 30, -30, 30];
+  if (/^Foot_/.test(name)) return [-45, 45, -30, 30, -30, 30];
+  return [-90, 90, -90, 90, -90, 90];
+}
+const boneOffsets = new Map(); // name -> THREE.Quaternion (local offset)
+let appliedBoneOffsets = null;
+let selectedBoneName = null;
+const boneProxy = new THREE.Object3D();
+scene.add(boneProxy);
+const transformControls = new TransformControls(camera, renderer.domElement);
+transformControls.setMode('rotate');
+transformControls.setSpace('local');
+transformControls.size = 0.7; // large touch handles for iPad
+scene.add(transformControls);
+let tcDragging = false, proxyStartQuat = new THREE.Quaternion(), offsetStart = new THREE.Quaternion();
+transformControls.addEventListener('dragging-changed', e => {
+  tcDragging = e.value;
+  controls.enabled = !e.value; // dragging the ring never orbits the camera
+  if (e.value && selectedBoneName) {
+    proxyStartQuat.copy(boneProxy.quaternion);
+    offsetStart.copy(boneOffsets.get(selectedBoneName) || new THREE.Quaternion());
+  }
+});
+transformControls.addEventListener('objectChange', () => {
+  if (!selectedBoneName || !tcDragging) return;
+  const bone = bonesByName[selectedBoneName];
+  if (!bone) return;
+  // World-space delta from the ring -> bone-local offset, then clamp.
+  const deltaWorld = boneProxy.quaternion.clone().multiply(proxyStartQuat.clone().invert());
+  const parentWorld = new THREE.Quaternion();
+  bone.parent.getWorldQuaternion(parentWorld);
+  const deltaLocal = parentWorld.clone().invert().multiply(deltaWorld).multiply(parentWorld);
+  const offset = deltaLocal.multiply(offsetStart);
+  boneOffsets.set(selectedBoneName, clampBoneOffset(selectedBoneName, offset));
+  updateBoneInfo();
+});
+function clampBoneOffset(name, quat) {
+  const e = new THREE.Euler().setFromQuaternion(quat, 'XYZ');
+  const lim = boneLimits(name);
+  const deg = [e.x, e.y, e.z].map(v => THREE.MathUtils.radToDeg(v));
+  for (let i = 0; i < 3; i++)
+    deg[i] = THREE.MathUtils.clamp(deg[i], lim[i*2], lim[i*2+1]);
+  return new THREE.Quaternion().setFromEuler(new THREE.Euler(
+    THREE.MathUtils.degToRad(deg[0]), THREE.MathUtils.degToRad(deg[1]),
+    THREE.MathUtils.degToRad(deg[2]), 'XYZ'));
+}
+function undoBoneOffsets() {
+  if (!appliedBoneOffsets) return;
+  for (const [name, quat] of appliedBoneOffsets) {
+    const bone = bonesByName[name];
+    if (bone) bone.quaternion.multiply(quat.clone().invert());
+  }
+  appliedBoneOffsets = null;
+}
+function applyBoneOffsets() {
+  if (!model) return;
+  appliedBoneOffsets = new Map();
+  for (const [name, quat] of boneOffsets) {
+    const bone = bonesByName[name];
+    if (!bone) continue;
+    bone.quaternion.multiply(quat);
+    appliedBoneOffsets.set(name, quat.clone());
+  }
+  syncBoneProxy();
+}
+function syncBoneProxy() {
+  if (!selectedBoneName || tcDragging) return;
+  const bone = bonesByName[selectedBoneName];
+  if (!bone) return;
+  bone.updateWorldMatrix(true, false);
+  bone.getWorldPosition(boneProxy.position);
+  bone.getWorldQuaternion(boneProxy.quaternion);
+}
+function boneOffsetEulerDeg(name) {
+  const q = boneOffsets.get(name);
+  if (!q) return [0, 0, 0];
+  const e = new THREE.Euler().setFromQuaternion(q, 'XYZ');
+  return [e.x, e.y, e.z].map(v => Math.round(THREE.MathUtils.radToDeg(v) * 10) / 10);
+}
+function updateBoneInfo() {
+  const el = document.getElementById('boneInfo');
+  if (!selectedBoneName) { el.textContent = '尚未選取肢體'; return; }
+  const [x, y, z] = boneOffsetEulerDeg(selectedBoneName);
+  el.innerHTML = `<strong>${boneLabel(selectedBoneName)}</strong>（${selectedBoneName}）<br>` +
+    `目前偏移角度 X ${x}°・Y ${y}°・Z ${z}°`;
+}
+function selectBone(name) {
+  if (!bonesByName[name]) return false;
+  selectedBoneName = name;
+  const lim = boneLimits(name);
+  transformControls.showX = lim[0] !== 0 || lim[1] !== 0;
+  transformControls.showY = lim[2] !== 0 || lim[3] !== 0;
+  transformControls.showZ = lim[4] !== 0 || lim[5] !== 0;
+  transformControls.attach(boneProxy);
+  syncBoneProxy();
+  if (playing) { // adjusting is stable while paused: auto-pause on select
+    playing = false;
+    actions.forEach(a => a.paused = true);
+    document.getElementById('play').textContent = '播放';
+  }
+  updateBoneInfo();
+  return true;
+}
+function rotateSelectedBone(degX = 0, degY = 0, degZ = 0) {
+  if (!selectedBoneName) return false;
+  const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(
+    THREE.MathUtils.degToRad(degX), THREE.MathUtils.degToRad(degY),
+    THREE.MathUtils.degToRad(degZ), 'XYZ'));
+  const cur = boneOffsets.get(selectedBoneName) || new THREE.Quaternion();
+  boneOffsets.set(selectedBoneName, clampBoneOffset(selectedBoneName, q.multiply(cur)));
+  updateBoneInfo();
+  return true;
+}
+function meshToBoneName(meshName) {
+  let m = meshName.match(/^Skeleton_(UpperArm|Forearm|Hand|Thigh|Shin|Foot)_(L|R)/);
+  if (m) return `${m[1]}_${m[2]}`;
+  m = meshName.match(/^Skeleton_([LTC]\d+)_/);
+  if (m) return m[1];
+  if (/^Skeleton_(Skull|Mandible)/.test(meshName)) return 'Head';
+  if (/^Skeleton_(HipBone|Sacrum)/.test(meshName)) return 'Pelvis';
+  m = meshName.match(/^Skeleton_(Clavicle|Scapula)_(L|R)/);
+  if (m) return `UpperArm_${m[2]}`;
+  if (/^Skeleton_Sternum/.test(meshName)) return 'T4';
+  return null;
+}
+window.__poseEditor = { selectBone, rotateSelectedBone, tweakJsonText,
+  get selectedBoneName() { return selectedBoneName; } };
 
 function resize() {
   const w = stage.clientWidth, h = stage.clientHeight;
@@ -335,6 +498,7 @@ function setMode(mode, keepTime = true) {
   currentMode = mode;
   document.querySelectorAll('#modes button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
   const oldTime = actions[0]?.time || 2;
+  undoBoneOffsets();
   undoTweaks();
   actions.forEach(a => a.stop());
   actions = (clipsByMode[mode] || []).map(clip => {
@@ -351,9 +515,11 @@ function setMode(mode, keepTime = true) {
 }
 function setTime(seconds) {
   actions.forEach(a => { a.time = Math.min(seconds, a.getClip().duration); });
+  undoBoneOffsets();
   undoTweaks();
   mixer?.update(0);
   applyTweaks();
+  applyBoneOffsets();
   document.getElementById('timeLabel').textContent = `${seconds.toFixed(1)} 秒`;
 }
 function clearHighlight() {
@@ -427,6 +593,12 @@ new GLTFLoader().load('exports/spine_lifting_3d.glb', gltf => {
   setTime(Number(scrub.value));
   applyLayers();
   if (params.get('vertebra')) highlightVertebra(params.get('vertebra'));
+  if (params.get('select')) selectBone(params.get('select'));
+  if (params.has('boneRotate')) rotateSelectedBone(Number(params.get('boneRotate')) || 0);
+  if (params.get('export') === '1') {
+    document.getElementById('tweakJson').value = tweakJsonText();
+    console.log('TWEAK_JSON', document.getElementById('tweakJson').value);
+  }
   const view = params.get('view');
   if (view && viewPositions[view]) camera.position.set(...viewPositions[view]);
   status.textContent = '模型已載入：五組動作可切換（深蹲、硬舉、錯誤彎腰、坐姿起身、高爾夫式拾取），神經層預設關閉。';
@@ -469,6 +641,21 @@ document.getElementById('tweakExport').addEventListener('click', async () => {
   box.select();
   try { await navigator.clipboard.writeText(box.value); } catch (e) { /* manual copy */ }
 });
+document.getElementById('boneMirror').addEventListener('click', () => {
+  if (!selectedBoneName) return;
+  const m = selectedBoneName.match(/^(.*)_(L|R)$/);
+  if (!m) return;
+  const other = `${m[1]}_${m[2] === 'L' ? 'R' : 'L'}`;
+  const q = boneOffsets.get(selectedBoneName);
+  if (q) boneOffsets.set(other, clampBoneOffset(other,
+    new THREE.Quaternion(q.x, -q.y, -q.z, q.w))); // sagittal mirror
+  selectBone(other);
+});
+document.getElementById('poseReset').addEventListener('click', () => {
+  boneOffsets.clear();
+  document.getElementById('tweakReset').click();
+  updateBoneInfo();
+});
 let cameraTween = null;
 document.querySelectorAll('#views button').forEach(btn => btn.addEventListener('click', () => {
   cameraTween = {
@@ -500,17 +687,22 @@ renderer.domElement.addEventListener('pointerup', e => {
   pointer.x = ((e.clientX-rect.left)/rect.width)*2-1;
   pointer.y = -((e.clientY-rect.top)/rect.height)*2+1;
   raycaster.setFromCamera(pointer, camera);
-  const hit = raycaster.intersectObject(model, true).find(h => /_(L[1-5]|T(?:[1-9]|1[0-2])|C[1-7])_Vertebra/.test(h.object.name));
-  if (hit) highlightVertebra(hit.object.name.match(/_(L[1-5]|T(?:[1-9]|1[0-2])|C[1-7])_Vertebra/)[1]);
+  const hits = raycaster.intersectObject(model, true);
+  const vertHit = hits.find(h => /_(L[1-5]|T(?:[1-9]|1[0-2])|C[1-7])_Vertebra/.test(h.object.name));
+  if (vertHit) highlightVertebra(vertHit.object.name.match(/_(L[1-5]|T(?:[1-9]|1[0-2])|C[1-7])_Vertebra/)[1]);
+  const boneHit = hits.find(h => meshToBoneName(h.object.name));
+  if (boneHit) selectBone(meshToBoneName(boneHit.object.name));
 });
 
 function animate() {
   requestAnimationFrame(animate);
   const delta = clock.getDelta();
   if (mixer) {
+    undoBoneOffsets();
     undoTweaks();
     mixer.update(playing && !scrubbing ? delta : 0);
     applyTweaks();
+    applyBoneOffsets();
     if (playing && !scrubbing) {
       const t = actions[0]?.time || 0;
       scrub.value = t;
