@@ -14,7 +14,7 @@ print("ARMATURES", [(o.name, len(o.data.bones)) for o in bpy.data.objects if o.t
 print("ACTIONS", sorted(action.name for action in bpy.data.actions))
 for required in ("Skeleton_Armature", "Skeleton_L5_Vertebra", "Skeleton_T1_Vertebra", "Skeleton_C1_Vertebra",
                  "Skeleton_HipBone_L", "Skeleton_Sacrum", "Skeleton_Skull", "Skeleton_LoadBox", "Skeleton_Kettlebell",
-                 "Skeleton_NeutralLine", "Skeleton_HipForceArrow"):
+                 "Skeleton_Chair", "Skeleton_Ball", "Skeleton_NeutralLine", "Skeleton_HipForceArrow"):
     obj = bpy.data.objects.get(required)
     print("REQUIRED", required, bool(obj), obj.type if obj else None)
 arm = bpy.data.objects.get("Skeleton_Armature")

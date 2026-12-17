@@ -61,8 +61,7 @@
       <button data-mode="Deadlift" aria-pressed="false">硬舉</button>
       <button data-mode="WrongLift" aria-pressed="false">錯誤彎腰</button>
       <button data-mode="SitToStand" aria-pressed="false">坐姿起身</button>
-      <button data-mode="OverheadLift" aria-pressed="false">過頭舉箱</button>
-      <button data-mode="OneHandCarry" aria-pressed="false">單手提桶</button>
+      <button data-mode="GolfersLift" aria-pressed="false">高爾夫式拾取</button>
     </div>
     <label for="scrub">動作進度 <span id="timeLabel">2.0 秒</span></label>
     <input id="scrub" type="range" min="0" max="5" step="0.01" value="2">
@@ -101,7 +100,6 @@
 
     <h2>解剖圖層</h2>
     <div class="toggles">
-      <button data-layer="muscle" aria-pressed="false">肌肉層</button>
       <button data-layer="nerve" aria-pressed="false">神經／脊髓層</button>
       <button data-layer="ribs" aria-pressed="true">肋骨</button>
       <button data-layer="line" aria-pressed="true">紅色中立棒</button>
@@ -118,10 +116,9 @@
       <span><i class="dot" style="background:#dec7a6"></i>胸椎 T1–T12</span>
       <span><i class="dot" style="background:#dcc9ad"></i>頸椎 C1–C7</span>
       <span><i class="dot" style="background:#8c9eae"></i>椎間盤</span>
-      <span><i class="dot" style="background:#b81f1f"></i>肌肉</span>
       <span><i class="dot" style="background:#f7b500"></i>神經</span>
     </div>
-    <p class="note">骨骼與肌肉網格來自 BodyParts3D（© The Database Center for Life Science，CC BY 4.0），在 Blender 逐節綁定後匯出 GLB；同一套動作參數可回 Blender 輸出短片。教學模型，不是醫療診斷工具。</p>
+    <p class="note">骨骼網格來自 BodyParts3D（肌肉層已移除，保留骨骼與神經／脊髓層）（© The Database Center for Life Science，CC BY 4.0），在 Blender 逐節綁定後匯出 GLB；同一套動作參數可回 Blender 輸出短片。教學模型，不是醫療診斷工具。</p>
   </aside>
 </div>
 <script type="module">
@@ -172,15 +169,15 @@ scene.add(grid);
 const modeInfo = {
   SquatLift: ['深蹲搬箱', '髖與膝同步伸展，箱子貼近身體，脊椎貼近紅色中立棒。'],
   Deadlift: ['相撲硬舉', '雙腳寬站、腳尖外轉，雙手在兩腿內側握壺鈴，髖鉸鏈起身，脊椎維持中立。'],
-  WrongLift: ['錯誤彎腰', '腿接近伸直、脊椎逐節彎曲；體表後側三點紅線（枕骨→胸椎→薦骨）在胸椎處折角，與彎曲脊椎對照。'],
+  WrongLift: ['錯誤彎腰', '腿接近伸直、脊椎逐節彎曲；紅色中立棒改貼腰椎／下胸椎凸點，頭部離開棒身，與彎曲脊椎對照。'],
   SitToStand: ['坐姿起身', '坐在椅面、軀幹先前傾把重心移到腳上，再髖膝伸展站直；手輕扶大腿。'],
-  OverheadLift: ['過頭舉箱', '箱子從腰高舉到頭頂上方，脊椎維持中立，手臂伸直在頭兩側托住箱底。'],
-  OneHandCarry: ['單手提桶', '右手單側提壺鈴：下蹲髖鉸鏈加側彎去拿，站起後軀幹輕微向左代償，交錯站姿像行走中。']
+  GolfersLift: ['高爾夫式拾取', '單腿髖鉸鏈：左腳支撐、右腿向後伸直與軀幹成一直線，脊椎維持中立貼紅棒，右手下伸拾取小球，適合拾取輕物。']
 };
 const propModes = {
-  LoadBox: ['SquatLift', 'WrongLift', 'OverheadLift'],
-  Kettlebell: ['Deadlift', 'OneHandCarry'],
-  Chair: ['SitToStand']
+  LoadBox: ['SquatLift', 'WrongLift'],
+  Kettlebell: ['Deadlift'],
+  Chair: ['SitToStand'],
+  Ball: ['GolfersLift']
 };
 const vertebraNames = [
   ...Array.from({length:5}, (_,i)=>`L${5-i}`),
@@ -196,7 +193,7 @@ select.innerHTML = '<option value="">選擇一節脊椎…</option>' + vertebraN
 let model = null, mixer = null, actions = [], clipsByMode = {};
 let currentMode = 'SquatLift', playing = true, scrubbing = false;
 let highlighted = null, highlightedMaterial = null;
-const layers = { muscle:false, nerve:false, ribs:true, line:true, arrow:true };
+const layers = { nerve:false, ribs:true, line:true, arrow:true };
 const clock = new THREE.Clock();
 // --- pose tweaks (additive offsets applied after the animation mixer) ---
 const tweaks = { trunkDeg: 0, curveDeg: 0, hipCm: 0, loadCm: 0 };
@@ -209,7 +206,7 @@ function collectBones() {
   model.traverse(obj => { byName[obj.name] = obj; });
   spineBones = vertebraNames.slice().reverse().map(n => byName[n]).filter(Boolean); // L5..C1
   pelvisBone = byName['Pelvis'] || null;
-  propNodes = ['Skeleton_LoadBox', 'Skeleton_Kettlebell'].map(n => byName[n]).filter(Boolean);
+  propNodes = ['Skeleton_LoadBox', 'Skeleton_Kettlebell', 'Skeleton_Ball'].map(n => byName[n]).filter(Boolean);
 }
 // Idempotent tweaks: remember exactly what was applied last frame and
 // undo it before the mixer runs, so offsets can never accumulate
@@ -272,7 +269,6 @@ addEventListener('resize', resize);
 resize();
 
 function nodeKind(name) {
-  if (name.includes('_Muscle_')) return 'muscle';
   if (name.includes('_Nerve_')) return 'nerve';
   if (/_Rib_[LR]$/.test(name)) return 'ribs';
   if (name.includes('NeutralLine')) return 'line';
@@ -283,7 +279,7 @@ function applyLayers() {
   if (!model) return;
   model.traverse(obj => {
     const kind = nodeKind(obj.name || '');
-    if (kind) obj.visible = layers[kind] && !(kind === 'arrow' && currentMode === 'WrongLift');
+    if (kind) obj.visible = layers[kind] && !(kind === 'arrow' && (currentMode === 'WrongLift' || currentMode === 'GolfersLift'));
     for (const [prop, modes] of Object.entries(propModes)) {
       if (obj.name.includes(prop)) obj.visible = modes.includes(currentMode);
     }
@@ -391,7 +387,7 @@ new GLTFLoader().load('exports/spine_lifting_3d.glb', gltf => {
   if (params.get('vertebra')) highlightVertebra(params.get('vertebra'));
   const view = params.get('view');
   if (view && viewPositions[view]) camera.position.set(...viewPositions[view]);
-  status.textContent = '模型已載入：六組動作可切換（深蹲、硬舉、錯誤彎腰、坐姿起身、過頭舉箱、單手提桶），肌肉與神經層預設關閉。';
+  status.textContent = '模型已載入：五組動作可切換（深蹲、硬舉、錯誤彎腰、坐姿起身、高爾夫式拾取），神經層預設關閉。';
 }, undefined, error => {
   console.error(error);
   status.textContent = '模型載入失敗。若直接以 file:// 開啟，請改用本機伺服器或已部署的網頁版。';

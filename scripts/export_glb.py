@@ -12,7 +12,7 @@ def fix_glb_scene_roots(path):
     names = [node.get('name', '') for node in gltf['nodes']]
     roots = [names.index(name) for name in (
         'Skeleton_Armature', 'Skeleton_LoadBox', 'Skeleton_Kettlebell',
-        'Skeleton_Chair', 'Skeleton_NeutralLine', 'Skeleton_HipForceArrow')
+        'Skeleton_Chair', 'Skeleton_Ball', 'Skeleton_NeutralLine', 'Skeleton_HipForceArrow')
         if name in names]
     main_scene = gltf['scenes'][gltf.get('scene', 0)]
     main_scene['nodes'] = roots
@@ -41,7 +41,7 @@ collection = bpy.data.collections["Main_Character"]
 objects = [obj for obj in collection.all_objects if obj]
 hidden = {obj.name: (obj.hide_viewport, obj.hide_render) for obj in objects}
 for obj in objects:
-    if "_Muscle_" in obj.name or "_Nerve_" in obj.name or obj.name.endswith(("Kettlebell", "Chair", "HipForceArrow")):
+    if "_Nerve_" in obj.name or obj.name.endswith(("Kettlebell", "Chair", "Ball", "HipForceArrow")):
         obj.hide_viewport = False
         obj.hide_render = False
 bpy.context.view_layer.update()
