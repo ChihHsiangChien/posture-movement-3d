@@ -41,7 +41,7 @@ collection = bpy.data.collections["Main_Character"]
 objects = [obj for obj in collection.all_objects if obj]
 hidden = {obj.name: (obj.hide_viewport, obj.hide_render) for obj in objects}
 for obj in objects:
-    if "_Nerve_" in obj.name or obj.name.endswith(("Kettlebell", "Chair", "HipForceArrow")):
+    if "_Nerve_" in obj.name or obj.name.endswith(("LoadBox", "Kettlebell", "Chair", "HipForceArrow")):
         obj.hide_viewport = False
         obj.hide_render = False
 bpy.context.view_layer.update()

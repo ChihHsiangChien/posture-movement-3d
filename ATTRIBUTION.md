@@ -1,13 +1,13 @@
 # 模型來源與授權
 
-骨骼與肌肉網格來自 **BodyParts3D** 4.0（PART-OF 與 IS-A 99% 減面 OBJ）：
+骨骼網格來自（肌肉層已於 2026-12-17 全部移除） **BodyParts3D** 4.0（PART-OF 與 IS-A 99% 減面 OBJ）：
 
 > BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International
 
 - 官方下載：https://dbarchive.biosciencedbc.jp/en/bodyparts3d/download.html
 - 授權頁：https://dbarchive.biosciencedbc.jp/en/bodyparts3d/lic.html
 
-本專案的修改：挑選骨骼與主要肌肉部件、座標轉換、減面、逐節剛性綁定到
+本專案的修改：挑選骨骼部件、座標轉換、減面、逐節剛性綁定到
 Blender armature、加上搬重物動作、箱子／壺鈴、紅色中立線與髖部箭頭，
 再匯出 GLB 供 Three.js 課堂互動使用。脊髓與神經根為教學示意管線，
 不是 BodyParts3D 網格。

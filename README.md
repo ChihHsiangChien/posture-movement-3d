@@ -2,6 +2,8 @@
 
 這是 2021 年四支 2D 骨骼搬重物動畫的 Blender 3D 重製版（擬真 v2）。
 
+**完整操作手冊見 [`MANUAL.md`](MANUAL.md)**：檔案地圖、姿勢調整（滑桿／點選旋轉／編輯器）、影片錄製、自訂動作 JSON 放哪裡、新動作如何加入。線上互動：https://chihhsiangchien.github.io/spine-lifting-3d/
+
 骨骼使用 BodyParts3D 真實解剖網格（肌肉層已於 2026-12-17 依指示全部移除，保留骨骼與神經／脊髓層，避免不必要的誤會和微調）（© The Database Center for Life Science，CC BY 4.0，詳見 `ATTRIBUTION.md`），在 Blender 逐節綁定；保留原片的紅色中立棒、貼在骨盆後側的髖部發力箭頭（固定大小、錯誤彎腰時隱藏）、黃色箱子與藍色壺鈴。
 
 紅色中立棒定義：一根直的紅色棒子，不可彎曲、不可進入身體內部，用途是指示中立。下端貼薦椎最後點，棒身繞薦骨接觸點旋轉至與最凸的棘突相切；中立姿勢時同時貼住枕骨、胸椎棘突與薦骨，彎腰時改貼下胸椎甚至腰椎的後側凸點，枕骨與棒身的間隙即偏離中立的程度。Blender 內為單一物件 `Skeleton_NeutralLine`。
@@ -15,6 +17,9 @@
 - `spine_lifting_3d.blend`：Blender 主檔，含主場景與正誤對照場景。
 - `exports/spine_lifting_3d.glb`：主角色、神經／脊髓層與動作的 GLB 匯出（不含肌肉節點）。
 - `exports/motion_params.json`：Blender 與 Three.js 共用的動作參數。
+- `MANUAL.md`：完整手冊（調整、錄製、新動作加入流程）。
+- `custom-motions/`：自訂動作 JSON 存放處，檔名列入 `custom-motions/index.json` 後頁面自動載入。
+- `scripts/record_videos.mjs`：互動頁逐格擷取錄影片（`node scripts/record_videos.mjs`）。
 - `index.html`：Three.js 課堂互動版，含五組動作切換、旋轉／縮放、側面／正面／45 度／俯視、逐節脊椎高亮、神經層開關，以及「動作微調」滑桿（分組：軀幹前傾／脊椎彎曲／骨盆傾角／頸部角度、髖部高度／膝彎曲角／站距寬度、肘彎曲角、負重距離／負重高度偏移）與參數 JSON 匯出。
 - `renders/`：側面、正面、45 度與正誤對照預覽圖。
 - `scripts/build_realistic_v2.py`：擬真版完整建模、綁定、動作、渲染與匯出腳本（需 `source/bodyparts3d/` 的 BodyParts3D 壓縮檔）。
@@ -102,3 +107,14 @@ python3 -m http.server 8000
 - 抱箱上階梯、推車／拉車、抱物轉身。
 - 手機低頭、久坐駝背、骨盆前後傾、脊椎側彎。
 - 神經根與椎間盤受壓示意。
+
+## 影片錄製與新動作加入（精簡版）
+
+姿勢先確認再錄。影片用互動程式逐格擷取：`?clean=1` 隱藏 UI，
+`node scripts/record_videos.mjs` 逐格推進時間截 PNG、ffmpeg 合成 MP4，
+詳見 `MANUAL.md` 第 8 章。
+
+新動作兩條路：(a) 編輯器匯出的 JSON 放 `custom-motions/` 並登記
+`custom-motions/index.json`，頁面自動加入清單；(b) 改
+`scripts/build_realistic_v2.py` 的 `MODES` 參數重跑建置成為內建動作。
+欄位格式與驗證檢查表見 `MANUAL.md` 第 7 章。

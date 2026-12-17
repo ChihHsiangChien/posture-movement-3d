@@ -891,7 +891,7 @@ def main():
     v1.select_action_set(char, "SquatLift"); main_scene.frame_set(49)
     hidden_states = {o.name: o.hide_viewport for o in main_collection.all_objects}
     for obj in main_collection.all_objects:
-        if "_Nerve_" in obj.name or obj.name.endswith(("Kettlebell", "Chair", "HipForceArrow")):
+        if "_Nerve_" in obj.name or obj.name.endswith(("LoadBox", "Kettlebell", "Chair", "HipForceArrow")):
             obj.hide_viewport = False; obj.hide_render = False
     bpy.context.view_layer.update()
     bpy.context.view_layer.objects.active = char["armature"]

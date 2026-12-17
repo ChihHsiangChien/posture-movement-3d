@@ -43,6 +43,8 @@
   #keyframeTrack .track-line { position: absolute; left: 10px; right: 10px; top: 50%; height: 3px; margin-top: -1.5px; background: var(--line); border-radius: 2px; }
   #keyframeTrack .kf-marker { position: absolute; top: 50%; width: 30px; height: 30px; min-height: 30px; margin: -15px 0 0 -15px; border-radius: 50%; padding: 0; font-size: 12px; touch-action: none; cursor: ew-resize; }
   .keyframe-list button { text-align: left; padding: 0 13px; }
+  html.clean #app { grid-template-columns: 1fr; grid-template-rows: 1fr; }
+  html.clean aside, html.clean #title, html.clean #status { display: none !important; }
   @media (max-width: 820px) {
     #app { grid-template-rows: minmax(0, 1fr) 46dvh; grid-template-columns: 1fr; }
     aside { border-left: 0; border-top: 1px solid var(--line); }
@@ -50,6 +52,7 @@
     #status { display: none; }
   }
 </style>
+<script>if (new URLSearchParams(location.search).get('clean') === '1') document.documentElement.classList.add('clean');</script>
 <script type="importmap">
 { "imports": {
   "three": "./vendor/three.module.js",
@@ -1029,6 +1032,28 @@ function upsertCustomAction(action) {
   if (idx >= 0) customActions[idx] = action; else customActions.push(action);
   saveCustomActions();
 }
+async function loadRepoCustomMotions() {
+  // Motions committed to the repo under custom-motions/ (listed in
+  // custom-motions/index.json) appear in the mode list for everyone.
+  try {
+    const res = await fetch('custom-motions/index.json', { cache: 'no-cache' });
+    if (!res.ok) return;
+    const list = await res.json();
+    for (const entry of (Array.isArray(list) ? list : list.motions || [])) {
+      const file = typeof entry === 'string' ? entry : entry.file;
+      if (!file) continue;
+      try {
+        const r = await fetch('custom-motions/' + file, { cache: 'no-cache' });
+        if (!r.ok) continue;
+        const action = await r.json();
+        if (validateCustomAction(action)) continue;
+        const idx = customActions.findIndex(a => a.id === action.id);
+        if (idx >= 0) customActions[idx] = action; else customActions.push(action);
+      } catch (e) { console.warn('custom motion load failed', file, e); }
+    }
+    renderCustomModeButtons();
+  } catch (e) { /* no custom-motions folder: local motions only */ }
+}
 function readEditorDraft() {
   if (!editingCustom) editingCustom = newCustomDraft();
   editingCustom.name = document.getElementById('customName').value.trim();
@@ -1187,6 +1212,15 @@ new GLTFLoader().load('exports/spine_lifting_3d.glb', gltf => {
     }
   }
   setMode(initialMode, false);
+  renderCustomModeButtons();
+  loadRepoCustomMotions();
+  // Deterministic frame stepping for scripts/record_videos.mjs
+  window.__recordSetTime = seconds => {
+    playing = false;
+    if (activeCustom) { customTime = seconds; applyCustomPose(activeCustom, seconds); }
+    else setTime(seconds);
+    renderer.render(scene, camera);
+  };
   const initialTime = Number(params.get('t') ?? 2);
   scrub.value = Number.isFinite(initialTime) ? initialTime : 2;
   setTime(Number(scrub.value));
@@ -1599,6 +1633,7 @@ function animate() {
   }
   controls.update();
   renderer.render(scene, camera);
+  if (model && !window.__recordReady) window.__recordReady = true;
 }
 animate();
 </script>
