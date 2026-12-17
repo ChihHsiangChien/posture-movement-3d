@@ -104,7 +104,7 @@
       <button data-layer="muscle" aria-pressed="false">肌肉層</button>
       <button data-layer="nerve" aria-pressed="false">神經／脊髓層</button>
       <button data-layer="ribs" aria-pressed="true">肋骨</button>
-      <button data-layer="line" aria-pressed="true">紅色中立線（體表後側三點）</button>
+      <button data-layer="line" aria-pressed="true">紅色中立棒</button>
       <button data-layer="arrow" aria-pressed="true">髖部發力箭頭</button>
     </div>
 
@@ -170,8 +170,8 @@ grid.position.y = 0.002;
 scene.add(grid);
 
 const modeInfo = {
-  SquatLift: ['深蹲搬箱', '髖與膝同步伸展，箱子貼近身體，脊椎接近紅色中立線。'],
-  Deadlift: ['硬舉／髖鉸鏈', '髖部向後、膝彎較少，壺鈴沿腿上升，脊椎維持中立。'],
+  SquatLift: ['深蹲搬箱', '髖與膝同步伸展，箱子貼近身體，脊椎貼近紅色中立棒。'],
+  Deadlift: ['相撲硬舉', '雙腳寬站、腳尖外轉，雙手在兩腿內側握壺鈴，髖鉸鏈起身，脊椎維持中立。'],
   WrongLift: ['錯誤彎腰', '腿接近伸直、脊椎逐節彎曲；體表後側三點紅線（枕骨→胸椎→薦骨）在胸椎處折角，與彎曲脊椎對照。'],
   SitToStand: ['坐姿起身', '坐在椅面、軀幹先前傾把重心移到腳上，再髖膝伸展站直；手輕扶大腿。'],
   OverheadLift: ['過頭舉箱', '箱子從腰高舉到頭頂上方，脊椎維持中立，手臂伸直在頭兩側托住箱底。'],
@@ -309,7 +309,7 @@ function highlightVertebra(code) {
   });
   select.value = code;
   const region = code[0] === 'L' ? '腰椎' : code[0] === 'T' ? '胸椎' : '頸椎';
-  const note = code[0] === 'L' ? '承受較大負荷；搬重物時觀察它是否偏離紅色中立線。'
+  const note = code[0] === 'L' ? '承受較大負荷；搬重物時觀察它是否偏離紅色中立棒。'
     : code[0] === 'T' ? '與肋骨相連；錯誤彎腰時整段胸椎會形成明顯弧度。'
     : '支撐頭部；錯誤姿勢常伴隨頭頸前垂。';
   document.getElementById('info').innerHTML = `<strong>${code}・${region}</strong><br>${note}`;

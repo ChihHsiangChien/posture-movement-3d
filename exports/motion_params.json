@@ -6,6 +6,7 @@
     97
   ],
   "model": "BodyParts3D CC BY 4.0 anatomical meshes, rigid per-segment rig",
+  "neutral_rod": "straight dowel on posterior sacrum, tangent to most posterior spinous process",
   "modes": {
     "SquatLift": {
       "load": "box",
@@ -23,49 +24,50 @@
       "curve1": 0.003,
       "neck0": 4,
       "neck1": 2,
-      "load_y0": 0.27,
-      "load_y1": 0.18,
+      "load_y0": 0.25,
+      "load_y1": 0.19,
       "forearm_twist": 0
     },
     "Deadlift": {
       "load": "kettlebell",
       "hip0": [
-        -0.4,
-        0.62
+        -0.34,
+        0.56
       ],
       "hip1": [
         -0.02,
-        0.89
+        0.87
       ],
-      "trunk0": 65,
+      "trunk0": 62,
       "trunk1": 5,
       "curve0": 0.01,
       "curve1": 0.003,
       "neck0": 8,
       "neck1": 2,
-      "load_y0": 0.26,
-      "load_y1": 0.16,
+      "load_y0": 0.2,
+      "load_y1": 0.13,
+      "stance": "sumo",
       "forearm_twist": -65,
       "hand_twist": -75
     },
     "WrongLift": {
       "load": "box",
       "hip0": [
-        -0.28,
-        0.76
+        -0.3,
+        0.72
       ],
       "hip1": [
         -0.02,
         0.89
       ],
-      "trunk0": 82,
+      "trunk0": 86,
       "trunk1": 8,
       "curve0": 0.17,
       "curve1": 0.025,
       "neck0": 26,
       "neck1": 8,
-      "load_y0": 0.28,
-      "load_y1": 0.18,
+      "load_y0": 0.27,
+      "load_y1": 0.19,
       "forearm_twist": 0
     },
     "SitToStand": {
@@ -106,10 +108,10 @@
       "curve1": 0.003,
       "neck0": 2,
       "neck1": -4,
-      "load_y0": 0.22,
+      "load_y0": 0.3,
       "load_y1": 0.02,
       "load_z0": 0.95,
-      "load_z1": 1.98,
+      "load_z1": 2.06,
       "hand_mode": "overhead",
       "forearm_twist": 65,
       "hand_twist": 90
@@ -132,9 +134,9 @@
       "neck1": 2,
       "load_y0": 0.14,
       "load_y1": 0.03,
-      "load_x": 0.33,
-      "load_z0": 0.2,
-      "load_z1": 0.585,
+      "load_x": 0.27,
+      "load_z0": 0.22,
+      "load_z1": 0.74,
       "lateral0": 12,
       "lateral1": -6,
       "hand_mode": "one_hand",

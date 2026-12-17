@@ -445,7 +445,7 @@ def build_character(collection, prefix, offset):
     kettlebell = v1.kettlebell_mesh(collection, prefix + "_Kettlebell")
     chair = v1.chair_mesh(collection, prefix + "_Chair")
     line = v1.red_line_mesh(collection, prefix + "_NeutralLine")
-    line_b = v1.red_line_mesh(collection, prefix + "_NeutralLine_B")
+    line_b = None  # straight neutral rod is a single object
     arrow = v1.arrow_mesh(collection, prefix + "_HipForceArrow")
     return {"prefix": prefix, "offset": Vector(offset), "armature": arm,
             "joints": joints, "box": box, "kettlebell": kettlebell,
@@ -465,7 +465,7 @@ def copy_character(collection, prefix, offset, source):
     kettlebell = v1.kettlebell_mesh(collection, prefix + "_Kettlebell")
     chair = v1.chair_mesh(collection, prefix + "_Chair")
     line = v1.red_line_mesh(collection, prefix + "_NeutralLine")
-    line_b = v1.red_line_mesh(collection, prefix + "_NeutralLine_B")
+    line_b = None  # straight neutral rod is a single object
     arrow = v1.arrow_mesh(collection, prefix + "_HipForceArrow")
     return {"prefix": prefix, "offset": Vector(offset), "armature": arm,
             "joints": joints, "box": box, "kettlebell": kettlebell,
@@ -475,13 +475,13 @@ def copy_character(collection, prefix, offset, source):
 MODES = {
     "SquatLift": {"load": "box", "hip0": (-0.34, 0.50), "hip1": (-0.02, 0.89),
                   "trunk0": 55, "trunk1": 5, "curve0": 0.010, "curve1": 0.003,
-                  "neck0": 4, "neck1": 2, "load_y0": 0.27, "load_y1": 0.18, "forearm_twist": 0},
-    "Deadlift": {"load": "kettlebell", "hip0": (-0.40, 0.62), "hip1": (-0.02, 0.89),
-                 "trunk0": 65, "trunk1": 5, "curve0": 0.010, "curve1": 0.003,
-                 "neck0": 8, "neck1": 2, "load_y0": 0.26, "load_y1": 0.16, "forearm_twist": -65, "hand_twist": -75},
-    "WrongLift": {"load": "box", "hip0": (-0.28, 0.76), "hip1": (-0.02, 0.89),
-                  "trunk0": 82, "trunk1": 8, "curve0": 0.170, "curve1": 0.025,
-                  "neck0": 26, "neck1": 8, "load_y0": 0.28, "load_y1": 0.18, "forearm_twist": 0},
+                  "neck0": 4, "neck1": 2, "load_y0": 0.25, "load_y1": 0.19, "forearm_twist": 0},
+    "Deadlift": {"load": "kettlebell", "hip0": (-0.34, 0.56), "hip1": (-0.02, 0.87),
+                 "trunk0": 62, "trunk1": 5, "curve0": 0.010, "curve1": 0.003,
+                 "neck0": 8, "neck1": 2, "load_y0": 0.20, "load_y1": 0.13, "stance": "sumo", "forearm_twist": -65, "hand_twist": -75},
+    "WrongLift": {"load": "box", "hip0": (-0.30, 0.72), "hip1": (-0.02, 0.89),
+                  "trunk0": 86, "trunk1": 8, "curve0": 0.170, "curve1": 0.025,
+                  "neck0": 26, "neck1": 8, "load_y0": 0.27, "load_y1": 0.19, "forearm_twist": 0},
     # Sit on a chair (seat top z=0.45, chair centre y=-0.24), lean forward,
     # then stand; hands rest on thighs then hang free. No load.
     "SitToStand": {"load": "chair", "hip0": (-0.30, 0.52), "hip1": (-0.02, 0.89),
@@ -492,15 +492,15 @@ MODES = {
     # beside the head supporting the box bottom.
     "OverheadLift": {"load": "box", "hip0": (-0.04, 0.86), "hip1": (-0.02, 0.89),
                      "trunk0": 8, "trunk1": 3, "curve0": 0.005, "curve1": 0.003,
-                     "neck0": 2, "neck1": -4, "load_y0": 0.22, "load_y1": 0.02,
-                     "load_z0": 0.95, "load_z1": 1.98, "hand_mode": "overhead", "forearm_twist": 65, "hand_twist": 90},
+                     "neck0": 2, "neck1": -4, "load_y0": 0.30, "load_y1": 0.02,
+                     "load_z0": 0.95, "load_z1": 2.06, "hand_mode": "overhead", "forearm_twist": 65, "hand_twist": 90},
     # Suitcase-style one-hand kettlebell lift on the right (+X) side:
     # hinge + lateral bend toward the load to reach it, then stand with a
     # slight compensating lean away; feet staggered like a walking stance.
     "OneHandCarry": {"load": "kettlebell", "hip0": (-0.30, 0.58), "hip1": (-0.02, 0.89),
                      "trunk0": 48, "trunk1": 4, "curve0": 0.010, "curve1": 0.003,
                      "neck0": 10, "neck1": 2, "load_y0": 0.14, "load_y1": 0.03,
-                     "load_x": 0.33, "load_z0": 0.20, "load_z1": 0.585,
+                     "load_x": 0.27, "load_z0": 0.22, "load_z1": 0.74,
                      "lateral0": 12, "lateral1": -6, "hand_mode": "one_hand", "forearm_twist": -65, "hand_twist": -75},
 }
 TRUNK_LEN = (SPINE_PTS[-1] - SPINE_PTS[0]).length  # pelvis base to C1 top
@@ -552,29 +552,43 @@ def pose_points(char, mode_name, raw_t):
         anchored = sacrum_top + (point - pelvis_base)
         point = anchored.lerp(point, v1.smoothstep(u * 3.0))
         spine_points.append(side_bend(point, u))
+    # Flexion droop: rotate spine points around the pelvis base toward
+    # forward/down, weighted by height, so a bowed spine carries the
+    # shoulders/head down (arc behaviour) instead of lifting them.
+    droop = curve * 0.9  # radians at the top; ~8.8 deg for WrongLift
+    if droop > 0.001:
+        rotated = []
+        for i, point in enumerate(spine_points):
+            u = i / 24.0
+            a = droop * (u ** 1.5)
+            rel = point - pelvis_base
+            ca, sa = math.cos(a), math.sin(a)
+            rotated.append(pelvis_base + Vector((rel.x, rel.y * ca + rel.z * sa,
+                                                 -rel.y * sa + rel.z * ca)))
+        spine_points = rotated
     # Shoulder anchor follows the bowed/laterally-bent T1 point (where
     # clavicle/scapula meshes sit), not the straight trunk line, so the
     # humeral head stays in the glenoid at large trunk angles.
     t1 = spine_points[SPINE_NAMES.index("T1")]
-    shoulder_center = t1.lerp(spine_points[SPINE_NAMES.index("T1") + 1], 0.3) - trunk * 0.045 - dorsal * 0.01
-    neck_deg = trunk_deg + v1.lerp(m["neck0"], m["neck1"], t)
+    shoulder_center = t1.lerp(spine_points[SPINE_NAMES.index("T1") + 1], 0.3) - trunk * 0.060 - dorsal * 0.01
+    neck_deg = trunk_deg + math.degrees(droop) + v1.lerp(m["neck0"], m["neck1"], t)
     head_dir = Vector((0, math.sin(math.radians(neck_deg)), math.cos(math.radians(neck_deg))))
     head_top = side_bend(spine_points[-1] + head_dir * 0.19)
-    load_t = t ** 0.6 if mode_name == "OverheadLift" else t
+    load_t = t ** 0.6 if mode_name == "OverheadLift" else t ** 0.8
     # Overhead: box rises in front of the face first, only moving back
     # over the head late, so it never clips the skull.
-    load_y_t = v1.smoothstep((t - 0.55) / 0.45) if mode_name == "OverheadLift" else load_t
+    load_y_t = v1.smoothstep((t - 0.65) / 0.35) if mode_name == "OverheadLift" else load_t
     load_y = v1.lerp(m["load_y0"], m["load_y1"], load_y_t)
     load_x = m.get("load_x", 0)
     chair_center = offset + Vector((0, -0.24, 0))
     if m["load"] == "box":
         load_center = offset + Vector((load_x, load_y,
-                                       v1.lerp(m.get("load_z0", 0.175), m.get("load_z1", 0.715), load_t)))
-        hand_y, hand_z = load_y, load_center.z - offset.z + 0.170
+                                       v1.lerp(m.get("load_z0", 0.175), m.get("load_z1", 0.800), load_t)))
+        hand_y, hand_z = load_y, load_center.z - offset.z + 0.140
     elif m["load"] == "kettlebell":
         load_center = offset + Vector((load_x, load_y,
-                                       v1.lerp(m.get("load_z0", 0.145), m.get("load_z1", 0.675), t)))
-        hand_y, hand_z = load_y, load_center.z - offset.z + 0.195
+                                       v1.lerp(m.get("load_z0", 0.145), m.get("load_z1", 0.700), load_t)))
+        hand_y, hand_z = load_y, load_center.z - offset.z + 0.160
     else:  # chair: no hand load; prop stays on the floor behind the sitter
         load_center = chair_center
         hand_y, hand_z = load_y, 0.55
@@ -586,32 +600,45 @@ def pose_points(char, mode_name, raw_t):
     for i, name in enumerate(SPINE_NAMES):
         points[name] = (spine_points[i], spine_points[i + 1])
     for side_name, sx in (("L", -1), ("R", 1)):
-        knee_x = 0.205 if mode_name == "SquatLift" else 0.095
-        foot_x = 0.145 if mode_name == "SquatLift" else 0.080
+        # Stance widths keep bones out of the load: squat knees out,
+        # sumo deadlift wide with hands inside the legs.
+        stance = {"SquatLift": (0.260, 0.200, 0.060, 0.200, 0.150),
+                  "Deadlift": (0.300, 0.280, 0.070, 0.260, 0.240),
+                  "WrongLift": (0.185, 0.150, 0.030, 0.185, 0.150),
+                  "OneHandCarry": (0.110, 0.090, 0.020, 0.110, 0.090)}.get(
+                      mode_name, (0.095, 0.080, 0.010, 0.095, 0.080))
+        knee_x = v1.lerp(stance[0], stance[3], t)
+        foot_x = v1.lerp(stance[1], stance[4], t)
+        toe_out = stance[2]
         # OneHandCarry uses a staggered walking stance (left foot forward).
-        ankle_y = 0.025
+        ankle_y = -0.04 if mode_name == "WrongLift" else 0.025
         if mode_name == "OneHandCarry":
             ankle_y = 0.11 if side_name == "L" else -0.05
-        knee = v1.ik_2d((hip_y, hip_z), (ankle_y, 0.075), 0.452, 0.368, 1)
+        # 3D segment lengths: wide stances spend length on the X axis.
+        l_thigh = math.sqrt(max(0.452 ** 2 - (knee_x - 0.095) ** 2, 0.05))
+        l_shin = math.sqrt(max(0.368 ** 2 - (knee_x - foot_x) ** 2, 0.05))
+        knee = v1.ik_2d((hip_y, hip_z), (ankle_y, 0.075), l_thigh, l_shin, 1)
         points[f"Thigh_{side_name}"] = (offset + Vector((sx * 0.095, hip_y, hip_z)),
                                         offset + Vector((sx * knee_x, knee[0], knee[1])))
         points[f"Shin_{side_name}"] = (offset + Vector((sx * knee_x, knee[0], knee[1])),
                                        offset + Vector((sx * foot_x, ankle_y, 0.075)))
         points[f"Foot_{side_name}"] = (offset + Vector((sx * foot_x, ankle_y, 0.075)),
-                                       offset + Vector((sx * (foot_x + 0.01), ankle_y + 0.175, 0.035)))
+                                       offset + Vector((sx * (foot_x + toe_out), ankle_y + 0.165, 0.035)))
         shoulder = shoulder_center + Vector((sx * 0.185 * math.cos(lat), 0.005,
                                             0.010 - sx * 0.185 * math.sin(lat)))
         # Wrist target depends on the hand mode; default grips the load.
         if hand_mode == "thigh_hang":
             # Hands on thighs while seated, hanging free once standing.
-            wrist = offset + Vector((sx * v1.lerp(0.20, 0.255, t),
+            wrist = offset + Vector((sx * v1.lerp(0.20, 0.240, t),
                                      v1.lerp(0.02, 0.035, t),
-                                     v1.lerp(0.56, 0.87, t)))
+                                     v1.lerp(0.56, 0.90, t)))
             elbow_x = 0.235
         elif hand_mode == "overhead":
-            # Palms under the box bottom, arms ending beside the head.
-            wrist = offset + Vector((sx * 0.20, load_y,
-                                     load_center.z - offset.z - 0.175))
+            # Side grip at waist height, transitioning to palms under
+            # the box bottom as it rises overhead.
+            under = v1.smoothstep((t - 0.25) / 0.50)
+            wrist = offset + Vector((sx * v1.lerp(0.20, 0.17, under), load_y,
+                                     load_center.z - offset.z + v1.lerp(0.100, -0.175, under)))
             elbow_x = 0.30
         elif hand_mode == "one_hand" and side_name == "L":
             wrist = offset + Vector((-0.255, v1.lerp(0.00, 0.035, t),
@@ -620,11 +647,30 @@ def pose_points(char, mode_name, raw_t):
         elif hand_mode == "one_hand":  # right hand grips the kettlebell
             wrist = offset + Vector((load_x, hand_y, hand_z))
             elbow_x = 0.300
+        elif mode_name == "Deadlift":
+            # Sumo: hands inside the legs on the kettlebell handle.
+            wrist = offset + Vector((sx * 0.110, hand_y, hand_z))
+            elbow_x = 0.170
         else:
-            wrist = offset + Vector((sx * 0.235, hand_y, hand_z))
+            wrist = offset + Vector((sx * 0.200, hand_y, hand_z))
             elbow_x = 0.225
+        # Reachable wrist: if the grip point is beyond arm length
+        # (0.516 m), pull the wrist back along the shoulder line and
+        # let the fingers cover the last centimetres to the handle.
+        # This is what eliminates the wrist/forearm separation.
+        grip = wrist
+        reach = wrist - shoulder
+        if reach.length > 0.505:
+            wrist = shoulder + reach.normalized() * 0.505
+        # True segment lengths (upper arm 0.293, forearm 0.223) so the
+        # forearm tail actually reaches the wrist: no wrist gap.
+        elbow_x = min(elbow_x, abs(shoulder.x - offset.x) + 0.060)
+        dx1 = abs(elbow_x - abs(shoulder.x - offset.x))
+        dx2 = abs(elbow_x - abs(wrist.x - offset.x))
+        l1 = math.sqrt(max(0.293 ** 2 - dx1 ** 2, 0.05))
+        l2 = math.sqrt(max(0.223 ** 2 - dx2 ** 2, 0.05))
         elbow = v1.ik_2d((shoulder.y - offset.y, shoulder.z - offset.z),
-                         (wrist.y - offset.y, wrist.z - offset.z), 0.295, 0.228, -1)
+                         (wrist.y - offset.y, wrist.z - offset.z), l1, l2, -1)
         elbow_pt = offset + Vector((sx * elbow_x, elbow[0], elbow[1]))
         points[f"UpperArm_{side_name}"] = (shoulder, elbow_pt)
         points[f"Forearm_{side_name}"] = (elbow_pt, wrist)
@@ -636,10 +682,10 @@ def pose_points(char, mode_name, raw_t):
             hand_dir = Vector((0, v1.lerp(0.120, 0.020, t), v1.lerp(-0.080, -0.150, t)))
         elif m["load"] == "kettlebell":
             # Grip aligned with the forearm so the wrist stays straight.
-            hand_dir = (wrist - elbow_pt).normalized() * 0.150
+            hand_dir = (grip - elbow_pt).normalized() * 0.150
         else:
             hand_dir = Vector((0, 0.020, -0.150))
-        points[f"Hand_{side_name}"] = (wrist - hand_dir.normalized() * 0.03, wrist + hand_dir)
+        points[f"Hand_{side_name}"] = (wrist - hand_dir.normalized() * 0.015, wrist + hand_dir)
         # Pronation/supination around the forearm long axis. The param is
         # signed for the right hand; the left hand mirrors it. A free
         # (non-gripping) hand stays neutral.
@@ -649,26 +695,43 @@ def pose_points(char, mode_name, raw_t):
         if hand_mode == "thigh_hang":
             twist *= (1.0 - t)  # palms on thighs -> neutral hang
         twists[f"Forearm_{side_name}"] = twist
-        hand_twist = m.get("hand_twist", m.get("forearm_twist", 0)) * sx
-        if hand_mode == "one_hand" and side_name == "L":
-            hand_twist = 0
-        if hand_mode == "thigh_hang":
-            hand_twist *= (1.0 - t)
-        twists[f"Hand_{side_name}"] = hand_twist
-    # Posterior three-point neutral-line anchors (surface landmarks,
-    # offset behind the body so the polyline never enters the trunk):
-    # occiput (most posterior skull point), thoracic spinous process
-    # around T7, and the posterior sacrum.
+        # Hand twists exactly with the forearm; a different hand twist
+        # rotated the carpal offset away from the radius/ulna (wrist gap).
+        twists[f"Hand_{side_name}"] = twist
+    # Straight red neutral rod (a dowel, never bent, never inside the
+    # body): lower end rests on the posterior sacrum; the rod rotates
+    # about that point until it is tangent to the most posterior
+    # spinous process. Neutral spine: it also touches occiput and
+    # thoracic processes. Flexed spine: it rests on lower thoracic /
+    # lumbar processes and the occiput/sacrum gaps show the deviation.
     head_dorsal = Vector((0, -math.cos(math.radians(neck_deg)),
                           math.sin(math.radians(neck_deg))))
     occiput = side_bend(spine_points[-1] + head_dir * 0.07 + head_dorsal * 0.08)
-    thoracic = spine_points[SPINE_NAMES.index("T7")] + dorsal * 0.07
     pelvis_dorsal = Vector((0, -math.cos(math.radians(pelvis_deg)),
                             math.sin(math.radians(pelvis_deg))))
     sacrum = (offset + Vector((0, hip_y, hip_z))
               + pelvis_dorsal * 0.095 - pelvis_dir * 0.01)
+    posterior = [("occiput", occiput)]
+    for i, name in enumerate(SPINE_NAMES):
+        tangent = (spine_points[i + 1] - spine_points[i]).normalized()
+        seg_dorsal = Vector((0, -tangent.z, tangent.y))
+        off = 0.050 if name[0] == "L" else 0.045 if name[0] == "T" else 0.030
+        posterior.append((name, (spine_points[i] + spine_points[i + 1]) / 2
+                          + seg_dorsal * off))
+    def rod_theta(point):  # sagittal angle from +Z toward +Y, about sacrum
+        return math.atan2(point.y - sacrum.y, point.z - sacrum.z)
+    contact_name, contact_pt = min(posterior, key=lambda kv: rod_theta(kv[1]))
+    theta = rod_theta(contact_pt)
+    rod_dir = Vector((0, math.sin(theta), math.cos(theta)))
+    rod_normal = Vector((0, -math.cos(theta), math.sin(theta)))  # posterior
+    rod_base = sacrum + rod_normal * 0.009  # centreline offset by radius
+    rod_start = rod_base - rod_dir * 0.04
+    rod_len = max((occiput - sacrum).dot(rod_dir),
+                  (contact_pt - sacrum).dot(rod_dir)) + 0.11
+    rod_end = rod_base + rod_dir * (rod_len - 0.04)
     return {"t": t, "points": points, "pelvis_base": pelvis_base,
-            "neutral_anchors": (occiput, thoracic, sacrum), "twists": twists,
+            "neutral_rod": (rod_start, rod_end, contact_name,
+                            math.degrees(theta)), "twists": twists,
             "shoulder_center": shoulder_center, "trunk_dir": trunk,
             "load_center": load_center, "chair_center": chair_center,
             "hip": offset + Vector((0, hip_y, hip_z)), "mode": m}

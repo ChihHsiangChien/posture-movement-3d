@@ -427,19 +427,19 @@ def shoulder_girdle_mesh(collection, name):
     return join_parts(parts, name)
 
 def load_box_mesh(collection, name):
-    parts = [primitive_cube(collection, name + "_Body", (0, 0, 0), (0.38, 0.28, 0.32), MAT["box"], bevel=0.018)]
+    parts = [primitive_cube(collection, name + "_Body", (0, 0, 0), (0.32, 0.25, 0.32), MAT["box"], bevel=0.018)]
     for sx in (-1, 1):
-        parts.append(primitive_cube(collection, name + f"_SideStrip{sx}", (sx*0.192, 0, 0), (0.012, 0.285, 0.325), MAT["box_edge"], bevel=0.004))
-        parts.append(primitive_torus(collection, name + f"_Handle{sx}", (sx*0.205, 0, 0.065), 0.050, 0.010, MAT["box_edge"],
+        parts.append(primitive_cube(collection, name + f"_SideStrip{sx}", (sx*0.162, 0, 0), (0.012, 0.255, 0.325), MAT["box_edge"], bevel=0.004))
+        parts.append(primitive_torus(collection, name + f"_Handle{sx}", (sx*0.175, 0, 0.065), 0.045, 0.010, MAT["box_edge"],
                                      rot=(0, math.radians(90), 0), scale=(1, 1, 0.72)))
-    parts.append(primitive_cube(collection, name + "_TopStrip", (0, 0, 0.162), (0.385, 0.050, 0.012), MAT["box_edge"], bevel=0.004))
+    parts.append(primitive_cube(collection, name + "_TopStrip", (0, 0, 0.162), (0.325, 0.050, 0.012), MAT["box_edge"], bevel=0.004))
     return join_parts(parts, name)
 
 def kettlebell_mesh(collection, name):
-    parts = [primitive_sphere(collection, name + "_Bell", (0, 0, -0.035), (0.115, 0.115, 0.120), MAT["kettlebell"], segments=32)]
-    parts.append(primitive_torus(collection, name + "_Handle", (0, 0, 0.095), 0.085, 0.018, MAT["dark"],
+    parts = [primitive_sphere(collection, name + "_Bell", (0, 0, -0.030), (0.100, 0.100, 0.105), MAT["kettlebell"], segments=32)]
+    parts.append(primitive_torus(collection, name + "_Handle", (0, 0, 0.082), 0.075, 0.016, MAT["dark"],
                                  rot=(0, 0, 0), scale=(1, 0.72, 1.0)))
-    parts.append(primitive_cube(collection, name + "_Base", (0, 0, -0.145), (0.155, 0.155, 0.022), MAT["dark"], bevel=0.010))
+    parts.append(primitive_cube(collection, name + "_Base", (0, 0, -0.128), (0.135, 0.135, 0.020), MAT["dark"], bevel=0.010))
     return join_parts(parts, name)
 
 def chair_mesh(collection, name):
@@ -458,9 +458,9 @@ def chair_mesh(collection, name):
     return join_parts(parts, name)
 
 def red_line_mesh(collection, name):
-    """One segment of the posterior three-point neutral line (occiput ->
-    thoracic -> sacrum surface landmarks). Unit tube along +Y from the
-    origin; apply_pose stretches/orients each segment between anchors."""
+    """Straight red neutral rod. Unit tube along +Y from the origin;
+    apply_pose orients/stretches it as one rigid dowel resting on the
+    posterior sacrum and tangent to the most posterior spinous process."""
     return tube_curve(collection, name, [(0, 0, 0), (0, 0.5, 0), (0, 1, 0)], 0.0085, MAT["red"])
 
 def arrow_mesh(collection, name):
@@ -751,16 +751,19 @@ def apply_pose(char, mode_name, raw_t, frame=None, keyframe=False):
     if chair is not None:
         chair.hide_viewport = chair.hide_render = (m["load"] != "chair")
         set_object_transform(chair, pose.get("chair_center", pose["load_center"]))
-    # Red neutral line: posterior surface three-point polyline
-    # occiput -> thoracic (T6-T8 spinous) -> sacrum, outside the trunk.
-    anchors = pose.get("neutral_anchors")
-    if anchors:
-        occiput, thoracic, sacrum = anchors
-        set_object_transform(char["line"], occiput, thoracic - occiput,
-                             (1, (thoracic - occiput).length, 1))
+    # Straight red neutral rod: one rigid dowel, sacrum contact at the
+    # bottom, tangent to the most posterior spinous process, never
+    # bent and never inside the body.
+    rod = pose.get("neutral_rod")
+    if rod:
+        rod_start, rod_end = rod[0], rod[1]
+        set_object_transform(char["line"], rod_start, rod_end - rod_start,
+                             (1, (rod_end - rod_start).length, 1))
+        char["line"].hide_viewport = char["line"].hide_render = False
         if char.get("line_b") is not None:
-            set_object_transform(char["line_b"], thoracic, sacrum - thoracic,
-                                 (1, (sacrum - thoracic).length, 1))
+            char["line_b"].hide_viewport = char["line_b"].hide_render = True
+            set_object_transform(char["line_b"], rod_start, rod_end - rod_start,
+                                 (0.001, 0.001, 0.001))
     else:  # legacy fallback
         line_start = pose["pelvis_base"] - pose["trunk_dir"] * 0.10
         line_end = pose["shoulder_center"] + pose["trunk_dir"] * 0.16
@@ -908,7 +911,7 @@ def fix_glb_scene_roots(path):
     names = [node.get('name', '') for node in gltf['nodes']]
     roots = [names.index(name) for name in (
         'Skeleton_Armature', 'Skeleton_LoadBox', 'Skeleton_Kettlebell',
-        'Skeleton_Chair', 'Skeleton_NeutralLine', 'Skeleton_NeutralLine_B', 'Skeleton_HipForceArrow')
+        'Skeleton_Chair', 'Skeleton_NeutralLine', 'Skeleton_HipForceArrow')
         if name in names]
     main_scene = gltf['scenes'][gltf.get('scene', 0)]
     main_scene['nodes'] = roots

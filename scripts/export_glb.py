@@ -12,7 +12,7 @@ def fix_glb_scene_roots(path):
     names = [node.get('name', '') for node in gltf['nodes']]
     roots = [names.index(name) for name in (
         'Skeleton_Armature', 'Skeleton_LoadBox', 'Skeleton_Kettlebell',
-        'Skeleton_Chair', 'Skeleton_NeutralLine', 'Skeleton_NeutralLine_B', 'Skeleton_HipForceArrow')
+        'Skeleton_Chair', 'Skeleton_NeutralLine', 'Skeleton_HipForceArrow')
         if name in names]
     main_scene = gltf['scenes'][gltf.get('scene', 0)]
     main_scene['nodes'] = roots
