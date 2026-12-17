@@ -6,7 +6,6 @@
     97
   ],
   "model": "BodyParts3D CC BY 4.0 anatomical meshes, rigid per-segment rig",
-  "neutral_rod": "straight dowel on posterior sacrum, tangent to most posterior spinous process",
   "modes": {
     "SquatLift": {
       "load": "box",
@@ -113,8 +112,8 @@
       "load_z0": 0.95,
       "load_z1": 2.06,
       "hand_mode": "overhead",
-      "forearm_twist": 65,
-      "hand_twist": 90
+      "forearm_twist": -65,
+      "hand_twist": -65
     },
     "OneHandCarry": {
       "load": "kettlebell",

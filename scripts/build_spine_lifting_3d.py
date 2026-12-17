@@ -466,7 +466,7 @@ def red_line_mesh(collection, name):
 def arrow_mesh(collection, name):
     parts = [cylinder_between(collection, name + "_Shaft", (0, 0, 0), (0, 0.255, 0), 0.016, MAT["red"])]
     parts.append(primitive_cone(collection, name + "_Head", (0, 0.305, 0), 0.052, 0.0, 0.105, MAT["red"],
-                                rot=(math.radians(90), 0, 0)))
+                                rot=(math.radians(-90), 0, 0)))
     return join_parts(parts, name)
 
 
@@ -770,9 +770,11 @@ def apply_pose(char, mode_name, raw_t, frame=None, keyframe=False):
         set_object_transform(char["line"], line_start, line_end - line_start,
                              (1, (line_end - line_start).length, 1))
     # Hip force arrow, strongest in mid-lift and absent in the wrong pose.
-    arrow_scale = 0.0 if mode_name == "WrongLift" else max(0.001, 0.50 * math.sin(math.pi * clamp(raw_t, 0, 1)))
-    arrow_start = pose["hip"] + Vector((0.24, -0.13, -0.10))
-    arrow_dir = Vector((0, 0.38, 1.0))
+    # Arrow tail anchored on the posterior pelvis (not floating beside
+    # it) at a constant readable size; absent only in the wrong pose.
+    arrow_scale = 0.0 if mode_name == "WrongLift" else 0.70
+    arrow_start = pose["hip"] + Vector((0.160, -0.090, -0.030))
+    arrow_dir = Vector((0, 0.30, 1.0))
     set_object_transform(char["arrow"], arrow_start, arrow_dir, (arrow_scale, arrow_scale, arrow_scale))
     char["arrow"].hide_viewport = char["arrow"].hide_render = arrow_scale <= 0.01
     if keyframe:

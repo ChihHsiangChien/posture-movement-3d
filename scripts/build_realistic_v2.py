@@ -493,7 +493,7 @@ MODES = {
     "OverheadLift": {"load": "box", "hip0": (-0.04, 0.86), "hip1": (-0.02, 0.89),
                      "trunk0": 8, "trunk1": 3, "curve0": 0.005, "curve1": 0.003,
                      "neck0": 2, "neck1": -4, "load_y0": 0.30, "load_y1": 0.02,
-                     "load_z0": 0.95, "load_z1": 2.06, "hand_mode": "overhead", "forearm_twist": 65, "hand_twist": 90},
+                     "load_z0": 0.95, "load_z1": 2.06, "hand_mode": "overhead", "forearm_twist": -65, "hand_twist": -65},
     # Suitcase-style one-hand kettlebell lift on the right (+X) side:
     # hinge + lateral bend toward the load to reach it, then stand with a
     # slight compensating lean away; feet staggered like a walking stance.
@@ -588,7 +588,9 @@ def pose_points(char, mode_name, raw_t):
     elif m["load"] == "kettlebell":
         load_center = offset + Vector((load_x, load_y,
                                        v1.lerp(m.get("load_z0", 0.145), m.get("load_z1", 0.700), load_t)))
-        hand_y, hand_z = load_y, load_center.z - offset.z + 0.160
+        # Wrist behind/above the handle centre so the palm (distal to
+        # the wrist) sits over the handle, not hooking it with fingers.
+        hand_y, hand_z = load_y - 0.060, load_center.z - offset.z + 0.145
     else:  # chair: no hand load; prop stays on the floor behind the sitter
         load_center = chair_center
         hand_y, hand_z = load_y, 0.55
@@ -636,9 +638,10 @@ def pose_points(char, mode_name, raw_t):
         elif hand_mode == "overhead":
             # Side grip at waist height, transitioning to palms under
             # the box bottom as it rises overhead.
-            under = v1.smoothstep((t - 0.25) / 0.50)
-            wrist = offset + Vector((sx * v1.lerp(0.20, 0.17, under), load_y,
-                                     load_center.z - offset.z + v1.lerp(0.100, -0.175, under)))
+            under = v1.smoothstep((t - 0.05) / 0.35)
+            wrist = offset + Vector((sx * v1.lerp(0.19, 0.125, under),
+                                     load_y - 0.055,
+                                     load_center.z - offset.z + v1.lerp(0.020, -0.185, under)))
             elbow_x = 0.30
         elif hand_mode == "one_hand" and side_name == "L":
             wrist = offset + Vector((-0.255, v1.lerp(0.00, 0.035, t),

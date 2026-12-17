@@ -211,6 +211,27 @@ function collectBones() {
   pelvisBone = byName['Pelvis'] || null;
   propNodes = ['Skeleton_LoadBox', 'Skeleton_Kettlebell'].map(n => byName[n]).filter(Boolean);
 }
+// Idempotent tweaks: remember exactly what was applied last frame and
+// undo it before the mixer runs, so offsets can never accumulate
+// (paused/scrubbing frames do not reliably overwrite every property).
+let appliedTweaks = null;
+function undoTweaks() {
+  if (!appliedTweaks) return;
+  const { trunkDeg, curveDeg, hipCm, loadCm } = appliedTweaks;
+  const n = spineBones.length;
+  if (n && (trunkDeg || curveDeg)) {
+    const weights = spineBones.map((_, i) => Math.sin(Math.PI * (i + 0.5) / n));
+    const wSum = weights.reduce((a, b) => a + b, 0);
+    spineBones.forEach((bone, i) => {
+      const deg = trunkDeg / n + curveDeg * weights[i] / wSum;
+      _q.setFromAxisAngle(_axisX, THREE.MathUtils.degToRad(deg)); // inverse
+      bone.quaternion.multiply(_q);
+    });
+  }
+  if (pelvisBone && hipCm) pelvisBone.position.y -= hipCm / 100;
+  if (loadCm) for (const prop of propNodes) prop.position.z += loadCm / 100;
+  appliedTweaks = null;
+}
 function applyTweaks() {
   if (!model) return;
   const n = spineBones.length;
@@ -228,8 +249,9 @@ function applyTweaks() {
   if (pelvisBone && tweaks.hipCm) pelvisBone.position.y += tweaks.hipCm / 100;
   if (tweaks.loadCm) {
     // Character forward is -Z in glTF space; hands do not follow (note in UI export).
-    for (const prop of propNodes) if (prop.visible) prop.position.z -= tweaks.loadCm / 100;
+    for (const prop of propNodes) prop.position.z -= tweaks.loadCm / 100;
   }
+  appliedTweaks = { ...tweaks };
 }
 function tweakJsonText() {
   return JSON.stringify({
@@ -271,6 +293,7 @@ function setMode(mode, keepTime = true) {
   currentMode = mode;
   document.querySelectorAll('#modes button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
   const oldTime = actions[0]?.time || 2;
+  undoTweaks();
   actions.forEach(a => a.stop());
   actions = (clipsByMode[mode] || []).map(clip => {
     const action = mixer.clipAction(clip);
@@ -286,7 +309,9 @@ function setMode(mode, keepTime = true) {
 }
 function setTime(seconds) {
   actions.forEach(a => { a.time = Math.min(seconds, a.getClip().duration); });
+  undoTweaks();
   mixer?.update(0);
+  applyTweaks();
   document.getElementById('timeLabel').textContent = `${seconds.toFixed(1)} 秒`;
 }
 function clearHighlight() {
@@ -451,6 +476,7 @@ function animate() {
   requestAnimationFrame(animate);
   const delta = clock.getDelta();
   if (mixer) {
+    undoTweaks();
     mixer.update(playing && !scrubbing ? delta : 0);
     applyTweaks();
     if (playing && !scrubbing) {
