@@ -876,27 +876,29 @@ def main():
     bpy.context.window.scene = main_scene
     v1.select_action_set(char, "SquatLift"); main_scene.frame_set(49)
     bpy.ops.wm.save_as_mainfile(filepath=blend_path); print("SAVED", blend_path)
-    for mode_name, frame, camera_name, filename in [
+    for mode_name, frame, camera_name, filename in ([] if os.environ.get("SKIP_RENDERS") else [
             ("SquatLift", 49, "Camera_Side", "squat_mid_side.png"),
             ("SquatLift", 49, "Camera_Perspective", "squat_mid_perspective.png"),
             ("SquatLift", 97, "Camera_Front", "squat_finish_front.png"),
             ("Deadlift", 49, "Camera_Side", "deadlift_mid_side.png"),
             ("WrongLift", 49, "Camera_Side", "wrong_mid_side.png"),
             ("SitToStand", 37, "Camera_Side", "sit_to_stand_mid_side.png"),
-            ("GolfersLift", 49, "Camera_Side", "golfers_mid_side.png")]:
+            ("GolfersLift", 49, "Camera_Side", "golfers_mid_side.png")]):
         v1.select_action_set(char, mode_name)
         v1.render_scene(main_scene, main_cameras[camera_name],
                         os.path.join(RENDER_DIR, filename), frame=frame)
-    v1.render_scene(compare_scene, compare_cameras["Camera_CompareSide"],
-                    os.path.join(RENDER_DIR, "compare_side.png"), frame=1)
+    if not os.environ.get("SKIP_RENDERS"):
+        v1.render_scene(compare_scene, compare_cameras["Camera_CompareSide"],
+                        os.path.join(RENDER_DIR, "compare_side.png"), frame=1)
     # Nerve-layer preview: unhide nerves for one render.
     bpy.context.window.scene = main_scene
     v1.select_action_set(char, "Deadlift"); main_scene.frame_set(49)
     for obj in main_collection.all_objects:
         if "_Nerve_" in obj.name:
             obj.hide_render = False
-    v1.render_scene(main_scene, main_cameras["Camera_Perspective"],
-                    os.path.join(RENDER_DIR, "nerve_layer_perspective.png"), frame=49)
+    if not os.environ.get("SKIP_RENDERS"):
+        v1.render_scene(main_scene, main_cameras["Camera_Perspective"],
+                        os.path.join(RENDER_DIR, "nerve_layer_perspective.png"), frame=49)
     for obj in main_collection.all_objects:
         if "_Nerve_" in obj.name:
             obj.hide_render = True

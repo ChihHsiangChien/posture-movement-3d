@@ -437,9 +437,12 @@ def load_box_mesh(collection, name):
 
 def kettlebell_mesh(collection, name):
     parts = [primitive_sphere(collection, name + "_Bell", (0, 0, -0.030), (0.100, 0.100, 0.105), MAT["kettlebell"], segments=32)]
+    # Handle arch upright: torus default ring lies in the horizontal
+    # XY plane (lying flat); rotate 90 deg about X so the ring stands
+    # in the XZ plane, arch up, top bar along X for the grip.
     parts.append(primitive_torus(collection, name + "_Handle", (0, 0, 0.082), 0.075, 0.016, MAT["dark"],
-                                 rot=(0, 0, 0), scale=(1, 0.72, 1.0)))
-    parts.append(primitive_cube(collection, name + "_Base", (0, 0, -0.128), (0.135, 0.135, 0.020), MAT["dark"], bevel=0.010))
+                                 rot=(math.radians(90), 0, 0), scale=(1, 1.0, 0.72)))
+    # No base block: bell bottom itself contacts the ground.
     return join_parts(parts, name)
 
 def chair_mesh(collection, name):
