@@ -608,7 +608,7 @@ def pose_points(char, mode_name, raw_t):
         load_center = offset + Vector(m["ball_pos"])
         # Wrist target at the hinge bottom: palm centre (0.11 m along the
         # hand direction from the wrist) lands on top of the ball.
-        hand_y, hand_z = m["ball_pos"][1], m["ball_pos"][2] + 0.130
+        hand_y, hand_z = m["ball_pos"][1], m["ball_pos"][2] + 0.140
     else:  # chair: no hand load; prop stays on the floor behind the sitter
         load_center = chair_center
         hand_y, hand_z = load_y, 0.55
