@@ -39,6 +39,9 @@
   details summary { min-height: 44px; display: flex; align-items: center; font-size: 16px; font-weight: 700; cursor: pointer; }
   input[type="text"], input[type="number"] { width: 100%; min-height: 46px; border: 1px solid var(--line); border-radius: 11px; background: #2b261f; color: var(--text); font: inherit; font-size: 15px; padding: 0 10px; }
   .keyframe-list { display: grid; gap: 8px; margin-top: 8px; }
+  #keyframeTrack { position: relative; height: 44px; margin: 8px 0 2px; border: 1px solid var(--line); border-radius: 11px; background: #171410; }
+  #keyframeTrack .track-line { position: absolute; left: 10px; right: 10px; top: 50%; height: 3px; margin-top: -1.5px; background: var(--line); border-radius: 2px; }
+  #keyframeTrack .kf-marker { position: absolute; top: 50%; width: 30px; height: 30px; min-height: 30px; margin: -15px 0 0 -15px; border-radius: 50%; padding: 0; font-size: 12px; touch-action: none; cursor: ew-resize; }
   .keyframe-list button { text-align: left; padding: 0 13px; }
   @media (max-width: 820px) {
     #app { grid-template-rows: minmax(0, 1fr) 46dvh; grid-template-columns: 1fr; }
@@ -121,7 +124,7 @@
 
     <details id="customEditor" open>
       <summary>自訂動作編輯器</summary>
-      <p class="note">自己命名動作，逐個關鍵姿勢用上方滑桿＋點選肢體旋轉擺好，按「記錄此姿勢」存入時間軸。關鍵點之間自動補間播放；存檔保存在此瀏覽器，也可匯出／匯入 JSON 或分享連結。</p>
+      <p class="note">逐步微調：①先記錄起始與結束姿勢 ②按「播放自訂動作」看補間 ③在任意時間暫停，按「在此時間插入關鍵點」以目前補間姿勢建立新關鍵點（自動選中進入編輯）④用滑桿／點選肢體旋轉調整，調整即時寫回該關鍵點、補間預覽立即更新 ⑤繼續播放檢查，重複插入微調。關鍵點時間可拖曳時間軸圓點或輸入調整，總時長可改。存檔保存在此瀏覽器，也可匯出／匯入 JSON 或分享連結。</p>
       <label for="customName">動作名稱</label>
       <input id="customName" type="text" placeholder="例如：農夫走路" maxlength="40">
       <label for="customProp">道具</label>
@@ -136,10 +139,33 @@
         <div><label for="propOffsetY">道具前後 cm</label><input id="propOffsetY" type="number" step="1" value="0"></div>
         <div><label for="propOffsetZ">道具高度 cm</label><input id="propOffsetZ" type="number" step="1" value="0"></div>
       </div>
+      <label for="gripMode">握持（重物跟手）</label>
+      <select id="gripMode">
+        <option value="none">未握持（道具放地面／固定位置）</option>
+        <option value="left">附著左手</option>
+        <option value="right">附著右手</option>
+        <option value="both">附著雙手中心（抱箱）</option>
+      </select>
+      <div class="grid three">
+        <div><label for="gripX">握持左右 cm</label><input id="gripX" type="number" step="1" value="0"></div>
+        <div><label for="gripY">握持上下 cm</label><input id="gripY" type="number" step="1" value="-18"></div>
+        <div><label for="gripZ">握持前後 cm</label><input id="gripZ" type="number" step="1" value="0"></div>
+        <div><label for="gripRotX">握持旋轉 X°</label><input id="gripRotX" type="number" step="5" value="0"></div>
+        <div><label for="gripRotY">握持旋轉 Y°</label><input id="gripRotY" type="number" step="5" value="0"></div>
+        <div><label for="gripRotZ">握持旋轉 Z°</label><input id="gripRotZ" type="number" step="5" value="0"></div>
+      </div>
+      <button id="gripFromCurrent" class="wide" style="margin-top:8px">以目前位置握持（道具不跳動）</button>
+      <p class="note">握持狀態逐關鍵點記錄：例如起始未握持（壺鈴放地面）、中間改附著右手（拾取瞬間切換）、結束維持握持。附著後道具位置與旋轉跟隨手骨骼，調整手臂姿勢時重物永遠在手上。內建五組動作則是參數化同步：手目標位置與道具軌跡由同一組動作參數計算，所以手與重物一起移動。</p>
       <h2>關鍵姿勢時間軸</h2>
+      <div id="keyframeTrack"><div class="track-line"></div></div>
       <div class="keyframe-list" id="keyframeList"></div>
-      <label for="keyframeTime">選中關鍵點時間（秒）</label>
-      <input id="keyframeTime" type="number" min="0" max="30" step="0.1" value="0">
+      <button id="keyframeInsert" class="wide" style="margin-top:8px">在此時間插入關鍵點</button>
+      <div class="grid">
+        <div><label for="keyframeTime">選中關鍵點時間（秒）</label>
+        <input id="keyframeTime" type="number" min="0" max="30" step="0.1" value="0"></div>
+        <div><label for="customDurationInput">總時長（秒，比例縮放）</label>
+        <input id="customDurationInput" type="number" min="0.5" max="30" step="0.5" value="5"></div>
+      </div>
       <div class="grid">
         <button id="keyframeAdd">新增關鍵點</button>
         <button id="keyframeDuplicate">複製關鍵點</button>
@@ -406,6 +432,8 @@ transformControls.addEventListener('dragging-changed', e => {
   tcDragging = e.value;
   controls.enabled = !e.value; // dragging the ring never orbits the camera
   if (e.value && selectedBoneName) {
+    if (activeCustom && activeCustom === editingCustom && !isEditingAtKeyframe())
+      insertKeyframeAtCurrentTime();
     proxyStartQuat.copy(boneProxy.quaternion);
     offsetStart.copy(boneOffsets.get(selectedBoneName) || new THREE.Quaternion());
   }
@@ -421,6 +449,7 @@ transformControls.addEventListener('objectChange', () => {
   const deltaLocal = parentWorld.clone().invert().multiply(deltaWorld).multiply(parentWorld);
   const offset = deltaLocal.multiply(offsetStart);
   boneOffsets.set(selectedBoneName, clampBoneOffset(selectedBoneName, offset));
+  if (isEditingAtKeyframe()) editDirty = true;
   updateBoneInfo();
 });
 function clampBoneOffset(name, quat) {
@@ -492,11 +521,14 @@ function selectBone(name) {
 }
 function rotateSelectedBone(degX = 0, degY = 0, degZ = 0) {
   if (!selectedBoneName) return false;
+  if (activeCustom && activeCustom === editingCustom && !isEditingAtKeyframe())
+    insertKeyframeAtCurrentTime();
   const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(
     THREE.MathUtils.degToRad(degX), THREE.MathUtils.degToRad(degY),
     THREE.MathUtils.degToRad(degZ), 'XYZ'));
   const cur = boneOffsets.get(selectedBoneName) || new THREE.Quaternion();
   boneOffsets.set(selectedBoneName, clampBoneOffset(selectedBoneName, q.multiply(cur)));
+  if (isEditingAtKeyframe()) editDirty = true;
   updateBoneInfo();
   return true;
 }
@@ -522,10 +554,13 @@ const PROP_NODES = { box:'Skeleton_LoadBox', kettlebell:'Skeleton_Kettlebell', c
 let customActions = [];
 try { customActions = JSON.parse(localStorage.getItem(CUSTOM_STORAGE_KEY) || '[]'); } catch (e) { customActions = []; }
 if (!Array.isArray(customActions)) customActions = [];
-let activeCustom = null;      // action being played from the mode list
+let activeCustom = null;      // action being previewed (the editing draft itself)
 let editingCustom = null;     // draft shown in the editor panel
 let selectedKeyframe = 0;
 let customTime = 0;
+let poseAttachState = null;   // attach state from interpolation at customTime
+let editSession = null;       // { kf, baseTweaks, baseBoneOffsets } while fine-tuning a keyframe
+let editDirty = false;        // adjustments pending write-back into the keyframe
 function newCustomDraft() {
   return { id: 'custom-' + Date.now().toString(36), name: '', prop: 'none',
     keyframes: [0, 2.5, 5].map(time => ({ time, pose: null })) };
@@ -537,15 +572,109 @@ function customDuration(action) {
 function sortedKeyframes(action) {
   return [...(action?.keyframes || [])].sort((a, b) => a.time - b.time);
 }
-function capturePose() {
+function defaultAttach() {
+  return { mode: 'none', offset: { x: 0, y: -18, z: 0 }, rotation: { x: 0, y: 0, z: 0 } };
+}
+function gripStateFromUI() {
+  const num = id => Number(document.getElementById(id).value) || 0;
+  return { mode: document.getElementById('gripMode').value,
+    offset: { x: num('gripX'), y: num('gripY'), z: num('gripZ') },
+    rotation: { x: num('gripRotX'), y: num('gripRotY'), z: num('gripRotZ') } };
+}
+function setGripUI(attach) {
+  const a = attach || defaultAttach();
+  document.getElementById('gripMode').value = a.mode || 'none';
+  document.getElementById('gripX').value = a.offset?.x ?? 0;
+  document.getElementById('gripY').value = a.offset?.y ?? -18;
+  document.getElementById('gripZ').value = a.offset?.z ?? 0;
+  document.getElementById('gripRotX').value = a.rotation?.x ?? 0;
+  document.getElementById('gripRotY').value = a.rotation?.y ?? 0;
+  document.getElementById('gripRotZ').value = a.rotation?.z ?? 0;
+}
+function handAnchor(mode) {
+  const hand = name => bonesByName[name];
+  if (mode === 'left' || mode === 'right') {
+    const bone = hand(mode === 'left' ? 'Hand_L' : 'Hand_R');
+    if (!bone) return null;
+    return { pos: bone.getWorldPosition(new THREE.Vector3()),
+             quat: bone.getWorldQuaternion(new THREE.Quaternion()) };
+  }
+  if (mode === 'both') {
+    const l = hand('Hand_L'), r = hand('Hand_R');
+    if (!l || !r) return null;
+    const pos = l.getWorldPosition(new THREE.Vector3())
+      .add(r.getWorldPosition(new THREE.Vector3())).multiplyScalar(0.5);
+    const quat = l.getWorldQuaternion(new THREE.Quaternion())
+      .slerp(r.getWorldQuaternion(new THREE.Quaternion()), 0.5);
+    return { pos, quat };
+  }
+  return null;
+}
+function applyAttach(attach, propKey) {
+  if (!attach || attach.mode === 'none' || !['box', 'kettlebell'].includes(propKey)) return false;
+  const node = bonesByName[PROP_NODES[propKey]];
+  if (!node || !model) return false;
+  model.updateMatrixWorld(true);
+  const anchor = handAnchor(attach.mode);
+  if (!anchor) return false;
+  const off = new THREE.Vector3(
+    (attach.offset?.x || 0) / 100, (attach.offset?.y || 0) / 100, (attach.offset?.z || 0) / 100);
+  const gripQuat = new THREE.Quaternion().setFromEuler(new THREE.Euler(
+    THREE.MathUtils.degToRad(attach.rotation?.x || 0),
+    THREE.MathUtils.degToRad(attach.rotation?.y || 0),
+    THREE.MathUtils.degToRad(attach.rotation?.z || 0), 'XYZ'));
+  const worldPos = anchor.pos.clone().add(off.clone().applyQuaternion(anchor.quat));
+  const worldQuat = anchor.quat.clone().multiply(gripQuat);
+  node.visible = true;
+  node.position.copy(node.parent.worldToLocal(worldPos));
+  const parentQuat = node.parent.getWorldQuaternion(new THREE.Quaternion());
+  node.quaternion.copy(parentQuat.invert().multiply(worldQuat));
+  return true;
+}
+function computeGripFromCurrent(mode, propKey) {
+  // Grip offset/rotation that keeps the prop exactly where it is now.
+  const node = bonesByName[PROP_NODES[propKey]];
+  if (!node || !model || mode === 'none') return null;
+  model.updateMatrixWorld(true);
+  const anchor = handAnchor(mode);
+  if (!anchor) return null;
+  const propPos = node.getWorldPosition(new THREE.Vector3());
+  const propQuat = node.getWorldQuaternion(new THREE.Quaternion());
+  const off = propPos.sub(anchor.pos).applyQuaternion(anchor.quat.clone().invert());
+  const rot = new THREE.Euler().setFromQuaternion(
+    anchor.quat.clone().invert().multiply(propQuat), 'XYZ');
+  const r1 = v => Math.round(v * 10) / 10;
+  return { mode,
+    offset: { x: r1(off.x * 100), y: r1(off.y * 100), z: r1(off.z * 100) },
+    rotation: { x: r1(THREE.MathUtils.radToDeg(rot.x)),
+                y: r1(THREE.MathUtils.radToDeg(rot.y)),
+                z: r1(THREE.MathUtils.radToDeg(rot.z)) } };
+}
+function isEditingAtKeyframe() {
+  return !!(editSession && activeCustom && activeCustom === editingCustom && !playing &&
+    Math.abs(customTime - editSession.kf.time) < 0.002);
+}
+function applyAttachCurrent() {
+  if (!activeCustom) return;
+  const attach = isEditingAtKeyframe() ? gripStateFromUI() : poseAttachState;
+  applyAttach(attach, activeCustom.prop);
+}
+function snapshotBones() {
   const bones = {};
   for (const [name, obj] of Object.entries(bonesByName)) {
     if (!obj.isBone) continue;
     bones[name] = { q: [obj.quaternion.x, obj.quaternion.y, obj.quaternion.z, obj.quaternion.w],
                     p: [obj.position.x, obj.position.y, obj.position.z] };
   }
+  return bones;
+}
+function capturePose() {
+  const bones = snapshotBones();
   const prop = document.getElementById('customProp').value;
   const propNode = bonesByName[PROP_NODES[prop]];
+  const propOffset = { x: Number(document.getElementById('propOffsetX').value) || 0,
+                y: Number(document.getElementById('propOffsetY').value) || 0,
+                z: Number(document.getElementById('propOffsetZ').value) || 0 };
   return {
     baseMode: activeCustom ? (editingCustom?.keyframes[selectedKeyframe]?.pose?.baseMode || 'SquatLift') : currentMode,
     baseTime: activeCustom ? customTime : (actions[0]?.time || 0),
@@ -553,11 +682,13 @@ function capturePose() {
     boneOffsets: Object.fromEntries([...boneOffsets].map(([n, q]) => [n, [q.x, q.y, q.z, q.w]])),
     bones,
     prop,
-    propOffset: { x: Number(document.getElementById('propOffsetX').value) || 0,
-                  y: Number(document.getElementById('propOffsetY').value) || 0,
-                  z: Number(document.getElementById('propOffsetZ').value) || 0 },
+    propOffset,
+    attach: ['box', 'kettlebell'].includes(prop) ? gripStateFromUI() : defaultAttach(),
     propTransform: propNode ? {
-      p: [propNode.position.x, propNode.position.y, propNode.position.z],
+      // Store the base transform; propOffset is re-applied at playback.
+      p: [propNode.position.x - propOffset.x / 100,
+          propNode.position.y - propOffset.z / 100,
+          propNode.position.z + propOffset.y / 100],
       q: [propNode.quaternion.x, propNode.quaternion.y, propNode.quaternion.z, propNode.quaternion.w],
       s: [propNode.scale.x, propNode.scale.y, propNode.scale.z] } : null
   };
@@ -579,17 +710,33 @@ function applyCustomPose(action, time) {
     obj.position.fromArray(a.pose.bones[name].p).lerp(new THREE.Vector3().fromArray(b.pose.bones[name].p), u);
   }
   // Interpolated slider values (shown for reference; full pose is baked).
-  for (const key of Object.keys(tweaks)) {
-    const va = a.pose.tweaks?.[key] || 0, vb = b.pose.tweaks?.[key] || 0;
-    tweaks[key] = va + (vb - va) * u;
+  // While fine-tuning the selected keyframe, keep the user's slider
+  // values: they are the delta applied on top of the baked pose.
+  if (isEditingAtKeyframe() && !editDirty) {
+    // Back at the keyframe with no pending adjustment: restore its
+    // recorded slider values (scrubbing away overwrote them).
+    for (const key of Object.keys(tweaks)) tweaks[key] = editSession.baseTweaks[key] || 0;
+    syncTweakInputs();
+  } else if (!isEditingAtKeyframe()) {
+    for (const key of Object.keys(tweaks)) {
+      const va = a.pose.tweaks?.[key] || 0, vb = b.pose.tweaks?.[key] || 0;
+      tweaks[key] = va + (vb - va) * u;
+    }
+    syncTweakInputs();
   }
-  syncTweakInputs();
+  // Attach switches at the keyframe instant (pickup): segment a->b uses
+  // a's attach state until b's time is reached.
+  poseAttachState = (time >= b.time ? b : a).pose.attach || null;
   for (const nodeName of Object.values(PROP_NODES)) {
     const node = bonesByName[nodeName];
     if (node) node.visible = false;
   }
   const propNode = bonesByName[PROP_NODES[action.prop]];
-  if (propNode && a.pose.propTransform && b.pose.propTransform) {
+  const attached = poseAttachState && poseAttachState.mode !== 'none' &&
+    ['box', 'kettlebell'].includes(action.prop);
+  if (propNode && attached) {
+    propNode.visible = true; // transform set by applyAttachCurrent()
+  } else if (propNode && a.pose.propTransform && b.pose.propTransform) {
     propNode.visible = true;
     propNode.position.fromArray(a.pose.propTransform.p)
       .lerp(new THREE.Vector3().fromArray(b.pose.propTransform.p), u);
@@ -644,34 +791,224 @@ function renderEditor() {
     document.getElementById('propOffsetX').value = off.x || 0;
     document.getElementById('propOffsetY').value = off.y || 0;
     document.getElementById('propOffsetZ').value = off.z || 0;
+    setGripUI(kf.pose?.attach);
   }
+  document.getElementById('customDurationInput').value =
+    Math.round(customDuration(editingCustom) * 10) / 10;
+  renderTimelineMarkers();
+}
+function renderTimelineMarkers() {
+  const track = document.getElementById('keyframeTrack');
+  track.querySelectorAll('.kf-marker').forEach(m => m.remove());
+  const dur = Math.max(customDuration(editingCustom), 0.1);
+  editingCustom.keyframes.forEach((kf, i) => {
+    const marker = document.createElement('button');
+    marker.className = 'kf-marker';
+    marker.textContent = i + 1;
+    marker.title = `${kf.time.toFixed(1)} 秒（拖曳改時間）`;
+    marker.setAttribute('aria-pressed', String(i === selectedKeyframe));
+    const place = () => {
+      marker.style.left = `calc(10px + (100% - 20px) * ${Math.min(1, kf.time / dur)})`;
+    };
+    place();
+    marker.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      selectKeyframe(i);
+      marker.setPointerCapture(e.pointerId);
+      const rect = track.getBoundingClientRect();
+      const move = ev => {
+        const u = THREE.MathUtils.clamp((ev.clientX - rect.left - 10) / (rect.width - 20), 0, 1);
+        kf.time = Math.round(u * dur * 100) / 100;
+        place();
+        document.getElementById('keyframeTime').value = kf.time;
+        if (editSession?.kf === kf) customTime = kf.time;
+      };
+      const up = () => {
+        marker.removeEventListener('pointermove', move);
+        marker.removeEventListener('pointerup', up);
+        setKeyframeTime(kf, kf.time); // sort + enforce no overlap
+      };
+      marker.addEventListener('pointermove', move);
+      marker.addEventListener('pointerup', up);
+    });
+    track.appendChild(marker);
+  });
+}
+function enforceKeyframeSpacing() {
+  editingCustom.keyframes.sort((a, b) => a.time - b.time);
+  for (let i = 1; i < editingCustom.keyframes.length; i++) {
+    const prev = editingCustom.keyframes[i - 1], cur = editingCustom.keyframes[i];
+    if (cur.time < prev.time + 0.05) cur.time = Math.round((prev.time + 0.05) * 100) / 100;
+  }
+  const last = editingCustom.keyframes[editingCustom.keyframes.length - 1];
+  if (last && last.time > 30) {
+    const shift = last.time - 30;
+    editingCustom.keyframes.forEach(k => k.time = Math.max(0, Math.round((k.time - shift) * 100) / 100));
+  }
+}
+function setKeyframeTime(kf, time) {
+  kf.time = Math.max(0, Math.min(30, Math.round(time * 100) / 100));
+  enforceKeyframeSpacing();
+  selectedKeyframe = editingCustom.keyframes.indexOf(kf);
+  if (editSession?.kf === kf) {
+    customTime = kf.time;
+    document.getElementById('scrub').max = customDuration(editingCustom);
+    document.getElementById('scrub').value = customTime;
+  }
+  renderEditor();
+}
+function enterEditSession(kf) {
+  editSession = { kf,
+    baseTweaks: { ...(kf.pose.tweaks || {}) },
+    baseBoneOffsets: new Map(Object.entries(kf.pose.boneOffsets || {})
+      .map(([n, q]) => [n, new THREE.Quaternion().fromArray(q)])) };
+  for (const key of Object.keys(tweaks)) tweaks[key] = kf.pose.tweaks?.[key] || 0;
+  syncTweakInputs();
+  boneOffsets.clear();
+  for (const [name, q] of editSession.baseBoneOffsets) boneOffsets.set(name, q.clone());
+  setGripUI(kf.pose.attach);
+  editDirty = false;
+  updateBoneInfo();
+}
+function applyEditDelta() {
+  if (!editSession) return;
+  const delta = {};
+  for (const key of Object.keys(tweaks))
+    delta[key] = tweaks[key] - (editSession.baseTweaks[key] || 0);
+  applyTweakValues(delta, 1);
+  const names = new Set([...boneOffsets.keys(), ...editSession.baseBoneOffsets.keys()]);
+  for (const name of names) {
+    const bone = bonesByName[name];
+    if (!bone) continue;
+    const cur = boneOffsets.get(name) || new THREE.Quaternion();
+    const base = editSession.baseBoneOffsets.get(name) || new THREE.Quaternion();
+    bone.quaternion.multiply(base.clone().invert().multiply(cur));
+  }
+}
+function writebackEditSession() {
+  if (!editSession) return;
+  const kf = editSession.kf;
+  const propNode = bonesByName[PROP_NODES[editingCustom.prop]];
+  const propOffset = { x: Number(document.getElementById('propOffsetX').value) || 0,
+    y: Number(document.getElementById('propOffsetY').value) || 0,
+    z: Number(document.getElementById('propOffsetZ').value) || 0 };
+  kf.pose = { ...kf.pose,
+    tweaks: { ...tweaks },
+    boneOffsets: Object.fromEntries([...boneOffsets].map(([n, q]) => [n, [q.x, q.y, q.z, q.w]])),
+    bones: snapshotBones(),
+    prop: editingCustom.prop, propOffset,
+    attach: ['box', 'kettlebell'].includes(editingCustom.prop) ? gripStateFromUI() : defaultAttach(),
+    propTransform: propNode ? {
+      p: [propNode.position.x - propOffset.x / 100,
+          propNode.position.y - propOffset.z / 100,
+          propNode.position.z + propOffset.y / 100],
+      q: [propNode.quaternion.x, propNode.quaternion.y, propNode.quaternion.z, propNode.quaternion.w],
+      s: [propNode.scale.x, propNode.scale.y, propNode.scale.z] } : kf.pose.propTransform };
+  // Reset the delta base so the next frame is stable (no accumulation).
+  editSession.baseTweaks = { ...tweaks };
+  editSession.baseBoneOffsets = new Map([...boneOffsets].map(([n, q]) => [n, q.clone()]));
+  editDirty = false;
+}
+function forceWriteback() {
+  if (!editSession || !activeCustom) return;
+  applyCustomPose(activeCustom, customTime);
+  applyEditDelta();
+  applyAttachCurrent();
+  writebackEditSession();
+}
+function insertKeyframeAtCurrentTime() {
+  const draft = readEditorDraft();
+  if (draft.keyframes.filter(k => k.pose).length < 2) {
+    status.textContent = '先記錄起始與結束兩個關鍵姿勢，再播放補間插入微調。';
+    return false;
+  }
+  if (activeCustom !== draft) setCustomMode(draft, true);
+  playing = false;
+  actions.forEach(a => a.paused = true);
+  document.getElementById('play').textContent = '播放';
+  const t = Math.round(customTime * 100) / 100;
+  const near = draft.keyframes.findIndex(k => Math.abs(k.time - t) < 0.05);
+  if (near >= 0) { selectKeyframe(near); return true; }
+  applyCustomPose(draft, t); // interpolated pose at this instant
+  const nearest = sortedKeyframes(draft).filter(k => k.pose)
+    .sort((a, b) => Math.abs(a.time - t) - Math.abs(b.time - t))[0];
+  const propNode = bonesByName[PROP_NODES[draft.prop]];
+  const kf = { time: t, pose: {
+    baseMode: nearest?.pose.baseMode || 'SquatLift', baseTime: t,
+    tweaks: { ...tweaks }, boneOffsets: {}, bones: snapshotBones(),
+    prop: draft.prop, propOffset: { x: 0, y: 0, z: 0 },
+    attach: poseAttachState ? JSON.parse(JSON.stringify(poseAttachState)) : defaultAttach(),
+    propTransform: propNode ? {
+      p: [propNode.position.x, propNode.position.y, propNode.position.z],
+      q: [propNode.quaternion.x, propNode.quaternion.y, propNode.quaternion.z, propNode.quaternion.w],
+      s: [propNode.scale.x, propNode.scale.y, propNode.scale.z] } : null } };
+  draft.keyframes.push(kf);
+  enforceKeyframeSpacing();
+  selectedKeyframe = draft.keyframes.indexOf(kf);
+  customTime = kf.time;
+  document.getElementById('scrub').max = customDuration(draft);
+  document.getElementById('scrub').value = customTime;
+  enterEditSession(kf); // auto-selected, ready to fine-tune
+  renderEditor();
+  status.textContent = `已在 ${kf.time.toFixed(1)} 秒插入關鍵點並進入編輯：用滑桿／點選肢體旋轉調整，補間即時更新。`;
+  return true;
+}
+function ensureEditingKeyframe() {
+  // Adjusting while previewing the draft: insert a keyframe here first.
+  if (activeCustom && activeCustom === editingCustom && !isEditingAtKeyframe())
+    return insertKeyframeAtCurrentTime();
+  return isEditingAtKeyframe();
 }
 function selectKeyframe(i) {
   selectedKeyframe = i;
   const kf = editingCustom?.keyframes[i];
-  renderEditor();
-  if (!kf?.pose || !model) return;
-  // Restore the recorded editing state so it can be adjusted and re-recorded.
+  if (!kf || !model) { renderEditor(); return; }
+  if (kf.pose) {
+    // Preview the draft paused at this keyframe, ready to fine-tune.
+    activeCustom = editingCustom;
+    playing = false;
+    actions.forEach(a => a.paused = true);
+    document.getElementById('play').textContent = '播放';
+    customTime = kf.time;
+    const scrubEl = document.getElementById('scrub');
+    scrubEl.max = customDuration(editingCustom);
+    scrubEl.value = customTime;
+    document.querySelectorAll('#modes button').forEach(b =>
+      b.setAttribute('aria-pressed', String(b.dataset.customId === editingCustom.id)));
+    enterEditSession(kf);
+    renderEditor();
+    return;
+  }
+  // Unrecorded keyframe: pose it from the last recorded pose as a start.
+  editSession = null;
+  const recorded = editingCustom.keyframes.filter(k => k.pose);
+  const last = recorded[recorded.length - 1];
   activeCustom = null;
-  setMode(kf.pose.baseMode || 'SquatLift', false);
-  for (const key of Object.keys(tweaks)) tweaks[key] = kf.pose.tweaks?.[key] || 0;
-  syncTweakInputs();
-  boneOffsets.clear();
-  for (const [name, q] of Object.entries(kf.pose.boneOffsets || {}))
-    boneOffsets.set(name, new THREE.Quaternion().fromArray(q));
-  setTime(kf.pose.baseTime || 0);
+  setMode(last?.pose.baseMode || currentMode, false);
+  if (last) {
+    for (const key of Object.keys(tweaks)) tweaks[key] = last.pose.tweaks?.[key] || 0;
+    syncTweakInputs();
+    boneOffsets.clear();
+    for (const [name, q] of Object.entries(last.pose.boneOffsets || {}))
+      boneOffsets.set(name, new THREE.Quaternion().fromArray(q));
+    setGripUI(last.pose.attach);
+    setTime(last.pose.baseTime || 0);
+  }
   document.getElementById('scrub').max = 5;
-  document.getElementById('scrub').value = kf.pose.baseTime || 0;
+  renderEditor();
+  status.textContent = `擺好第 ${i + 1} 個關鍵姿勢後，按「記錄此姿勢」。`;
 }
-function setCustomMode(action) {
-  activeCustom = action;
-  editingCustom = JSON.parse(JSON.stringify(action));
+function setCustomMode(action, useAsDraft = false) {
+  editingCustom = useAsDraft ? action : JSON.parse(JSON.stringify(action));
+  activeCustom = editingCustom;
+  editSession = null;
+  boneOffsets.clear();
   selectedKeyframe = 0;
   customTime = 0;
   playing = true;
   document.getElementById('play').textContent = '暫停';
   document.querySelectorAll('#modes button').forEach(b =>
-    b.setAttribute('aria-pressed', String(b.dataset.customId === action.id)));
+    b.setAttribute('aria-pressed', String(b.dataset.customId === editingCustom.id)));
   const scrubEl = document.getElementById('scrub');
   scrubEl.max = customDuration(action); scrubEl.value = 0;
   renderEditor();
@@ -705,7 +1042,11 @@ window.__customEditor = {
   newDraft() { editingCustom = newCustomDraft(); selectedKeyframe = 0; renderEditor(); return editingCustom; },
   setName(name) { document.getElementById('customName').value = name; readEditorDraft(); },
   setProp(prop) { document.getElementById('customProp').value = prop; readEditorDraft(); },
-  selectKeyframe, setCustomMode,
+  selectKeyframe, setCustomMode, insertKeyframeAtCurrentTime,
+  ensureEditingKeyframe, forceWriteback, gripStateFromUI,
+  get editingCustom() { return editingCustom; },
+  get selectedKeyframe() { return selectedKeyframe; },
+  get editSession() { return editSession; },
   recordKeyframe(i) {
     if (i !== undefined) selectedKeyframe = i;
     editingCustom.keyframes[selectedKeyframe].pose = capturePose();
@@ -751,6 +1092,7 @@ function applyLayers() {
 }
 function setMode(mode, keepTime = true) {
   activeCustom = null;
+  editSession = null;
   document.getElementById('scrub').max = 5;
   currentMode = mode;
   document.querySelectorAll('#modes button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
@@ -886,6 +1228,49 @@ new GLTFLoader().load('exports/spine_lifting_3d.glb', gltf => {
       active: activeCustom?.name, time: customTime,
       exportHasKeyframes: ed.exportJson().includes('"keyframes"') }));
   }
+  if (params.get('testEditor') === '1') {
+    // Headless self-test: start/end keyframes -> insert mid -> adjust ->
+    // attach kettlebell to right hand -> rotate forearm, prop must follow.
+    const ed = window.__customEditor;
+    ed.newDraft(); ed.setName('逐步微調測試'); ed.setProp('kettlebell');
+    ed.recordKeyframe(0);
+    ed.selectKeyframe(2);
+    selectBone('Thigh_R'); rotateSelectedBone(25);
+    ed.recordKeyframe(2);
+    editingCustom.keyframes = [editingCustom.keyframes[0], editingCustom.keyframes[2]];
+    setCustomMode(editingCustom, true);
+    document.getElementById('play').click(); // pause
+    ed.setCustomTime(2.5);
+    const inserted = ed.insertKeyframeAtCurrentTime();
+    const trunkEl = document.getElementById('tweakTrunk');
+    trunkEl.value = 10;
+    trunkEl.dispatchEvent(new Event('input'));
+    ed.forceWriteback();
+    const midKf = editingCustom.keyframes[ed.selectedKeyframe];
+    const gripEl = document.getElementById('gripMode');
+    gripEl.value = 'right';
+    gripEl.dispatchEvent(new Event('change'));
+    ed.forceWriteback();
+    const handPropDist = () => {
+      model.updateMatrixWorld(true);
+      const hand = bonesByName['Hand_R'].getWorldPosition(new THREE.Vector3());
+      const prop = bonesByName['Skeleton_Kettlebell'].getWorldPosition(new THREE.Vector3());
+      return Math.round(hand.distanceTo(prop) * 1000) / 1000;
+    };
+    const distBefore = handPropDist();
+    selectBone('Forearm_R'); rotateSelectedBone(-40);
+    ed.forceWriteback();
+    const distAfter = handPropDist();
+    ed.setCustomTime(3.75);
+    const interpTrunk = Math.round(tweaks.trunkDeg * 10) / 10;
+    ed.setCustomTime(2.5);
+    ed.forceWriteback();
+    const result = { inserted, keyframes: editingCustom.keyframes.map(k => k.time),
+      selectedTime: midKf.time, midTrunk: midKf.pose.tweaks.trunkDeg,
+      attachMode: midKf.pose.attach?.mode, distBefore, distAfter, interpTrunk };
+    document.getElementById('customJson').value = JSON.stringify(result, null, 2);
+    console.log('EDITOR_TEST', JSON.stringify(result));
+  }
   status.textContent = activeCustom ? status.textContent
     : '模型已載入：五組動作可切換（深蹲、硬舉、錯誤彎腰、坐姿起身、高爾夫式拾取），神經層預設關閉。';
 }, undefined, error => {
@@ -897,7 +1282,17 @@ document.querySelectorAll('#modes button').forEach(btn => btn.addEventListener('
 const scrub = document.getElementById('scrub');
 scrub.addEventListener('input', () => {
   scrubbing = true;
-  if (activeCustom) { customTime = Number(scrub.value); applyCustomPose(activeCustom, customTime); }
+  if (activeCustom) {
+    customTime = Number(scrub.value);
+    applyCustomPose(activeCustom, customTime);
+    if (!playing && activeCustom === editingCustom) {
+      const kf = editingCustom.keyframes[selectedKeyframe];
+      if (kf?.pose && Math.abs(customTime - kf.time) < 0.05 && !isEditingAtKeyframe()) {
+        customTime = kf.time;
+        enterEditSession(kf);
+      }
+    }
+  }
   else setTime(Number(scrub.value));
 });
 scrub.addEventListener('change', () => scrubbing = false);
@@ -905,6 +1300,13 @@ document.getElementById('play').addEventListener('click', e => {
   playing = !playing;
   actions.forEach(a => a.paused = !playing);
   e.currentTarget.textContent = playing ? '暫停' : '播放';
+  if (!playing && activeCustom && activeCustom === editingCustom) {
+    const kf = editingCustom.keyframes[selectedKeyframe];
+    if (kf?.pose && Math.abs(customTime - kf.time) < 0.05) {
+      customTime = kf.time;
+      enterEditSession(kf);
+    }
+  }
 });
 document.getElementById('restart').addEventListener('click', () => {
   scrub.value = 0;
@@ -917,8 +1319,11 @@ document.getElementById('speed').addEventListener('input', e => {
 });
 for (const [, key, inputId, labelId, unit] of TWEAK_DEFS) {
   document.getElementById(inputId).addEventListener('input', e => {
+    if (activeCustom && activeCustom === editingCustom && !isEditingAtKeyframe())
+      insertKeyframeAtCurrentTime(); // adjust here -> keyframe here
     tweaks[key] = Number(e.target.value);
     document.getElementById(labelId).textContent = `${e.target.value}${unit}`;
+    if (isEditingAtKeyframe()) editDirty = true;
   });
 }
 document.getElementById('tweakReset').addEventListener('click', () => {
@@ -979,10 +1384,50 @@ document.getElementById('customProp').addEventListener('change', readEditorDraft
 document.getElementById('keyframeTime').addEventListener('change', e => {
   const kf = editingCustom?.keyframes[selectedKeyframe];
   if (!kf) return;
-  kf.time = Math.max(0, Math.min(30, Number(e.target.value) || 0));
-  editingCustom.keyframes.sort((a, b) => a.time - b.time);
-  selectedKeyframe = editingCustom.keyframes.indexOf(kf);
+  setKeyframeTime(kf, Number(e.target.value) || 0);
+});
+document.getElementById('keyframeInsert').addEventListener('click', () => {
+  insertKeyframeAtCurrentTime();
+});
+document.getElementById('customDurationInput').addEventListener('change', e => {
+  const target = Math.max(0.5, Math.min(30, Number(e.target.value) || 5));
+  const dur = customDuration(editingCustom);
+  if (dur > 0) editingCustom.keyframes.forEach(k =>
+    k.time = Math.round(k.time * target / dur * 100) / 100);
+  enforceKeyframeSpacing();
+  if (editSession) customTime = editSession.kf.time;
+  if (activeCustom === editingCustom)
+    document.getElementById('scrub').max = customDuration(editingCustom);
   renderEditor();
+  status.textContent = `總時長改為 ${customDuration(editingCustom).toFixed(1)} 秒（關鍵點時間等比例縮放）。`;
+});
+// Grip (attach) controls: per-keyframe state, live while editing.
+document.getElementById('gripMode').addEventListener('change', e => {
+  const mode = e.target.value;
+  if (activeCustom && activeCustom === editingCustom && !isEditingAtKeyframe())
+    insertKeyframeAtCurrentTime();
+  document.getElementById('gripMode').value = mode;
+  if (mode !== 'none') {
+    const grip = computeGripFromCurrent(mode, editingCustom?.prop);
+    if (grip) setGripUI(grip); // attach without the prop jumping
+  }
+  if (isEditingAtKeyframe()) editDirty = true;
+});
+for (const id of ['gripX','gripY','gripZ','gripRotX','gripRotY','gripRotZ',
+                  'propOffsetX','propOffsetY','propOffsetZ']) {
+  document.getElementById(id).addEventListener('input', () => {
+    if (isEditingAtKeyframe()) editDirty = true;
+  });
+}
+document.getElementById('gripFromCurrent').addEventListener('click', () => {
+  const mode = document.getElementById('gripMode').value;
+  if (mode === 'none') { status.textContent = '先選擇附著左手／右手／雙手中心。'; return; }
+  const grip = computeGripFromCurrent(mode, editingCustom?.prop);
+  if (grip) {
+    setGripUI(grip);
+    if (isEditingAtKeyframe()) editDirty = true;
+    status.textContent = '已以目前道具位置設定握持偏移，道具不會跳動。';
+  }
 });
 document.getElementById('keyframeAdd').addEventListener('click', () => {
   const last = editingCustom.keyframes[editingCustom.keyframes.length - 1];
@@ -1007,12 +1452,29 @@ document.getElementById('keyframeDelete').addEventListener('click', () => {
 });
 document.getElementById('keyframeRecord').addEventListener('click', () => {
   readEditorDraft();
-  editingCustom.keyframes[selectedKeyframe].pose = capturePose();
+  if (isEditingAtKeyframe()) {
+    forceWriteback();
+    renderEditor();
+    status.textContent = `已更新第 ${selectedKeyframe + 1} 個關鍵姿勢（${editingCustom.keyframes[selectedKeyframe].time.toFixed(1)} 秒）。`;
+    return;
+  }
+  const kf = editingCustom.keyframes[selectedKeyframe];
+  kf.pose = capturePose();
+  // Switch to draft preview paused at this keyframe, ready to fine-tune.
+  activeCustom = editingCustom;
+  playing = false;
+  actions.forEach(a => a.paused = true);
+  document.getElementById('play').textContent = '播放';
+  customTime = kf.time;
+  const scrubEl = document.getElementById('scrub');
+  scrubEl.max = customDuration(editingCustom);
+  scrubEl.value = customTime;
+  enterEditSession(kf);
   renderEditor();
-  status.textContent = `已記錄第 ${selectedKeyframe + 1} 個關鍵姿勢（${editingCustom.keyframes[selectedKeyframe].time.toFixed(1)} 秒）。`;
+  status.textContent = `已記錄第 ${selectedKeyframe + 1} 個關鍵姿勢（${kf.time.toFixed(1)} 秒），可直接用滑桿／旋轉環微調。`;
 });
 document.getElementById('customNew').addEventListener('click', () => {
-  editingCustom = newCustomDraft(); selectedKeyframe = 0; renderEditor();
+  editingCustom = newCustomDraft(); selectedKeyframe = 0; editSession = null; renderEditor();
   status.textContent = '已建立新的自訂動作草稿，先命名再逐點記錄姿勢。';
 });
 document.getElementById('customSave').addEventListener('click', () => {
@@ -1034,7 +1496,7 @@ document.getElementById('customPlay').addEventListener('click', () => {
   const draft = readEditorDraft();
   const err = validateCustomAction(draft);
   if (err) { status.textContent = err; return; }
-  setCustomMode(JSON.parse(JSON.stringify(draft)));
+  setCustomMode(draft, true);
 });
 document.getElementById('customExport').addEventListener('click', () => {
   const text = JSON.stringify(readEditorDraft(), null, 2);
@@ -1110,7 +1572,14 @@ function animate() {
         scrub.value = customTime;
       }
       applyCustomPose(activeCustom, customTime);
-      applyBoneOffsets(); // editor overlay on top of the custom pose
+      if (isEditingAtKeyframe()) {
+        applyEditDelta();          // live fine-tuning of the selected keyframe
+        applyAttachCurrent();      // prop follows the hand while adjusting
+        if (editDirty) writebackEditSession(); // interpolation updates at once
+      } else {
+        applyBoneOffsets(); // editor overlay on top of the custom pose
+        applyAttachCurrent();
+      }
     } else {
       mixer.update(playing && !scrubbing ? delta : 0);
       applyTweaks();
