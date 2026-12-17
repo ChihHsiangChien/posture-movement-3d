@@ -90,13 +90,13 @@ def rest_joints(offset):
         joints[name] = (o + SPINE_PTS[i], o + SPINE_PTS[i + 1], parent); parent = name
     joints["Head"] = (o + SPINE_PTS[-1], o + SPINE_PTS[-1] + Vector((0, 0.010, 0.190)), "C1")
     for side, sx in (("L", -1), ("R", 1)):
-        shoulder = o + Vector((sx * 0.185, 0.020, 1.380))
+        shoulder = o + Vector((sx * 0.160, 0.027, 1.380))  # humeral head centre / glenoid
         elbow = o + Vector((sx * 0.225, 0.010, 1.090))
         wrist = o + Vector((sx * 0.250, 0.035, 0.870))
         joints[f"UpperArm_{side}"] = (shoulder, elbow, "T1")
         joints[f"Forearm_{side}"] = (elbow, wrist, f"UpperArm_{side}")
         joints[f"Hand_{side}"] = (wrist, o + Vector((sx * 0.275, 0.075, 0.720)), f"Forearm_{side}")
-        hip = o + Vector((sx * 0.095, 0.000, 0.890))
+        hip = o + Vector((sx * 0.088, 0.023, 0.891))  # femoral head centre / acetabulum
         knee = o + Vector((sx * 0.085, 0.035, 0.440))
         ankle = o + Vector((sx * 0.075, 0.025, 0.075))
         joints[f"Thigh_{side}"] = (hip, knee, "Pelvis")
@@ -635,10 +635,16 @@ def pose_points(char, mode_name, raw_t):
         toe_out = stance[2]
         ankle_y = -0.04 if mode_name == "WrongLift" else 0.025
         # 3D segment lengths: wide stances spend length on the X axis.
-        l_thigh = math.sqrt(max(0.452 ** 2 - (knee_x - 0.095) ** 2, 0.05))
+        l_thigh = math.sqrt(max(0.451 ** 2 - (knee_x - 0.088) ** 2, 0.05))
         l_shin = math.sqrt(max(0.368 ** 2 - (knee_x - foot_x) ** 2, 0.05))
-        knee = v1.ik_2d((hip_y, hip_z), (ankle_y, 0.075), l_thigh, l_shin, 1)
-        points[f"Thigh_{side_name}"] = (offset + Vector((sx * 0.095, hip_y, hip_z)),
+        knee = v1.ik_2d((hip_y + 0.023 * math.cos(math.radians(pelvis_deg)),
+                         hip_z - 0.023 * math.sin(math.radians(pelvis_deg)) + 0.001),
+                        (ankle_y, 0.075), l_thigh, l_shin, 1)
+        pelvis_ant = Vector((0, math.cos(math.radians(pelvis_deg)),
+                             -math.sin(math.radians(pelvis_deg))))
+        hip_joint = (offset + Vector((sx * 0.088, hip_y, hip_z))
+                     + pelvis_ant * 0.023 + pelvis_dir * 0.001)
+        points[f"Thigh_{side_name}"] = (hip_joint,
                                         offset + Vector((sx * knee_x, knee[0], knee[1])))
         points[f"Shin_{side_name}"] = (offset + Vector((sx * knee_x, knee[0], knee[1])),
                                        offset + Vector((sx * foot_x, ankle_y, 0.075)))
@@ -649,10 +655,10 @@ def pose_points(char, mode_name, raw_t):
             # lowered hip. Rear (left) leg extends back in line with
             # the trunk as counterbalance, knee slightly bent (not
             # locked straight), toe pointed back.
-            hip_pt = offset + Vector((sx * 0.095, hip_y, hip_z))
+            hip_pt = hip_joint
             if side_name == "R":
                 sup_ankle = offset + Vector((0.100, 0.025, 0.075))
-                knee2 = v1.ik_2d((hip_y, hip_z), (0.025, 0.075), 0.452, 0.368, 1)
+                knee2 = v1.ik_2d((hip_joint.y - offset.y, hip_joint.z - offset.z), (0.025, 0.075), 0.451, 0.368, 1)
                 points["Thigh_R"] = (hip_pt, offset + Vector((0.115, knee2[0], knee2[1])))
                 points["Shin_R"] = (offset + Vector((0.115, knee2[0], knee2[1])), sup_ankle)
                 points["Foot_R"] = (sup_ankle, offset + Vector((0.095, 0.190, 0.035)))
@@ -669,14 +675,14 @@ def pose_points(char, mode_name, raw_t):
                 shin_dir = Vector((0, -math.sin(math.radians(trunk_deg) + bend),
                                    math.cos(math.radians(trunk_deg) + bend)))
                 shin_dir = down.lerp(shin_dir, t).normalized()
-                knee_pt = hip_pt + thigh_dir * 0.452
+                knee_pt = hip_pt + thigh_dir * 0.451
                 ankle_pt = knee_pt + shin_dir * 0.368
                 points["Thigh_L"] = (hip_pt, knee_pt)
                 points["Shin_L"] = (knee_pt, ankle_pt)
                 points["Foot_L"] = (ankle_pt, ankle_pt + shin_dir * 0.150
                                     + Vector((0, 0, -0.020 * t)))
-        shoulder = shoulder_center + Vector((sx * 0.185 * math.cos(lat), 0.005,
-                                            0.010 - sx * 0.185 * math.sin(lat)))
+        shoulder = shoulder_center + Vector((sx * 0.160 * math.cos(lat), 0.005,
+                                            0.010 - sx * 0.160 * math.sin(lat)))
         if mode_name == "GolfersLift" and side_name == "R":
             # Scapular protraction: picking shoulder drops/rolls forward
             # at the hinge bottom so the palm reaches the kettlebell handle.
@@ -715,14 +721,15 @@ def pose_points(char, mode_name, raw_t):
         # This is what eliminates the wrist/forearm separation.
         grip = wrist
         reach = wrist - shoulder
-        if reach.length > 0.505:
-            wrist = shoulder + reach.normalized() * 0.505
-        # True segment lengths (upper arm 0.293, forearm 0.223) so the
+        if reach.length > 0.512:
+            wrist = shoulder + reach.normalized() * 0.512
+        # True segment lengths (upper arm 0.298 from humeral head centre,
+        # forearm 0.223) so the
         # forearm tail actually reaches the wrist: no wrist gap.
         elbow_x = min(elbow_x, abs(shoulder.x - offset.x) + 0.060)
         dx1 = abs(elbow_x - abs(shoulder.x - offset.x))
         dx2 = abs(elbow_x - abs(wrist.x - offset.x))
-        l1 = math.sqrt(max(0.293 ** 2 - dx1 ** 2, 0.05))
+        l1 = math.sqrt(max(0.298 ** 2 - dx1 ** 2, 0.05))
         l2 = math.sqrt(max(0.223 ** 2 - dx2 ** 2, 0.05))
         elbow = v1.ik_2d((shoulder.y - offset.y, shoulder.z - offset.z),
                          (wrist.y - offset.y, wrist.z - offset.z), l1, l2, -1)

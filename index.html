@@ -98,13 +98,15 @@
     <div class="tweak-group">下肢</div>
     <label for="tweakHip">髖部高度偏移 <span id="tweakHipLabel">0 cm</span></label>
     <input id="tweakHip" type="range" min="-8" max="8" step="0.5" value="0">
-    <label for="tweakKnee">膝彎曲角偏移 <span id="tweakKneeLabel">0°</span></label>
-    <input id="tweakKnee" type="range" min="-20" max="20" step="0.5" value="0">
+    <label for="tweakKnee">膝屈曲偏移（+屈曲／-伸直） <span id="tweakKneeLabel">0°</span></label>
+    <input id="tweakKnee" type="range" min="-10" max="60" step="0.5" value="0">
     <label for="tweakStance">站距寬度偏移 <span id="tweakStanceLabel">0 cm</span></label>
     <input id="tweakStance" type="range" min="-10" max="10" step="0.5" value="0">
     <div class="tweak-group">上肢</div>
-    <label for="tweakElbow">肘彎曲角偏移 <span id="tweakElbowLabel">0°</span></label>
-    <input id="tweakElbow" type="range" min="-30" max="30" step="1" value="0">
+    <label for="tweakElbow">肘屈曲偏移 <span id="tweakElbowLabel">0°</span></label>
+    <input id="tweakElbow" type="range" min="-10" max="60" step="1" value="0">
+    <label for="tweakPronation">前臂旋前 Pronation（+）／旋後 Supination（-） <span id="tweakPronationLabel">0°</span></label>
+    <input id="tweakPronation" type="range" min="-80" max="80" step="1" value="0">
     <div class="tweak-group">負重</div>
     <label for="tweakLoad">負重距離偏移 <span id="tweakLoadLabel">0 cm</span></label>
     <input id="tweakLoad" type="range" min="-15" max="15" step="1" value="0">
@@ -299,7 +301,7 @@ const layers = { nerve:false, ribs:true, line:true, arrow:true };
 const clock = new THREE.Clock();
 // --- pose tweaks (additive offsets applied after the animation mixer) ---
 const tweaks = { trunkDeg: 0, curveDeg: 0, pelvisDeg: 0, neckDeg: 0,
-  hipCm: 0, kneeDeg: 0, stanceCm: 0, elbowDeg: 0, loadCm: 0, loadHeightCm: 0 };
+  hipCm: 0, kneeDeg: 0, stanceCm: 0, elbowDeg: 0, pronationDeg: 0, loadCm: 0, loadHeightCm: 0 };
 const TWEAK_DEFS = [
   ['trunk', 'trunkDeg', 'tweakTrunk', 'tweakTrunkLabel', '°'],
   ['curve', 'curveDeg', 'tweakCurve', 'tweakCurveLabel', '°'],
@@ -309,9 +311,11 @@ const TWEAK_DEFS = [
   ['knee', 'kneeDeg', 'tweakKnee', 'tweakKneeLabel', '°'],
   ['stance', 'stanceCm', 'tweakStance', 'tweakStanceLabel', ' cm'],
   ['elbow', 'elbowDeg', 'tweakElbow', 'tweakElbowLabel', '°'],
+  ['pronation', 'pronationDeg', 'tweakPronation', 'tweakPronationLabel', '°'],
   ['load', 'loadCm', 'tweakLoad', 'tweakLoadLabel', ' cm'],
   ['loadHeight', 'loadHeightCm', 'tweakLoadHeight', 'tweakLoadHeightLabel', ' cm']];
 let spineBones = [], pelvisBone = null, propNodes = [], bonesByName = {};
+let girdleNodes = []; // scapula/clavicle meshes + rest transforms (scapular rhythm)
 const _q = new THREE.Quaternion(), _axisX = new THREE.Vector3(1, 0, 0);
 function collectBones() {
   spineBones = []; pelvisBone = null; propNodes = [];
@@ -322,14 +326,24 @@ function collectBones() {
   spineBones = vertebraNames.slice().reverse().map(n => byName[n]).filter(Boolean); // L5..C1
   pelvisBone = byName['Pelvis'] || null;
   propNodes = ['Skeleton_LoadBox', 'Skeleton_Kettlebell', 'Skeleton_Chair'].map(n => byName[n]).filter(Boolean);
+  // Capture shoulder-girdle rest transforms before any animation runs.
+  girdleNodes = [];
+  for (const side of ['L', 'R']) {
+    for (const kind of ['Scapula', 'Clavicle']) {
+      const node = byName[`Skeleton_${kind}_${side}`];
+      if (node) girdleNodes.push({ node, side, kind,
+        restPos: node.position.clone(), restQuat: node.quaternion.clone() });
+    }
+  }
 }
 // Idempotent tweaks: remember exactly what was applied last frame and
 // undo it before the mixer runs, so offsets can never accumulate
 // (paused/scrubbing frames do not reliably overwrite every property).
 let appliedTweaks = null;
-function rotateBone(bone, deg) {
+const _axisY = new THREE.Vector3(0, 1, 0);
+function rotateBone(bone, deg, axis = _axisX) {
   if (!bone || !deg) return;
-  _q.setFromAxisAngle(_axisX, THREE.MathUtils.degToRad(deg));
+  _q.setFromAxisAngle(axis, THREE.MathUtils.degToRad(deg));
   bone.quaternion.multiply(_q);
 }
 function tweakTargets(tw) {
@@ -357,8 +371,18 @@ function applyTweakValues(tw, sign) {
   rotateBone(pelvisBone, -sign * tw.pelvisDeg); // + = anterior tilt
   if (tw.neckDeg && t.neck.length)
     t.neck.forEach(bone => rotateBone(bone, -sign * tw.neckDeg / t.neck.length)); // + = look down/forward
-  if (tw.kneeDeg) t.shin.forEach(bone => rotateBone(bone, sign * tw.kneeDeg)); // + = more knee flexion
-  if (tw.elbowDeg) t.forearm.forEach(bone => rotateBone(bone, sign * tw.elbowDeg)); // + = more elbow flexion
+  // Knee flexion: shin tail swings posteriorly = local -X (bone Y points
+  // down the shin, local Z is anterior). +kneeDeg = flexion, never forward.
+  if (tw.kneeDeg) t.shin.forEach(bone => rotateBone(bone, -sign * tw.kneeDeg));
+  if (tw.elbowDeg) t.forearm.forEach(bone => rotateBone(bone, sign * tw.elbowDeg)); // + = elbow flexion
+  if (tw.pronationDeg) {
+    // Pronation/supination about the forearm long axis (local Y, radius
+    // rotating around ulna). Right pronation = -Y, left mirrors to +Y;
+    // the hand follows through the hierarchy.
+    const r = bonesByName['Forearm_R'], l = bonesByName['Forearm_L'];
+    if (r) rotateBone(r, -sign * tw.pronationDeg, _axisY);
+    if (l) rotateBone(l, sign * tw.pronationDeg, _axisY);
+  }
   if (pelvisBone && tw.hipCm) pelvisBone.position.y += sign * tw.hipCm / 100;
   if (tw.stanceCm) {
     // Translate whole legs sideways: stance widens, feet stay on the floor.
@@ -386,6 +410,7 @@ function tweakJsonText() {
               pelvisDeg: tweaks.pelvisDeg, neckDeg: tweaks.neckDeg,
               hipCm: tweaks.hipCm, kneeDeg: tweaks.kneeDeg,
               stanceCm: tweaks.stanceCm, elbowDeg: tweaks.elbowDeg,
+              pronationDeg: tweaks.pronationDeg,
               loadDistanceCm: tweaks.loadCm, loadHeightCm: tweaks.loadHeightCm },
     boneOffsets: Object.fromEntries([...boneOffsets].map(([name, q]) => [name, {
       eulerDeg: boneOffsetEulerDeg(name),
@@ -409,15 +434,23 @@ function boneLabel(name) {
   return name;
 }
 function boneLimits(name) {
-  // Offset Euler limits in degrees [xMin,xMax,yMin,yMax,zMin,zMax].
-  if (/^Shin_/.test(name)) return [-30, 120, 0, 0, 0, 0];       // knee flexion only
-  if (/^Forearm_/.test(name)) return [-30, 130, 0, 0, 0, 0];    // elbow flexion only
-  if (/^(Thigh|UpperArm)_/.test(name)) return [-120, 120, -90, 90, -90, 90];
+  // Offset Euler limits in degrees [xMin,xMax,yMin,yMax,zMin,zMax],
+  // bone-local axes: Y = long axis (head->tail), X = mediolateral
+  // flexion axis, Z = anteroposterior. Audited per joint (see MANUAL):
+  // knee flexion is local -X (shin swings posteriorly), elbow flexion
+  // is +X, forearm pronation/supination is Y (mirrored L/R).
+  const side = name.endsWith('_L') ? -1 : 1; // anatomical left = -1
+  if (/^Shin_/.test(name)) return [-135, 0, 0, 0, 0, 0];        // knee: flexion only, no hyperextension
+  if (/^Forearm_/.test(name)) return [-5, 140, -80, 80, 0, 0];  // elbow flexion + pronation/supination
+  if (/^Thigh_/.test(name)) return side > 0 ? [-30, 120, -45, 45, -50, 30]   // hip flex/ext, rotation, abd(-)/add(+)
+                                             : [-30, 120, -45, 45, -30, 50];
+  if (/^UpperArm_/.test(name)) return side > 0 ? [-60, 170, -90, 90, -170, 30] // shoulder flex/ext, rotation, abd(-)/add(+)
+                                                : [-60, 170, -90, 90, -30, 170];
+  if (/^Hand_/.test(name)) return [-70, 80, 0, 0, -25, 25];     // wrist extension/flexion, radial/ulnar deviation
+  if (/^Foot_/.test(name)) return [-50, 25, -30, 30, -20, 20];  // ankle plantarflexion/dorsiflexion, inversion/eversion
   if (/^[LTC]\d+$/.test(name)) return [-15, 15, -15, 15, -15, 15];
   if (name === 'Head') return [-60, 60, -70, 70, -45, 45];
   if (name === 'Pelvis') return [-45, 45, -45, 45, -45, 45];
-  if (/^Hand_/.test(name)) return [-70, 70, -30, 30, -30, 30];
-  if (/^Foot_/.test(name)) return [-45, 45, -30, 30, -30, 30];
   return [-90, 90, -90, 90, -90, 90];
 }
 const boneOffsets = new Map(); // name -> THREE.Quaternion (local offset)
@@ -459,6 +492,9 @@ function clampBoneOffset(name, quat) {
   const e = new THREE.Euler().setFromQuaternion(quat, 'XYZ');
   const lim = boneLimits(name);
   const deg = [e.x, e.y, e.z].map(v => THREE.MathUtils.radToDeg(v));
+  // Legacy saved offsets used +X for knee flexion (wrong direction);
+  // reinterpret them as flexion magnitude under the corrected axis.
+  if (/^Shin_/.test(name) && deg[0] > 0) deg[0] = -deg[0];
   for (let i = 0; i < 3; i++)
     deg[i] = THREE.MathUtils.clamp(deg[i], lim[i*2], lim[i*2+1]);
   return new THREE.Quaternion().setFromEuler(new THREE.Euler(
@@ -484,6 +520,73 @@ function applyBoneOffsets() {
   }
   syncBoneProxy();
 }
+// --- scapulohumeral rhythm ---
+// Arm elevation = angle between the upper-arm direction and trunk-down.
+// First 30 deg is mostly glenohumeral; beyond that the scapula upwardly
+// rotates 1 deg per 3 deg of total elevation (2:1 GH:ST rhythm), the
+// clavicle elevates at 0.6x. Scapula rotates about the glenoid (humeral
+// head centre), clavicle about the sternoclavicular joint.
+let scapAngles = { L: 0, R: 0 };
+function armElevationDeg(side) {
+  const shoulder = bonesByName[`UpperArm_${side}`];
+  const elbow = bonesByName[`Forearm_${side}`];
+  const pelvis = bonesByName['Pelvis'], t1 = bonesByName['T1'];
+  if (!shoulder || !elbow || !pelvis || !t1) return 0;
+  model.updateMatrixWorld(true);
+  const s = shoulder.getWorldPosition(new THREE.Vector3());
+  const e = elbow.getWorldPosition(new THREE.Vector3());
+  const down = pelvis.getWorldPosition(new THREE.Vector3())
+    .sub(t1.getWorldPosition(new THREE.Vector3())).normalize();
+  const arm = e.sub(s).normalize();
+  return THREE.MathUtils.radToDeg(Math.acos(THREE.MathUtils.clamp(arm.dot(down), -1, 1)));
+}
+function rotateNodeAboutWorldPivot(node, pivotWorld, axisWorld, deg) {
+  if (!deg) return;
+  const parent = node.parent;
+  parent.updateWorldMatrix(true, false);
+  const parentQuat = parent.getWorldQuaternion(new THREE.Quaternion());
+  const rotWorld = new THREE.Quaternion()
+    .setFromAxisAngle(axisWorld, THREE.MathUtils.degToRad(deg));
+  const rotParent = parentQuat.clone().invert().multiply(rotWorld).multiply(parentQuat);
+  const pivotParent = parent.worldToLocal(pivotWorld.clone());
+  node.position.copy(pivotParent).sub(
+    node.position.clone().sub(pivotParent).applyQuaternion(rotParent).negate());
+  node.quaternion.copy(rotParent.multiply(node.quaternion));
+}
+function applyScapularRhythm() {
+  if (!model || !girdleNodes.length) return;
+  for (const g of girdleNodes) {
+    g.node.position.copy(g.restPos);
+    g.node.quaternion.copy(g.restQuat);
+  }
+  model.updateMatrixWorld(true);
+  // Trunk anterior axis (rotation axis for upward rotation).
+  const pelvis = bonesByName['Pelvis'], t1 = bonesByName['T1'];
+  const sL = bonesByName['UpperArm_L'], sR = bonesByName['UpperArm_R'];
+  if (!pelvis || !t1 || !sL || !sR) return;
+  const up = t1.getWorldPosition(new THREE.Vector3())
+    .sub(pelvis.getWorldPosition(new THREE.Vector3())).normalize();
+  const right = sR.getWorldPosition(new THREE.Vector3())
+    .sub(sL.getWorldPosition(new THREE.Vector3())).normalize();
+  const anterior = new THREE.Vector3().crossVectors(up, right).normalize();
+  for (const side of ['L', 'R']) {
+    const elev = armElevationDeg(side);
+    const scap = Math.min(50, Math.max(0, (elev - 30) / 3));
+    scapAngles[side] = Math.round(scap * 10) / 10;
+    if (!scap) continue;
+    const sign = side === 'R' ? -1 : 1; // inferior angle swings laterally/up
+    const glenoid = bonesByName[`UpperArm_${side}`]
+      .getWorldPosition(new THREE.Vector3());
+    const scJoint = model.localToWorld(new THREE.Vector3(
+      side === 'R' ? 0.02 : -0.02, 1.41, -0.05));
+    for (const g of girdleNodes.filter(g => g.side === side)) {
+      if (g.kind === 'Scapula')
+        rotateNodeAboutWorldPivot(g.node, glenoid, anterior, sign * scap);
+      else
+        rotateNodeAboutWorldPivot(g.node, scJoint, anterior, sign * scap * 0.6);
+    }
+  }
+}
 function syncBoneProxy() {
   if (!selectedBoneName || tcDragging) return;
   const bone = bonesByName[selectedBoneName];
@@ -498,12 +601,49 @@ function boneOffsetEulerDeg(name) {
   const e = new THREE.Euler().setFromQuaternion(q, 'XYZ');
   return [e.x, e.y, e.z].map(v => Math.round(THREE.MathUtils.radToDeg(v) * 10) / 10);
 }
+// Selected-limb highlight (cyan emissive), independent of the orange
+// single-vertebra highlight so the two never fight over materials.
+let limbHighlighted = [];
+function clearLimbHighlight() {
+  limbHighlighted.forEach(({mesh, material}) => mesh.material = material);
+  limbHighlighted = [];
+}
+function highlightBones(names) {
+  clearLimbHighlight();
+  if (!model || !names?.length) return;
+  const wanted = new Set(names);
+  model.traverse(obj => {
+    if (!obj.isMesh) return;
+    const owner = meshToBoneName(obj.name) ||
+      (obj.parent?.isBone ? obj.parent.name : null);
+    if (!owner || !wanted.has(owner)) return;
+    limbHighlighted.push({mesh: obj, material: obj.material});
+    const mat = obj.material.clone();
+    if ('emissive' in mat) { mat.emissive = new THREE.Color(0x00c2d1); mat.emissiveIntensity = 0.85; }
+    obj.material = mat;
+  });
+}
+function anatomicalAngles(name) {
+  // User-facing joint angles derived from the local Euler offset.
+  const [x, y, z] = boneOffsetEulerDeg(name);
+  const side = name.endsWith('_L') ? -1 : 1;
+  const r = v => Math.round(v * 10) / 10;
+  if (/^Shin_/.test(name)) return `膝屈曲 ${r(-x)}°（伸直 0°，禁止過伸）`;
+  if (/^Forearm_/.test(name)) {
+    const pron = -side * y;
+    return `肘屈曲 ${r(x)}°・前臂${pron >= 0 ? '旋前 Pronation' : '旋後 Supination'} ${r(Math.abs(pron))}°`;
+  }
+  if (/^Thigh_/.test(name)) return `髖${x >= 0 ? '屈曲' : '伸展'} ${r(Math.abs(x))}°・外展 ${r(-side * z)}°・旋轉 ${r(y)}°`;
+  if (/^UpperArm_/.test(name)) return `肩${x >= 0 ? '前舉' : '後伸'} ${r(Math.abs(x))}°・外展 ${r(-side * z)}°・旋轉 ${r(y)}°`;
+  if (/^Hand_/.test(name)) return `腕${x >= 0 ? '屈曲' : '伸展'} ${r(Math.abs(x))}°・橈尺偏 ${r(z)}°`;
+  if (/^Foot_/.test(name)) return `踝${x >= 0 ? '背屈' : '蹠屈'} ${r(Math.abs(x))}°`;
+  return `偏移 X ${x}°・Y ${y}°・Z ${z}°`;
+}
 function updateBoneInfo() {
   const el = document.getElementById('boneInfo');
   if (!selectedBoneName) { el.textContent = '尚未選取肢體'; return; }
-  const [x, y, z] = boneOffsetEulerDeg(selectedBoneName);
   el.innerHTML = `<strong>${boneLabel(selectedBoneName)}</strong>（${selectedBoneName}）<br>` +
-    `目前偏移角度 X ${x}°・Y ${y}°・Z ${z}°`;
+    anatomicalAngles(selectedBoneName);
 }
 function selectBone(name) {
   if (!bonesByName[name]) return false;
@@ -513,6 +653,7 @@ function selectBone(name) {
   transformControls.showY = lim[2] !== 0 || lim[3] !== 0;
   transformControls.showZ = lim[4] !== 0 || lim[5] !== 0;
   transformControls.attach(boneProxy);
+  highlightBones([name]);
   syncBoneProxy();
   if (playing) { // adjusting is stable while paused: auto-pause on select
     playing = false;
@@ -548,7 +689,9 @@ function meshToBoneName(meshName) {
   return null;
 }
 window.__poseEditor = { selectBone, rotateSelectedBone, tweakJsonText,
-  get selectedBoneName() { return selectedBoneName; } };
+  highlightBones, armElevationDeg,
+  get selectedBoneName() { return selectedBoneName; },
+  get scapAngles() { return scapAngles; } };
 
 
 // --- custom action editor ---
@@ -1144,6 +1287,7 @@ function setTime(seconds) {
   mixer?.update(0);
   applyTweaks();
   applyBoneOffsets();
+  applyScapularRhythm();
   document.getElementById('timeLabel').textContent = `${seconds.toFixed(1)} 秒`;
 }
 function clearHighlight() {
@@ -1217,7 +1361,8 @@ new GLTFLoader().load('exports/spine_lifting_3d.glb', gltf => {
   // Deterministic frame stepping for scripts/record_videos.mjs
   window.__recordSetTime = seconds => {
     playing = false;
-    if (activeCustom) { customTime = seconds; applyCustomPose(activeCustom, seconds); }
+    if (activeCustom) { customTime = seconds; applyCustomPose(activeCustom, seconds);
+      applyBoneOffsets(); applyScapularRhythm(); }
     else setTime(seconds);
     renderer.render(scene, camera);
   };
@@ -1225,9 +1370,13 @@ new GLTFLoader().load('exports/spine_lifting_3d.glb', gltf => {
   scrub.value = Number.isFinite(initialTime) ? initialTime : 2;
   setTime(Number(scrub.value));
   applyLayers();
+  for (const [param, key] of TWEAK_DEFS)
+    if (params.has(param) && tweaks[key]) highlightBones((TWEAK_HIGHLIGHT[key] || (() => []))());
   if (params.get('vertebra')) highlightVertebra(params.get('vertebra'));
   if (params.get('select')) selectBone(params.get('select'));
-  if (params.has('boneRotate')) rotateSelectedBone(Number(params.get('boneRotate')) || 0);
+  if (params.has('boneRotate') || params.has('boneRotateY') || params.has('boneRotateZ'))
+    rotateSelectedBone(Number(params.get('boneRotate')) || 0,
+      Number(params.get('boneRotateY')) || 0, Number(params.get('boneRotateZ')) || 0);
   if (params.get('export') === '1') {
     document.getElementById('tweakJson').value = tweakJsonText();
     console.log('TWEAK_JSON', document.getElementById('tweakJson').value);
@@ -1351,8 +1500,18 @@ document.getElementById('speed').addEventListener('input', e => {
   document.getElementById('speedLabel').textContent = `${speed.toFixed(1)}×`;
   if (mixer) mixer.timeScale = speed;
 });
+const TWEAK_HIGHLIGHT = {
+  trunkDeg: () => spineBones.map(b => b.name), curveDeg: () => spineBones.map(b => b.name),
+  pelvisDeg: () => ['Pelvis'], neckDeg: () => ['C7','C6','C5','C4','C3','C2','C1','Head'],
+  hipCm: () => ['Pelvis', 'Thigh_L', 'Thigh_R'],
+  kneeDeg: () => currentMode === 'GolfersLift' ? ['Shin_R'] : ['Shin_L', 'Shin_R'],
+  stanceCm: () => ['Thigh_L', 'Thigh_R', 'Shin_L', 'Shin_R', 'Foot_L', 'Foot_R'],
+  elbowDeg: () => ['Forearm_L', 'Forearm_R', 'Hand_L', 'Hand_R'],
+  pronationDeg: () => ['Forearm_L', 'Forearm_R', 'Hand_L', 'Hand_R'],
+  loadCm: () => [], loadHeightCm: () => [] };
 for (const [, key, inputId, labelId, unit] of TWEAK_DEFS) {
   document.getElementById(inputId).addEventListener('input', e => {
+    highlightBones((TWEAK_HIGHLIGHT[key] || (() => []))());
     if (activeCustom && activeCustom === editingCustom && !isEditingAtKeyframe())
       insertKeyframeAtCurrentTime(); // adjust here -> keyframe here
     tweaks[key] = Number(e.target.value);
@@ -1385,6 +1544,7 @@ document.getElementById('boneMirror').addEventListener('click', () => {
 });
 document.getElementById('poseReset').addEventListener('click', () => {
   boneOffsets.clear();
+  clearLimbHighlight();
   document.getElementById('tweakReset').click();
   updateBoneInfo();
 });
@@ -1631,6 +1791,7 @@ function animate() {
     camera.position.lerpVectors(cameraTween.from, cameraTween.to, eased);
     if (u >= 1) cameraTween = null;
   }
+  if (mixer) applyScapularRhythm();
   controls.update();
   renderer.render(scene, camera);
   if (model && !window.__recordReady) window.__recordReady = true;
