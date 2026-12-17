@@ -144,7 +144,7 @@
     <div class="tweak-group">姿勢（科技頸／駝背／骨盆傾斜）</div>
     <label for="tweakNeckFlex">頸椎屈曲+／伸展-（逐節分配，合理極限 -30°～+50°） <span id="tweakNeckFlexLabel">0°</span></label>
     <input id="tweakNeckFlex" type="range" min="-30" max="50" step="1" value="0">
-    <label for="tweakHeadForward">頭部前移距離 <span id="tweakHeadForwardLabel">0 cm</span></label>
+    <label for="tweakHeadForward">頭部前移（頸椎曲度分配：下頸屈曲＋上頸伸展，頭不離頸） <span id="tweakHeadForwardLabel">0 cm</span></label>
     <input id="tweakHeadForward" type="range" min="0" max="12" step="0.5" value="0">
     <label for="tweakKyphosis">胸椎後凸增加角（正常約 40°，駝背 70°+） <span id="tweakKyphosisLabel">0°</span></label>
     <input id="tweakKyphosis" type="range" min="0" max="40" step="1" value="0">
@@ -216,6 +216,11 @@
       <summary>道具管理</summary>
       <p class="note" style="margin:0 0 4px">唯一入口：內建動作與自訂編輯器共用。①選類型按「新增道具」②點清單或直接點 3D 道具選取（高亮＋gizmo）③拖 gizmo 或拉滑桿調整④可改名、複製、隱藏、刪除。內建動作新增的道具可按「存為自訂副本」保存。</p>
       <div id="propContextNote" class="note"></div>
+      <label for="propGroundLock" style="display:flex;align-items:center;gap:10px;min-height:46px;cursor:pointer">
+        <input id="propGroundLock" type="checkbox" checked style="width:26px;height:26px;flex:none">
+        <span>道具貼地（未握持道具自動落到地面；握持時解除、跟手）</span>
+      </label>
+      <div id="propGroundStatus" class="note" style="margin:2px 0 6px"></div>
       <div class="tweak-group">目前道具清單（點清單或點 3D 道具選取）</div>
       <div id="propList" class="prop-list"></div>
       <label for="customProp">新增道具類型</label>
@@ -571,7 +576,7 @@ const YOGA_PRESETS = {
 };
 // Preset posture parameters at full intensity (progressive 0->1).
 const POSTURE_PRESETS = {
-  TechNeck: { neckFlex: 42, upperExt: 18, headForwardCm: 8, kyphosis: 8, pelvisTilt: 0, lumbar: 0, shoulderProtract: 14, armDown: 18 },
+  TechNeck: { neckFlex: 30, upperExt: 14, headForwardCm: 8, kyphosis: 8, pelvisTilt: 0, lumbar: 0, shoulderProtract: 14, armDown: 18 },
   Kyphosis: { neckFlex: 18, upperExt: 10, headForwardCm: 5, kyphosis: 32, pelvisTilt: 0, lumbar: 0, shoulderProtract: 16, armDown: 18 },
   AnteriorPelvicTilt: { neckFlex: 0, upperExt: 0, headForwardCm: 0, kyphosis: 0, pelvisTilt: 20, lumbar: -16, shoulderProtract: 0, armDown: 18 },
   PosteriorPelvicTilt: { neckFlex: 8, upperExt: 4, headForwardCm: 2, kyphosis: 12, pelvisTilt: -18, lumbar: 16, shoulderProtract: 6, armDown: 18 }
@@ -878,8 +883,24 @@ function applyTweakValues(tw, sign) {
     prop.position.y -= sign * 0.0055 * squatDepth;
     prop.position.z -= sign * 0.0015 * squatDepth; // local -Z = world forward, load stays in front of shins
   }
-  if (tw.loadCm) for (const prop of propNodes) prop.position.z -= sign * tw.loadCm / 100;
-  if (tw.loadHeightCm) for (const prop of propNodes) prop.position.y += sign * tw.loadHeightCm / 100;
+  if (tw.loadCm || tw.loadHeightCm) {
+    for (const prop of propNodes) {
+      prop.position.z -= sign * (tw.loadCm || 0) / 100;
+      prop.position.y += sign * (tw.loadHeightCm || 0) / 100;
+    }
+    // Hands must follow a held load: translating only the prop
+    // separates the grip. Compensate at the shoulder (flexion for
+    // forward reach, extension for a higher load) with a smaller
+    // elbow adjustment; the prop-ground layer still grounds an
+    // unheld load, and explicit grip attach overrides position.
+    const shoulderComp = 0.72 * (Math.atan2(tw.loadCm || 0, 55) * 180 / Math.PI
+      - Math.atan2(tw.loadHeightCm || 0, 55) * 180 / Math.PI);
+    const elbowComp = -0.45 * shoulderComp;
+    for (const side of ['L', 'R']) {
+      rotateBone(bonesByName[`UpperArm_${side}`], sign * shoulderComp);
+      rotateBone(bonesByName[`Forearm_${side}`], sign * elbowComp);
+    }
+  }
 }
 // Absolute-snapshot undo: inverse-rotation undo in the same order
 // does NOT restore non-commuting rotations (pelvis pitch/roll/yaw,
@@ -919,7 +940,7 @@ function tweakJsonText() {
     mode: currentMode,
     timeSeconds: Number((actions[0]?.time || 0).toFixed(2)),
     tweaks: { ...tweaks, loadDistanceCm: tweaks.loadCm },
-    groundLock, comShow,
+    groundLock, comShow, propGroundLock,
     propAdjust: JSON.parse(JSON.stringify(propAdjust)),
     extraProps: JSON.parse(JSON.stringify(extraProps)),
     boneOffsets: Object.fromEntries([...boneOffsets].map(([name, q]) => [name, {
@@ -1033,28 +1054,34 @@ function applyPosture() {
     const ws = w.reduce((a, b) => a + b, 0);
     thoracic.forEach((bone, i) => rotateBone(bone, -prm.kyphosis * w[i] / ws));
   }
-  // Cervical: lower neck flexion (C7..C4), upper neck extension
-  // compensation (C3..C1) for tech-neck; pure slider flexion
-  // distributes with lower-neck emphasis. Per-segment angles stay
-  // within a few degrees (no broken neck / vertebral overlap).
-  if (prm.neckFlex || prm.upperExt) {
+  // Cervical chain + forward head: forward displacement is produced
+  // ONLY by rotating the cervical/upper-thoracic chain (lower-neck
+  // flexion + upper-neck extension compensation + slight upper
+  // thoracic flexion). The Head bone is never translated, so the
+  // skull stays seated on C1 and the chain has no gap at any slider
+  // value. headForwardCm is a target in cm mapped to curvature:
+  // +1.0 deg/cm lower flexion, +0.6 deg/cm upper extension,
+  // +0.3 deg/cm upper-thoracic flexion, totals capped at
+  // anatomical limits (lower 55, upper ext 30).
+  const fwd = Math.max(0, prm.headForwardCm || 0);
+  const lowerFlex = Math.min(55, prm.neckFlex + fwd * 1.0);
+  const upperExt = Math.min(30, prm.upperExt + fwd * 0.6);
+  const upperThoracicFlex = fwd * 0.3;
+  prm.effectiveNeckFlex = Math.round(lowerFlex * 10) / 10;
+  prm.effectiveUpperExt = Math.round(upperExt * 10) / 10;
+  if (lowerFlex || upperExt) {
     const lower = ['C7','C6','C5','C4'].map(n => bonesByName[n]).filter(Boolean);
     const upper = ['C3','C2','C1'].map(n => bonesByName[n]).filter(Boolean);
     const lw = [0.32, 0.30, 0.22, 0.16];
-    lower.forEach((bone, i) => rotateBone(bone, -prm.neckFlex * (lw[i] || 0.25)));
+    lower.forEach((bone, i) => rotateBone(bone, -lowerFlex * (lw[i] || 0.25)));
     const uw = [0.45, 0.35, 0.20];
-    upper.forEach((bone, i) => rotateBone(bone, prm.upperExt * (uw[i] || 0.33)));
-    if (bonesByName['Head']) rotateBone(bonesByName['Head'], prm.upperExt * 0.35);
+    upper.forEach((bone, i) => rotateBone(bone, upperExt * (uw[i] || 0.33)));
+    if (bonesByName['Head']) rotateBone(bonesByName['Head'], upperExt * 0.35);
   }
-  // Head forward translation (anterior = world +Z), converted to
-  // the Head bone parent space.
-  if (prm.headForwardCm && bonesByName['Head']) {
-    const head = bonesByName['Head'];
-    model.updateMatrixWorld(true);
-    const parentQ = head.parent.getWorldQuaternion(new THREE.Quaternion());
-    const delta = new THREE.Vector3(0, -0.15 * prm.headForwardCm / 100, prm.headForwardCm / 100)
-      .applyQuaternion(parentQ.invert());
-    head.position.add(delta);
+  if (upperThoracicFlex) {
+    const upperT = ['T3','T2','T1'].map(n => bonesByName[n]).filter(Boolean);
+    const tw2 = [0.45, 0.35, 0.20];
+    upperT.forEach((bone, i) => rotateBone(bone, -upperThoracicFlex * tw2[i]));
   }
   // Rounded shoulders: upper arms roll forward/inward, scapulae and
   // clavicles protract anteriorly around the thorax.
@@ -1066,12 +1093,19 @@ function applyPosture() {
         rotateBone(upper, prm.shoulderProtract * 0.7);
         rotateBone(upper, -sx * prm.shoulderProtract * 0.5, _axisZ);
       }
+      // Protraction = girdle gliding around the thorax: rotate the
+      // scapula/clavicle meshes about the trunk vertical axis
+      // through the sternum, never translate them off the ribcage
+      // (translation separated the AC joint).
+      model.updateMatrixWorld(true);
+      const sternum = bonesByName['Skeleton_Sternum'];
+      const pivot = sternum
+        ? sternum.getWorldPosition(new THREE.Vector3())
+        : bonesByName['T4'].getWorldPosition(new THREE.Vector3());
       for (const kind of ['Scapula', 'Clavicle']) {
         const node = bonesByName[`Skeleton_${kind}_${side}`];
-        if (node) {
-          node.position.z -= prm.shoulderProtract * 0.0012;
-          node.position.x -= sx * prm.shoulderProtract * 0.0006;
-        }
+        if (node) rotateNodeAboutWorldPivot(node, pivot, _axisY,
+          sx * prm.shoulderProtract * 0.55);
       }
     }
   }
@@ -1088,11 +1122,21 @@ function postureCheck() {
   model.updateMatrixWorld(true);
   const r3 = v => Math.round(v * 1000) / 1000;
   const head = bonesByName['Head'].getWorldPosition(new THREE.Vector3());
+  const c1 = bonesByName['C1'].getWorldPosition(new THREE.Vector3());
+  const c7 = bonesByName['C7'].getWorldPosition(new THREE.Vector3());
   const sacrum = pelvisBone.localToWorld(new THREE.Vector3(0, 0.02, 0.06));
+  const chainNames = ['T1','C7','C6','C5','C4','C3','C2','C1','Head'];
+  const chainPts = chainNames.map(n => bonesByName[n].getWorldPosition(new THREE.Vector3()));
+  const segMm = chainPts.slice(1).map((pt, i) =>
+    Math.round(pt.distanceTo(chainPts[i]) * 10000) / 10);
   return { mode: currentMode, intensity: Math.round(postureIntensity * 100) / 100,
     params: Object.fromEntries(Object.entries(postureParams())
       .map(([k, v]) => [k, Math.round(v * 10) / 10])),
-    head: head.toArray().map(r3), sacrum: sacrum.toArray().map(r3),
+    head: head.toArray().map(r3), c1: c1.toArray().map(r3), c7: c7.toArray().map(r3),
+    sacrum: sacrum.toArray().map(r3),
+    headC1DistanceMm: Math.round(head.distanceTo(c1) * 10000) / 10,
+    cervicalSegmentMm: segMm,
+    headForwardOfC7Cm: Math.round((head.z - c7.z) * 1000) / 10,
     headForwardOfSacrumCm: Math.round((head.z - sacrum.z) * 1000) / 10 };
 }
 
@@ -1161,7 +1205,7 @@ function undoAllLayers() {
   // pelvis/foot transform back after the tweak undo, and the next
   // frame tweaks it again -- the slider-accumulation / model-flip
   // bug. Every frame entry point uses this one function.
-  undoPropAdjust(); undoGround(); undoPosture();
+  undoPropGround(); undoPropAdjust(); undoGround(); undoPosture();
   undoPronation(); undoBoneOffsets(); undoTweaks();
 }
 function undoGround() {
@@ -1481,6 +1525,174 @@ function applyPropAdjust() {
   }
   appliedPropAdjust = applied.length ? applied : null;
 }
+
+// --- prop ground contact (道具貼地) ---
+// Like the feet, an unheld prop rests on the ground: its world
+// bounding-box lowest point is snapped to z=0 (world y=0) after
+// position/scale/rotation adjustments. A held prop (grip attach,
+// or a built-in load already lifted by the parametric hands) is
+// released from grounding and follows the hand. Custom keyframe
+// pickup/release transitions blend over 0.3 s so the prop never
+// jumps between the ground and the hand.
+let propGroundLock = true;
+let appliedPropGround = null;
+let propGroundReport = {};
+function undoPropGround() {
+  if (!appliedPropGround) return;
+  for (const a of appliedPropGround) {
+    a.node.position.copy(a.pos); a.node.quaternion.copy(a.quat);
+    a.node.scale.copy(a.scale);
+  }
+  appliedPropGround = null;
+}
+function propWorldMinY(node) {
+  model.updateMatrixWorld(true);
+  return new THREE.Box3().setFromObject(node).min.y;
+}
+function propAttachMode(desc) {
+  if (activeCustom) {
+    if (isEditingAtKeyframe() && desc.id === selectedPropId)
+      return gripStateFromUI().mode;
+    return posePropStates[desc.id]?.attach?.mode || 'none';
+  }
+  return propAttachState(desc)?.mode || 'none';
+}
+function propHeldKind(desc, node) {
+  const mode = propAttachMode(desc);
+  if (mode && mode !== 'none') return 'attach';
+  if (desc.builtin && (desc.type === 'box' || desc.type === 'kettlebell')) {
+    // Parametric hands: the load rests on the ground at the start
+    // of the lift and is held once the animation raises it. The
+    // golfers kettlebell is picked up mid-motion; before that it
+    // rests on the ground like any unheld prop.
+    const t = actions[0]?.time || 0;
+    const pickupTime = currentMode === 'GolfersLift' ? 2.0 : 0.15;
+    if (['SquatLift','Deadlift','WrongLift','GolfersLift'].includes(currentMode)
+        && t > pickupTime && propWorldMinY(node) > 0.02)
+      return 'parametric';
+  }
+  return 'none';
+}
+function moveNodeWorldY(node, dy) {
+  if (!dy) return;
+  const parentQ = node.parent.getWorldQuaternion(new THREE.Quaternion());
+  node.position.add(new THREE.Vector3(0, dy, 0).applyQuaternion(parentQ.invert()));
+}
+function customPropTransition(desc, node) {
+  // Blend factor for pickup/release around a keyframe where the
+  // attach state changes. Returns null when not in a transition.
+  if (!activeCustom) return null;
+  const frames = sortedKeyframes(activeCustom).filter(k => k.pose);
+  const stateOf = kf => kf.pose.propsState?.[desc.id] || defaultPropState();
+  for (let i = 1; i < frames.length; i++) {
+    const prev = stateOf(frames[i - 1]), cur = stateOf(frames[i]);
+    const wasHeld = prev.attach?.mode && prev.attach.mode !== 'none';
+    const isHeld = cur.attach?.mode && cur.attach.mode !== 'none';
+    if (wasHeld === isHeld) continue;
+    const dt = customTime - frames[i].time;
+    if (isHeld && dt >= 0 && dt < 0.3) {
+      // Pickup: blend from the previous grounded transform.
+      const u = dt / 0.3, e = u * u * (3 - 2 * u);
+      return { kind: 'pickup', u: e, fromState: prev };
+    }
+    if (!isHeld && dt >= -0.3 && dt < 0) {
+      // Release: blend toward the next grounded transform.
+      const u = (dt + 0.3) / 0.3, e = u * u * (3 - 2 * u);
+      return { kind: 'release', u: e, fromState: cur };
+    }
+  }
+  return null;
+}
+function groundedTransformOf(state, node) {
+  // Local transform of a stored prop state, snapped to the ground.
+  if (!state?.transform) return null;
+  const pos = new THREE.Vector3().fromArray(state.transform.p);
+  pos.x += (state.offset?.x || 0) / 100;
+  pos.z -= (state.offset?.y || 0) / 100;
+  pos.y += (state.offset?.z || 0) / 100;
+  const quat = new THREE.Quaternion().fromArray(state.transform.q);
+  const scale = new THREE.Vector3().fromArray(state.transform.s);
+  // Estimate the grounded height from the live node's bbox offset
+  // (same mesh; rotation/scale differences are second-order here).
+  model.updateMatrixWorld(true);
+  const liveMin = propWorldMinY(node);
+  const liveY = node.getWorldPosition(new THREE.Vector3()).y;
+  const worldY = node.parent.localToWorld(pos.clone()).y;
+  pos.y += (0 - (worldY + (liveMin - liveY)));
+  return { pos, quat, scale };
+}
+function applyPropGround() {
+  undoPropGround();
+  propGroundReport = {};
+  if (!model) return;
+  const applied = [];
+  const snap = node => { if (node && !applied.some(a => a.node === node))
+    applied.push({ node, pos: node.position.clone(),
+      quat: node.quaternion.clone(), scale: node.scale.clone() }); };
+  for (const desc of currentPropDescriptors()) {
+    const node = propNodeForDescriptor(desc);
+    if (!node || !node.visible) continue;
+    const held = propHeldKind(desc, node);
+    const transition = propGroundLock ? customPropTransition(desc, node) : null;
+    snap(node);
+    if (transition) {
+      const grounded = groundedTransformOf(transition.fromState, node);
+      if (grounded) {
+        if (transition.kind === 'pickup') {
+          node.position.lerpVectors(grounded.pos, node.position, transition.u);
+          node.quaternion.slerpQuaternions(grounded.quat, node.quaternion, transition.u);
+          node.scale.lerpVectors(grounded.scale, node.scale, transition.u);
+        } else {
+          node.position.lerp(grounded.pos, transition.u);
+          node.quaternion.slerp(grounded.quat, transition.u);
+          node.scale.lerp(grounded.scale, transition.u);
+        }
+      }
+    } else if (propGroundLock && held === 'none') {
+      moveNodeWorldY(node, -propWorldMinY(node));
+    } else if (propGroundLock && held !== 'none') {
+      // Held props follow the hand, but the floor is still a floor:
+      // clamp penetration without snapping a lifted load back down.
+      const minY = propWorldMinY(node);
+      if (minY < 0) moveNodeWorldY(node, -minY);
+    }
+    propGroundReport[desc.id] = {
+      name: desc.name, type: desc.type, held,
+      transition: transition?.kind || null,
+      minYMm: Math.round(propWorldMinY(node) * 10000) / 10 };
+  }
+  appliedPropGround = applied.length ? applied : null;
+  const el = document.getElementById('propGroundStatus');
+  if (el) {
+    const parts = Object.values(propGroundReport).map(r =>
+      `${r.name} ${r.held === 'none' ? `貼地 ${r.minYMm}mm` : '握持中'}`);
+    el.textContent = propGroundLock
+      ? `道具貼地開：${parts.join('；') || '無道具'}`
+      : '道具貼地關：道具位置完全由調整決定。';
+  }
+}
+function propGroundCheck() {
+  return { propGroundLock, props: JSON.parse(JSON.stringify(propGroundReport)) };
+}
+function loadGripCheck() {
+  // Hand-to-load-centre distance: translation sliders must not
+  // separate a held load from the hands.
+  if (!model) return null;
+  model.updateMatrixWorld(true);
+  const propName = currentMode === 'Deadlift' || currentMode === 'GolfersLift'
+    ? 'Skeleton_Kettlebell' : 'Skeleton_LoadBox';
+  const prop = bonesByName[propName];
+  if (!prop) return null;
+  const centre = prop.getWorldPosition(new THREE.Vector3());
+  const out = { mode: currentMode, prop: propName,
+    loadCm: tweaks.loadCm, loadHeightCm: tweaks.loadHeightCm };
+  for (const side of ['L', 'R']) {
+    const hand = bonesByName[`Hand_${side}`].getWorldPosition(new THREE.Vector3());
+    out[`hand${side}ToLoadMm`] = Math.round(hand.distanceTo(centre) * 10000) / 10;
+  }
+  return out;
+}
+
 const PROP_ADJ_DEFS = [
   ['x', 'propAdjX', 'propAdjXLabel', ' cm'], ['y', 'propAdjY', 'propAdjYLabel', ' cm'],
   ['z', 'propAdjZ', 'propAdjZLabel', ' cm'], ['scale', 'propAdjScale', 'propAdjScaleLabel', '%'],
@@ -1684,7 +1896,7 @@ window.__propManager = {
   add: addPropUnified, select: selectProp, deleteSelected: () => deleteSelectedProp(() => true),
   duplicate: duplicateSelectedProp, moveSelectedBy: moveSelectedPropBy,
   saveCopy: saveBuiltinAsCustomCopy,
-  adjust: () => JSON.parse(JSON.stringify(propAdjust)) };
+  adjust: () => JSON.parse(JSON.stringify(propAdjust)), groundCheck: propGroundCheck };
 
 function lerpPropAdjust(a, b, u) {
   const out = {};
@@ -2387,7 +2599,7 @@ function hingeCheck() {
   out.pelvisPos = pelvisPos.toArray().map(v => Math.round(v * 1000) / 1000);
   return out;
 }
-window.__poseEditor = { selectBone, rotateSelectedBone, tweakJsonText, hipCheck, hingeCheck, squatCheck, wristCheck, postureCheck, groundCheck, testIdempotent,
+window.__poseEditor = { selectBone, rotateSelectedBone, tweakJsonText, hipCheck, hingeCheck, squatCheck, wristCheck, postureCheck, groundCheck, propGroundCheck, loadGripCheck, testIdempotent,
   highlightBones, armElevationDeg, upperLimbCheck,
   get selectedBoneName() { return selectedBoneName; },
   get scapAngles() { return scapAngles; } };
@@ -2620,7 +2832,7 @@ function capturePose() {
     boneOffsets: Object.fromEntries([...boneOffsets].map(([n, q]) => [n, [q.x, q.y, q.z, q.w]])),
     bones: snapshotBones(),
     meshTransforms: snapshotPronationMeshes(),
-    groundLock, comShow,
+    groundLock, comShow, propGroundLock,
     propAdjust: JSON.parse(JSON.stringify(propAdjust)),
     prop: main?.type || 'none',
     propsState,
@@ -2907,7 +3119,7 @@ function writebackEditSession() {
     boneOffsets: Object.fromEntries([...boneOffsets].map(([n, q]) => [n, [q.x, q.y, q.z, q.w]])),
     bones: snapshotBones(),
     meshTransforms: snapshotPronationMeshes(),
-    groundLock, comShow,
+    groundLock, comShow, propGroundLock,
     propAdjust: JSON.parse(JSON.stringify(propAdjust)),
     prop: main?.type || 'none', propsState,
     propOffset: main ? propsState[main.id].offset : { x:0, y:0, z:0 },
@@ -2954,7 +3166,7 @@ function insertKeyframeAtCurrentTime() {
     baseMode: nearest?.pose.baseMode || 'SquatLift', baseTime: t,
     tweaks: { ...tweaks }, boneOffsets: {}, bones: snapshotBones(),
     meshTransforms: snapshotPronationMeshes(),
-    groundLock, comShow,
+    groundLock, comShow, propGroundLock,
     propAdjust: JSON.parse(JSON.stringify(propAdjust)),
     prop: main?.type || 'none', propsState,
     propOffset: main ? propsState[main.id].offset : { x:0, y:0, z:0 },
@@ -3181,7 +3393,7 @@ function copyExistingAction(sourceValue) {
       baseMode: mode, baseTime: t, tweaks: normalizeTweaks(),
       boneOffsets: {}, bones: snapshotBones(),
       meshTransforms: snapshotPronationMeshes(),
-      groundLock, comShow,
+      groundLock, comShow, propGroundLock,
     propAdjust: JSON.parse(JSON.stringify(propAdjust)),
       prop: props[0]?.type || 'none', propsState,
       propOffset: { x:0, y:0, z:0 }, attach: defaultAttach(),
@@ -3308,6 +3520,7 @@ function setTime(seconds) {
   applyPosture();
   applyGroundContact();
   applyPropAdjust();
+  applyPropGround();
   document.getElementById('timeLabel').textContent = `${seconds.toFixed(1)} 秒`;
 }
 function clearHighlight() {
@@ -3359,6 +3572,7 @@ new GLTFLoader().load('exports/spine_lifting_3d.glb', gltf => {
   const initialMode = Object.keys(modeInfo).includes(params.get('mode')) ? params.get('mode') : 'SquatLift';
   if (params.get('groundLock') === '0') { groundLock = false; document.getElementById('groundLock').checked = false; }
   if (params.get('comShow') === '0') { comShow = false; document.getElementById('comShow').checked = false; }
+  if (params.get('propGroundLock') === '0') { propGroundLock = false; document.getElementById('propGroundLock').checked = false; }
   if (params.get('pingpong') === '1') {
     pingpong = true;
     document.getElementById('pingpong').checked = true;
@@ -3412,7 +3626,8 @@ new GLTFLoader().load('exports/spine_lifting_3d.glb', gltf => {
   window.__recordSetTime = seconds => {
     playing = false;
     if (activeCustom) { customTime = seconds; applyCustomPose(activeCustom, seconds);
-      applyBoneOffsets(); applyScapularRhythm(); }
+      applyBoneOffsets(); applyAttachCurrent(); applyScapularRhythm();
+      applyPosture(); applyGroundContact(); applyPropAdjust(); applyPropGround(); }
     else setTime(seconds);
     renderer.render(scene, camera);
   };
@@ -3567,6 +3782,46 @@ new GLTFLoader().load('exports/spine_lifting_3d.glb', gltf => {
     document.getElementById('customJson').value = JSON.stringify(result, null, 2);
     console.log('HINGE_TEST', JSON.stringify(result));
   }
+  if (params.get('testPropGroundHead') === '1') {
+    const pm = window.__propManager;
+    window.__recordSetTime(0);
+    const squatStart = propGroundCheck();
+    window.__recordSetTime(2);
+    const squatMid = propGroundCheck();
+    const gripNeutral = loadGripCheck();
+    const loadEl = document.getElementById('tweakLoad');
+    loadEl.value = 10; loadEl.dispatchEvent(new Event('input'));
+    const loadHeightEl = document.getElementById('tweakLoadHeight');
+    loadHeightEl.value = 10; loadHeightEl.dispatchEvent(new Event('input'));
+    window.__recordSetTime(2);
+    const gripShifted = loadGripCheck();
+    document.getElementById('tweakReset').click();
+    const chair = pm.add('chair');
+    const scaleEl = document.getElementById('propAdjScale');
+    scaleEl.value = 140; scaleEl.dispatchEvent(new Event('input'));
+    const rotEl = document.getElementById('propAdjRotX');
+    rotEl.value = 20; rotEl.dispatchEvent(new Event('input'));
+    const heightEl = document.getElementById('propAdjZ');
+    heightEl.value = 30; heightEl.dispatchEvent(new Event('input'));
+    window.__recordSetTime(2);
+    const extraChair = propGroundCheck();
+    const kb = pm.add('kettlebell');
+    const gripEl = document.getElementById('gripMode');
+    gripEl.value = 'right'; gripEl.dispatchEvent(new Event('change'));
+    window.__recordSetTime(2);
+    const attachedKb = propGroundCheck();
+    setMode('TechNeck', false);
+    window.__recordSetTime(4.9);
+    const techNeck = postureCheck();
+    const fwdEl = document.getElementById('tweakHeadForward');
+    fwdEl.value = 12; fwdEl.dispatchEvent(new Event('input'));
+    window.__recordSetTime(4.9);
+    const techNeckMax = postureCheck();
+    const result = { squatStart, squatMid, gripNeutral, gripShifted,
+      extraChair, attachedKb, techNeck, techNeckMax };
+    document.getElementById('customJson').value = JSON.stringify(result, null, 2);
+    console.log('PROP_GROUND_HEAD_TEST', JSON.stringify(result));
+  }
   if (params.get('testProps') === '1') {
     const pm = window.__propManager;
     const before = pm.list().map(pr => pr.name + ':' + pr.source);
@@ -3634,6 +3889,12 @@ document.getElementById('restart').addEventListener('click', () => {
   playDirection = 1;
   scrub.value = 0;
   if (activeCustom) { customTime = 0; applyCustomPose(activeCustom, 0); } else setTime(0);
+});
+document.getElementById('propGroundLock').addEventListener('change', e => {
+  propGroundLock = e.target.checked;
+  status.textContent = propGroundLock
+    ? '道具貼地已開：未握持道具自動落到地面，握持時跟手。'
+    : '道具貼地已關：道具位置完全由調整決定。';
 });
 document.getElementById('groundLock').addEventListener('change', e => {
   groundLock = e.target.checked;
@@ -4107,7 +4368,7 @@ function animate() {
     camera.position.lerpVectors(cameraTween.from, cameraTween.to, eased);
     if (u >= 1) cameraTween = null;
   }
-  if (mixer) { applyScapularRhythm(); applyPosture(); applyGroundContact(); applyPropAdjust(); syncPropProxy(); }
+  if (mixer) { applyScapularRhythm(); applyPosture(); applyGroundContact(); applyPropAdjust(); applyPropGround(); syncPropProxy(); }
   controls.update();
   renderer.render(scene, camera);
   if (model && !window.__recordReady) window.__recordReady = true;
