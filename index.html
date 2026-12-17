@@ -528,7 +528,7 @@ function applyBoneOffsets() {
 // Arm elevation = angle between the upper-arm direction and trunk-down.
 // First 30 deg is mostly glenohumeral; beyond that the scapula upwardly
 // rotates 1 deg per 3 deg of total elevation (2:1 GH:ST rhythm), the
-// clavicle elevates at 0.6x. Scapula rotates about the glenoid (humeral
+// clavicle elevates at 0.2x (keeps the AC joint together). Scapula rotates about the glenoid (humeral
 // head centre), clavicle about the sternoclavicular joint.
 let scapAngles = { L: 0, R: 0 };
 function armElevationDeg(side) {
@@ -539,8 +539,11 @@ function armElevationDeg(side) {
   model.updateMatrixWorld(true);
   const s = shoulder.getWorldPosition(new THREE.Vector3());
   const e = elbow.getWorldPosition(new THREE.Vector3());
-  const down = pelvis.getWorldPosition(new THREE.Vector3())
-    .sub(t1.getWorldPosition(new THREE.Vector3())).normalize();
+  // Elevation is measured against gravity-down, not trunk-down:
+  // in bent-trunk built-in poses the arms hang vertically and the
+  // authored shoulder girdle must stay put (coupling = 0). Rhythm
+  // engages when the arm is actually raised toward overhead.
+  const down = new THREE.Vector3(0, -1, 0);
   const arm = e.sub(s).normalize();
   return THREE.MathUtils.radToDeg(Math.acos(THREE.MathUtils.clamp(arm.dot(down), -1, 1)));
 }
@@ -553,8 +556,11 @@ function rotateNodeAboutWorldPivot(node, pivotWorld, axisWorld, deg) {
     .setFromAxisAngle(axisWorld, THREE.MathUtils.degToRad(deg));
   const rotParent = parentQuat.clone().invert().multiply(rotWorld).multiply(parentQuat);
   const pivotParent = parent.worldToLocal(pivotWorld.clone());
-  node.position.copy(pivotParent).sub(
-    node.position.clone().sub(pivotParent).applyQuaternion(rotParent).negate());
+  // Offset must be captured before node.position is overwritten;
+  // otherwise it collapses to zero and the node origin jumps to the
+  // pivot, double-counting the geometry offset (bones fly out).
+  const offset = node.position.clone().sub(pivotParent).applyQuaternion(rotParent);
+  node.position.copy(pivotParent).add(offset);
   node.quaternion.copy(rotParent.multiply(node.quaternion));
 }
 function applyUlnaStabilization() {
@@ -598,19 +604,27 @@ function applyScapularRhythm() {
   const anterior = new THREE.Vector3().crossVectors(up, right).normalize();
   for (const side of ['L', 'R']) {
     const elev = armElevationDeg(side);
-    const scap = Math.min(50, Math.max(0, (elev - 30) / 3));
+    const scap = Math.min(40, Math.max(0, (elev - 30) / 3));
     scapAngles[side] = Math.round(scap * 10) / 10;
     if (!scap) continue;
     const sign = side === 'R' ? -1 : 1; // inferior angle swings laterally/up
     const glenoid = bonesByName[`UpperArm_${side}`]
       .getWorldPosition(new THREE.Vector3());
-    const scJoint = model.localToWorld(new THREE.Vector3(
-      side === 'R' ? 0.02 : -0.02, 1.41, -0.05));
+    // Sternoclavicular pivot = current medial end of the clavicle
+    // (vertex closest to the sternum after the rest reset above),
+    // never a fixed standing-pose coordinate.
+    const clavPts = meshWorldPoints(`Skeleton_Clavicle_${side}`, 3);
+    const sternumPts = meshWorldPoints('Skeleton_Sternum', 3);
+    let scJoint = clavPts[0], best = Infinity;
+    for (const pt of clavPts) {
+      const d = Math.min(...sternumPts.map(q => pt.distanceToSquared(q)));
+      if (d < best) { best = d; scJoint = pt; }
+    }
     for (const g of girdleNodes.filter(g => g.side === side)) {
       if (g.kind === 'Scapula')
         rotateNodeAboutWorldPivot(g.node, glenoid, anterior, sign * scap);
       else
-        rotateNodeAboutWorldPivot(g.node, scJoint, anterior, sign * scap * 0.6);
+        rotateNodeAboutWorldPivot(g.node, scJoint, anterior, sign * scap * 0.2);
     }
   }
 }
@@ -715,8 +729,57 @@ function meshToBoneName(meshName) {
   if (/^Skeleton_Sternum/.test(meshName)) return 'T4';
   return null;
 }
+function meshWorldPoints(name, stride = 7) {
+  const node = bonesByName[name];
+  if (!node?.geometry) return [];
+  node.updateWorldMatrix(true, false);
+  const pos = node.geometry.attributes.position, pts = [];
+  for (let i = 0; i < pos.count; i += stride)
+    pts.push(new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(node.matrixWorld));
+  return pts;
+}
+function minDist(a, b) {
+  let m = Infinity;
+  for (const p of a) for (const q of b) { const d = p.distanceToSquared(q); if (d < m) m = d; }
+  return Math.sqrt(m);
+}
+function upperLimbCheck() {
+  if (!model) return null;
+  model.updateMatrixWorld(true);
+  const out = { mode: currentMode, scapAngles: { ...scapAngles } };
+  const sternum = meshWorldPoints('Skeleton_Sternum');
+  const ribs = [];
+  for (let i = 1; i <= 10; i++) for (const sd of ['L','R'])
+    ribs.push(...meshWorldPoints(`Skeleton_T${i}_Rib_${sd}`, 25));
+  for (const side of ['L','R']) {
+    const clav = meshWorldPoints(`Skeleton_Clavicle_${side}`);
+    const scap = meshWorldPoints(`Skeleton_Scapula_${side}`);
+    const head = bonesByName[`UpperArm_${side}`].getWorldPosition(new THREE.Vector3());
+    const wrist = bonesByName[`Hand_${side}`].getWorldPosition(new THREE.Vector3());
+    const hand = meshWorldPoints(`Skeleton_Hand_${side}`);
+    const forearm = [...meshWorldPoints(`Skeleton_Forearm_${side}_radius`),
+                     ...meshWorldPoints(`Skeleton_Forearm_${side}_ulna`)];
+    const centroid = pts => pts.reduce((a,p)=>a.add(p), new THREE.Vector3()).divideScalar(pts.length);
+    out[side] = {
+      elevationDeg: Math.round(armElevationDeg(side)*10)/10,
+      acGapCm: Math.round(minDist(clav, scap)*1000)/10,
+      scGapCm: Math.round(minDist(clav, sternum)*1000)/10,
+      headToScapulaCm: Math.round(Math.min(...scap.map(p=>p.distanceTo(head)))*1000)/10,
+      scapulaToRibsCm: Math.round(minDist(scap, ribs)*1000)/10,
+      wristGapCm: Math.round(minDist(hand, forearm)*1000)/10,
+      clavicleCentroid: centroid(clav).toArray().map(v=>Math.round(v*1000)/1000),
+      scapulaCentroid: centroid(scap).toArray().map(v=>Math.round(v*1000)/1000),
+      humeralHead: head.toArray().map(v=>Math.round(v*1000)/1000),
+      clavicleNodePos: bonesByName[`Skeleton_Clavicle_${side}`].position.toArray().map(v=>Math.round(v*1000)/1000),
+      scapulaNodePos: bonesByName[`Skeleton_Scapula_${side}`].position.toArray().map(v=>Math.round(v*1000)/1000),
+      clavicleParent: bonesByName[`Skeleton_Clavicle_${side}`].parent.name,
+      scapulaParent: bonesByName[`Skeleton_Scapula_${side}`].parent.name,
+    };
+  }
+  return out;
+}
 window.__poseEditor = { selectBone, rotateSelectedBone, tweakJsonText,
-  highlightBones, armElevationDeg,
+  highlightBones, armElevationDeg, upperLimbCheck,
   get selectedBoneName() { return selectedBoneName; },
   get scapAngles() { return scapAngles; } };
 
@@ -1345,7 +1408,7 @@ function highlightVertebra(code) {
 
 const viewPositions = {
   side: [3.45, 1.05, 0.05], front: [0, 1.08, 3.65],
-  perspective: [2.55, 1.72, 2.65], top: [0.01, 4.4, 0.65]
+  perspective: [2.55, 1.72, 2.65], top: [0.01, 4.4, 0.65], back: [0, 1.15, -3.65], backPerspective: [-2.4, 1.7, -2.7]
 };
 new GLTFLoader().load('exports/spine_lifting_3d.glb', gltf => {
   model = gltf.scene;
