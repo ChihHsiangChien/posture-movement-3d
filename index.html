@@ -141,29 +141,7 @@
     <input id="tweakLoad" type="range" min="-15" max="15" step="1" value="0">
     <label for="tweakLoadHeight">負重高度偏移 <span id="tweakLoadHeightLabel">0 cm</span></label>
     <input id="tweakLoadHeight" type="range" min="-15" max="15" step="1" value="0">
-    <div class="tweak-group">道具調整（位置／大小／旋轉）</div>
-    <label for="propAdjustTarget">選擇道具</label>
-    <select id="propAdjustTarget">
-      <option value="box">箱子</option>
-      <option value="kettlebell">壺鈴</option>
-      <option value="chair">椅子</option>
-    </select>
-    <label for="propAdjX">左右位置 <span id="propAdjXLabel">0 cm</span></label>
-    <input id="propAdjX" type="range" min="-60" max="60" step="1" value="0">
-    <label for="propAdjY">前後位置 <span id="propAdjYLabel">0 cm</span></label>
-    <input id="propAdjY" type="range" min="-60" max="60" step="1" value="0">
-    <label for="propAdjZ">高度位置 <span id="propAdjZLabel">0 cm</span></label>
-    <input id="propAdjZ" type="range" min="-40" max="60" step="1" value="0">
-    <label for="propAdjScale">大小縮放 <span id="propAdjScaleLabel">100%</span></label>
-    <input id="propAdjScale" type="range" min="40" max="220" step="5" value="100">
-    <label for="propAdjRotX">旋轉 X（前後傾） <span id="propAdjRotXLabel">0°</span></label>
-    <input id="propAdjRotX" type="range" min="-180" max="180" step="5" value="0">
-    <label for="propAdjRotY">旋轉 Y（水平轉向） <span id="propAdjRotYLabel">0°</span></label>
-    <input id="propAdjRotY" type="range" min="-180" max="180" step="5" value="0">
-    <label for="propAdjRotZ">旋轉 Z（左右傾） <span id="propAdjRotZLabel">0°</span></label>
-    <input id="propAdjRotZ" type="range" min="-180" max="180" step="5" value="0">
-    <button id="propAdjReset" class="wide">此道具調整歸零</button>
-    <p class="note">內建模式即時偏移；自訂編輯器逐關鍵點記錄，補間自動過渡。選單含編輯器新增的多個道具。</p><button id="extraPropAdd" class="wide">新增額外道具到目前畫面</button><p class="note">在內建動作畫面直接加道具（可多個）；複製動作時會一併帶入。類型用編輯器「新增道具類型」選擇。</p>
+    <p class="note">道具位置／大小／旋轉、新增、刪除與握持都在下方「道具管理」區統一操作。</p>
     <div class="grid">
       <button id="tweakReset">微調歸零</button>
       <button id="tweakExport">匯出參數</button>
@@ -180,19 +158,12 @@
       <button id="poseReset">回復原姿勢</button>
     </div>
 
-    <details id="customEditor" open>
-      <summary>自訂動作編輯器</summary>
-      <p class="note">逐步微調：①先記錄起始與結束姿勢 ②按「播放自訂動作」看補間 ③在任意時間暫停，按「在此時間插入關鍵點」以目前補間姿勢建立新關鍵點（自動選中進入編輯）④用滑桿／點選肢體旋轉調整，調整即時寫回該關鍵點、補間預覽立即更新 ⑤繼續播放檢查，重複插入微調。關鍵點時間可拖曳時間軸圓點或輸入調整，總時長可改。存檔保存在此瀏覽器，也可匯出／匯入 JSON 或分享連結。</p>
-      <div class="grid">
-        <button id="customNewTop">新增動作</button>
-        <button id="customCopy">複製現有動作修改</button>
-      </div>
-      <label for="copySource">複製來源（內建或自訂動作）</label>
-      <select id="copySource"></select>
-      <p class="note">「新增動作」建立空白起始／結束姿勢；「複製現有動作修改」把來源動作取樣成關鍵點轉為自訂動作，原動作不被改動。</p>
-      <label for="customName">動作名稱</label>
-      <input id="customName" type="text" placeholder="例如：農夫走路" maxlength="40">
-      <div class="tweak-group">道具清單（可多個並存）</div>
+
+    <details id="propManager" open>
+      <summary>道具管理</summary>
+      <p class="note" style="margin:0 0 4px">唯一入口：內建動作與自訂編輯器共用。①選類型按「新增道具」②點清單或直接點 3D 道具選取（高亮＋gizmo）③拖 gizmo 或拉滑桿調整④可改名、複製、隱藏、刪除。內建動作新增的道具可按「存為自訂副本」保存。</p>
+      <div id="propContextNote" class="note"></div>
+      <div class="tweak-group">目前道具清單（點清單或點 3D 道具選取）</div>
       <div id="propList" class="prop-list"></div>
       <label for="customProp">新增道具類型</label>
       <select id="customProp">
@@ -200,14 +171,11 @@
         <option value="kettlebell">壺鈴</option>
         <option value="chair">椅子</option>
       </select>
-      <div class="grid" style="margin-top:8px">
-        <button id="propAdd">新增道具</button>
-        <button id="propDelete">刪除選中道具</button>
-      </div>
+      <button id="propAdd" class="wide" style="margin-top:8px">新增道具</button>
       <label for="propName">選中道具名稱</label>
       <input id="propName" type="text" maxlength="30" placeholder="例如：左手壺鈴">
       <label class="sync-row" for="propVisible"><input id="propVisible" type="checkbox" checked><span>此關鍵點顯示選中道具</span></label>
-      <p class="note">道具位置／大小／旋轉在上方「道具調整」區調整（選單含自訂道具）；握持附著在下方設定，逐關鍵點記錄出現／消失與位置。</p>
+      <p class="note">選取後可用 3D gizmo 拖曳移動／旋轉／縮放，或用下方滑桿微調；逐關鍵點記錄顯示、位置與握持。</p>
       <div class="grid three">
         <div><label for="propOffsetX">道具左右 cm</label><input id="propOffsetX" type="number" step="1" value="0"></div>
         <div><label for="propOffsetY">道具前後 cm</label><input id="propOffsetY" type="number" step="1" value="0"></div>
@@ -230,6 +198,49 @@
       </div>
       <button id="gripFromCurrent" class="wide" style="margin-top:8px">以目前位置握持（道具不跳動）</button>
       <p class="note">握持狀態逐關鍵點記錄：例如起始未握持（壺鈴放地面）、中間改附著右手（拾取瞬間切換）、結束維持握持。附著後道具位置與旋轉跟隨手骨骼，調整手臂姿勢時重物永遠在手上。內建五組動作則是參數化同步：手目標位置與道具軌跡由同一組動作參數計算，所以手與重物一起移動。</p>
+      <div class="grid" style="margin-top:8px">
+        <button id="propDuplicate">複製選中道具</button>
+        <button id="propDelete">刪除選中道具</button>
+        <button id="propRestore">回復內建道具</button>
+        <button id="propSaveCopy">存為自訂副本</button>
+      </div>
+      <div class="tweak-group">3D gizmo 模式（點選道具後拖曳）</div>
+      <div class="grid three" id="propGizmoModes">
+        <button data-gizmo="translate" aria-pressed="true">移動</button>
+        <button data-gizmo="rotate" aria-pressed="false">旋轉</button>
+        <button data-gizmo="scale" aria-pressed="false">縮放</button>
+      </div>
+    <div class="tweak-group">位置／大小／旋轉（滑桿與 3D gizmo 同步）</div>
+    <label for="propAdjX">左右位置 <span id="propAdjXLabel">0 cm</span></label>
+    <input id="propAdjX" type="range" min="-60" max="60" step="1" value="0">
+    <label for="propAdjY">前後位置 <span id="propAdjYLabel">0 cm</span></label>
+    <input id="propAdjY" type="range" min="-60" max="60" step="1" value="0">
+    <label for="propAdjZ">高度位置 <span id="propAdjZLabel">0 cm</span></label>
+    <input id="propAdjZ" type="range" min="-40" max="60" step="1" value="0">
+    <label for="propAdjScale">大小縮放 <span id="propAdjScaleLabel">100%</span></label>
+    <input id="propAdjScale" type="range" min="40" max="220" step="5" value="100">
+    <label for="propAdjRotX">旋轉 X（前後傾） <span id="propAdjRotXLabel">0°</span></label>
+    <input id="propAdjRotX" type="range" min="-180" max="180" step="5" value="0">
+    <label for="propAdjRotY">旋轉 Y（水平轉向） <span id="propAdjRotYLabel">0°</span></label>
+    <input id="propAdjRotY" type="range" min="-180" max="180" step="5" value="0">
+    <label for="propAdjRotZ">旋轉 Z（左右傾） <span id="propAdjRotZLabel">0°</span></label>
+    <input id="propAdjRotZ" type="range" min="-180" max="180" step="5" value="0">
+    <button id="propAdjReset" class="wide">此道具調整歸零</button>
+    </details>
+
+    <details id="customEditor" open>
+      <summary>自訂動作編輯器</summary>
+      <p class="note">逐步微調：①先記錄起始與結束姿勢 ②按「播放自訂動作」看補間 ③在任意時間暫停，按「在此時間插入關鍵點」以目前補間姿勢建立新關鍵點（自動選中進入編輯）④用滑桿／點選肢體旋轉調整，調整即時寫回該關鍵點、補間預覽立即更新 ⑤繼續播放檢查，重複插入微調。關鍵點時間可拖曳時間軸圓點或輸入調整，總時長可改。存檔保存在此瀏覽器，也可匯出／匯入 JSON 或分享連結。</p>
+      <div class="grid">
+        <button id="customNewTop">新增動作</button>
+        <button id="customCopy">複製現有動作修改</button>
+      </div>
+      <label for="copySource">複製來源（內建或自訂動作）</label>
+      <select id="copySource"></select>
+      <p class="note">「新增動作」建立空白起始／結束姿勢；「複製現有動作修改」把來源動作取樣成關鍵點轉為自訂動作，原動作不被改動。</p>
+      <label for="customName">動作名稱</label>
+      <input id="customName" type="text" placeholder="例如：農夫走路" maxlength="40">
+      <p class="note">道具的新增、選取、刪除、握持與逐關鍵點顯示都在上方「道具管理」區統一操作（與內建模式共用同一面板）。</p>
       <h2>關鍵姿勢時間軸</h2>
       <div id="keyframeTrack"><div class="track-line"></div></div>
       <div class="keyframe-list" id="keyframeList"></div>
@@ -587,7 +598,62 @@ const PROP_LABELS = { box:'箱子', kettlebell:'壺鈴', chair:'椅子' };
 const PROP_SINGLETONS = { box:'Skeleton_LoadBox', kettlebell:'Skeleton_Kettlebell', chair:'Skeleton_Chair' };
 const propClones = new Map(); // prop id -> cloned node
 let extraProps = [];          // live extra props added on built-in modes
+try { extraProps = JSON.parse(localStorage.getItem('spineExtraPropsV1') || '[]'); } catch (e) { extraProps = []; }
+if (!Array.isArray(extraProps)) extraProps = [];
 let selectedPropId = null;
+let propContext = 'builtin'; // 'builtin' | 'custom' — one manager panel for both
+const BUILTIN_PROPS = {
+  SquatLift: ['box'], Deadlift: ['kettlebell'], WrongLift: ['box'],
+  SitToStand: ['chair'], GolfersLift: ['chair', 'kettlebell'] };
+const hiddenBuiltinProps = new Set();
+const builtinPropNames = {};
+const builtinAttach = {}; // type -> attach state (user override on built-in prop)
+function persistExtraProps() {
+  try { localStorage.setItem('spineExtraPropsV1', JSON.stringify(extraProps)); } catch (e) {}
+}
+function currentPropDescriptors() {
+  if (propContext === 'custom')
+    return (editingCustom?.props || []).map(pr => ({ ...pr, source: 'custom', builtin: false }));
+  const builtins = (BUILTIN_PROPS[currentMode] || []).map(type => ({
+    id: type, type, source: 'builtin', builtin: true,
+    name: builtinPropNames[type] || `${PROP_LABELS[type]}（內建）`,
+    visible: !hiddenBuiltinProps.has(type), attach: builtinAttach[type] || defaultAttach() }));
+  return [...builtins, ...extraProps.map(pr => ({ ...pr, source: 'extra', builtin: false }))];
+}
+function selectedPropDescriptor() {
+  const list = currentPropDescriptors();
+  return list.find(pr => pr.id === selectedPropId) || list[0] || null;
+}
+function propNodeForDescriptor(desc) {
+  if (!desc) return null;
+  if (desc.builtin) return bonesByName[PROP_SINGLETONS[desc.type]] || null;
+  return ensurePropClone(desc);
+}
+function selectedPropNode() { return propNodeForDescriptor(selectedPropDescriptor()); }
+function propAttachState(desc) {
+  if (!desc) return defaultAttach();
+  if (desc.source === 'custom') {
+    const kf = editingCustom?.keyframes[selectedKeyframe];
+    return kf?.pose?.propsState?.[desc.id]?.attach || defaultAttach();
+  }
+  if (desc.source === 'extra') return extraProps.find(pr => pr.id === desc.id)?.attach || defaultAttach();
+  return builtinAttach[desc.type] || defaultAttach();
+}
+function setPropAttachState(desc, attach) {
+  if (!desc) return;
+  if (desc.source === 'extra') {
+    const pr = extraProps.find(x => x.id === desc.id); if (pr) pr.attach = attach;
+    persistExtraProps();
+  } else if (desc.builtin) builtinAttach[desc.type] = attach;
+  // custom: written back through grip UI / capturePropsState
+}
+function autosaveCustomIfSaved() {
+  if (propContext === 'custom' && editingCustom &&
+      customActions.some(a => a.id === editingCustom.id)) {
+    readEditorDraft();
+    upsertCustomAction(JSON.parse(JSON.stringify(editingCustom)));
+  }
+}
 function ensurePropClone(prop) {
   if (!model || !prop?.id || !PROP_SINGLETONS[prop.type]) return null;
   let node = propClones.get(prop.id);
@@ -606,16 +672,7 @@ function propNodeByKey(key) {
   if (PROP_SINGLETONS[key]) return bonesByName[PROP_SINGLETONS[key]] || null;
   return propClones.get(key) || null;
 }
-function refreshPropAdjustTargets() {
-  const sel = document.getElementById('propAdjustTarget');
-  if (!sel) return;
-  const current = sel.value;
-  const opts = [['box','箱子（內建）'],['kettlebell','壺鈴（內建）'],['chair','椅子（內建）']];
-  for (const prop of [...(editingCustom?.props || []), ...extraProps])
-    opts.push([prop.id, `${prop.name || PROP_LABELS[prop.type]}（${PROP_LABELS[prop.type]}）`]);
-  sel.innerHTML = opts.map(([v,l]) => `<option value="${v}">${l}</option>`).join('');
-  if (opts.some(([v]) => v === current)) sel.value = current;
-}
+function refreshPropAdjustTargets() { renderPropManager(); }
 // --- prop adjustment (position / scale / rotation per prop) ---
 const PROP_ADJUST_DEFAULT = () => ({ x: 0, y: 0, z: 0, scale: 100, rotX: 0, rotY: 0, rotZ: 0 });
 let propAdjust = { box: PROP_ADJUST_DEFAULT(), kettlebell: PROP_ADJUST_DEFAULT(), chair: PROP_ADJUST_DEFAULT() };
@@ -655,13 +712,205 @@ const PROP_ADJ_DEFS = [
   ['rotX', 'propAdjRotX', 'propAdjRotXLabel', '°'], ['rotY', 'propAdjRotY', 'propAdjRotYLabel', '°'],
   ['rotZ', 'propAdjRotZ', 'propAdjRotZLabel', '°']];
 function syncPropAdjustUI() {
-  const target = document.getElementById('propAdjustTarget').value;
+  const target = selectedPropDescriptor()?.id;
   const adj = propAdjust[target] || PROP_ADJUST_DEFAULT();
   for (const [key, inputId, labelId, unit] of PROP_ADJ_DEFS) {
     document.getElementById(inputId).value = adj[key];
     document.getElementById(labelId).textContent = `${adj[key]}${unit}`;
   }
 }
+
+// --- unified prop manager (single entry for built-in + custom) ---
+const propProxy = new THREE.Object3D();
+scene.add(propProxy);
+let propGizmoMode = 'translate';
+let tcKind = 'bone'; // 'bone' | 'prop' — one TransformControls, two targets
+let propHighlight = [];
+function clearPropHighlight() {
+  propHighlight.forEach(({mesh, material}) => mesh.material = material);
+  propHighlight = [];
+}
+function highlightPropNode(node) {
+  clearPropHighlight();
+  if (!node) return;
+  node.traverse(obj => {
+    if (!obj.isMesh) return;
+    propHighlight.push({mesh: obj, material: obj.material});
+    const mat = obj.material.clone();
+    if ('emissive' in mat) { mat.emissive = new THREE.Color(0xff8a00); mat.emissiveIntensity = 0.9; }
+    obj.material = mat;
+  });
+}
+function syncPropProxy() {
+  if (tcKind !== 'prop' || tcDragging) return;
+  const node = selectedPropNode();
+  if (!node) return;
+  node.updateWorldMatrix(true, false);
+  node.getWorldPosition(propProxy.position);
+  node.getWorldQuaternion(propProxy.quaternion);
+  node.getWorldScale(propProxy.scale);
+}
+function selectProp(id, { pause = true } = {}) {
+  const desc = currentPropDescriptors().find(pr => pr.id === id);
+  if (!desc) return false;
+  selectedPropId = desc.id;
+  selectedBoneName = null;
+  clearLimbHighlight();
+  updateBoneInfo();
+  tcKind = 'prop';
+  transformControls.setMode(propGizmoMode);
+  transformControls.setSpace('world');
+  transformControls.showX = transformControls.showY = transformControls.showZ = true;
+  transformControls.attach(propProxy);
+  highlightPropNode(propNodeForDescriptor(desc));
+  syncPropProxy();
+  if (pause && playing) {
+    playing = false;
+    actions.forEach(a => a.paused = true);
+    document.getElementById('play').textContent = '播放';
+  }
+  renderPropManager();
+  status.textContent = `已選取道具「${desc.name}」：拖曳 3D gizmo（${{translate:'移動',rotate:'旋轉',scale:'縮放'}[propGizmoMode]}）或拉滑桿調整；Delete 鍵刪除新增道具。`;
+  return true;
+}
+function deselectProp() {
+  if (tcKind === 'prop') transformControls.detach();
+  clearPropHighlight();
+}
+function renderPropManager() {
+  const listEl = document.getElementById('propList');
+  if (!listEl) return;
+  const list = currentPropDescriptors();
+  if (!list.some(pr => pr.id === selectedPropId)) selectedPropId = list[0]?.id || null;
+  const desc = selectedPropDescriptor();
+  document.getElementById('propContextNote').textContent = propContext === 'custom'
+    ? `目前編輯自訂動作「${editingCustom?.name || '未命名'}」的道具（逐關鍵點記錄，儲存後寫入 localStorage／JSON）。`
+    : `目前是內建動作「${modeInfo[currentMode][0]}」：內建道具可調整／隱藏，新增道具先加到畫面，按「存為自訂副本」保存成可編輯動作。`;
+  listEl.innerHTML = list.length ? '' :
+    '<p class="note" style="margin:0">尚無道具。選類型後按「新增道具」。</p>';
+  for (const pr of list) {
+    const btn = document.createElement('button');
+    const hidden = pr.builtin ? hiddenBuiltinProps.has(pr.type)
+      : pr.source === 'extra' ? pr.visible === false : false;
+    btn.textContent = `${pr.name}${pr.builtin ? '' : `（${PROP_LABELS[pr.type]}${pr.source === 'extra' ? '・新增' : ''}）`}${hidden ? '（已隱藏）' : ''}`;
+    btn.setAttribute('aria-pressed', String(pr.id === selectedPropId));
+    btn.addEventListener('click', () => selectProp(pr.id));
+    listEl.appendChild(btn);
+  }
+  document.getElementById('propName').value = desc?.name || '';
+  const vis = document.getElementById('propVisible');
+  if (desc?.builtin) vis.checked = !hiddenBuiltinProps.has(desc.type);
+  else if (desc?.source === 'extra') vis.checked = desc.visible !== false;
+  else if (desc) {
+    const kf = editingCustom?.keyframes[selectedKeyframe];
+    vis.checked = kf?.pose?.propsState?.[desc.id]?.visible !== false;
+  }
+  document.querySelector('label[for="propVisible"] span').textContent =
+    propContext === 'custom' ? '此關鍵點顯示選中道具' : '顯示選中道具';
+  document.getElementById('propDelete').textContent =
+    desc?.builtin ? '隱藏內建道具' : '刪除選中道具';
+  document.getElementById('propRestore').disabled = !(desc?.builtin && hiddenBuiltinProps.has(desc.type));
+  document.getElementById('propSaveCopy').disabled = propContext === 'custom';
+  for (const id of ['propOffsetX','propOffsetY','propOffsetZ'])
+    document.getElementById(id).disabled = propContext !== 'custom';
+  if (desc && document.activeElement?.id !== 'gripMode') setGripUI(propAttachState(desc));
+  syncPropAdjustUI();
+}
+function addPropUnified(type) {
+  const prop = propContext === 'custom' ? addPropToDraft(type) : addExtraProp(type);
+  if (prop) {
+    selectProp(prop.id);
+    status.textContent = propContext === 'custom'
+      ? `已新增道具「${prop.name}」並選取：拖 gizmo 調整，逐關鍵點記錄顯示與握持。`
+      : `已新增道具「${prop.name}」到目前畫面並選取：拖 gizmo 調整，可刪除；按「存為自訂副本」保存。`;
+  }
+  return prop;
+}
+function deleteSelectedProp(confirmFn = window.confirm) {
+  const desc = selectedPropDescriptor();
+  if (!desc) return false;
+  if (desc.builtin) {
+    if (!confirmFn(`隱藏內建道具「${desc.name}」？之後可用「回復內建道具」還原。`)) return false;
+    hiddenBuiltinProps.add(desc.type);
+    applyLayers();
+    renderPropManager();
+    status.textContent = `已隱藏內建道具「${desc.name}」，清單中選它按「回復內建道具」可還原。`;
+    return true;
+  }
+  if (desc.source === 'extra') {
+    extraProps = extraProps.filter(pr => pr.id !== desc.id);
+    persistExtraProps();
+  } else {
+    editingCustom.props = editingCustom.props.filter(pr => pr.id !== desc.id);
+    for (const kf of editingCustom.keyframes)
+      if (kf.pose?.propsState) delete kf.pose.propsState[desc.id];
+    normalizeCustomAction(editingCustom);
+    autosaveCustomIfSaved();
+  }
+  const node = propClones.get(desc.id);
+  if (node) { node.visible = false; node.parent?.remove(node); propClones.delete(desc.id); }
+  delete propAdjust[desc.id];
+  selectedPropId = currentPropDescriptors()[0]?.id || null;
+  if (selectedPropId) selectProp(selectedPropId, { pause: false });
+  else { deselectProp(); renderPropManager(); }
+  if (propContext === 'custom') renderEditor();
+  status.textContent = `已刪除道具「${desc.name}」。`;
+  return true;
+}
+function duplicateSelectedProp() {
+  const desc = selectedPropDescriptor();
+  if (!desc) return null;
+  const copy = propContext === 'custom' ? addPropToDraft(desc.type) : addExtraProp(desc.type);
+  if (!copy) return null;
+  copy.name = `${desc.name.replace(/（內建）$/, '')} 複本`;
+  propAdjust[copy.id] = JSON.parse(JSON.stringify(propAdjust[desc.id] || PROP_ADJUST_DEFAULT()));
+  const srcNode = propNodeForDescriptor(desc), dstNode = ensurePropClone(copy);
+  if (srcNode && dstNode) {
+    dstNode.position.copy(srcNode.position); dstNode.position.x += 0.25;
+    dstNode.quaternion.copy(srcNode.quaternion); dstNode.scale.copy(srcNode.scale);
+    dstNode.visible = true;
+  }
+  if (copy.source !== 'custom' && propContext !== 'custom') {
+    const pr = extraProps.find(x => x.id === copy.id);
+    if (pr) { pr.name = copy.name; pr.attach = JSON.parse(JSON.stringify(propAttachState(desc))); }
+    persistExtraProps();
+  }
+  selectProp(copy.id);
+  if (propContext === 'custom') { renderEditor(); autosaveCustomIfSaved(); }
+  status.textContent = `已複製道具「${copy.name}」並選取，可拖 gizmo 移開。`;
+  return copy;
+}
+function saveBuiltinAsCustomCopy() {
+  if (propContext === 'custom') return null;
+  const draft = copyExistingAction(`builtin:${currentMode}`);
+  if (!draft) return null;
+  const err = validateCustomAction(draft);
+  if (err) { status.textContent = err; return null; }
+  upsertCustomAction(JSON.parse(JSON.stringify(draft)));
+  status.textContent = `已存為自訂副本「${draft.name}」（含新增道具），出現在動作清單，可繼續編輯與刪除道具。`;
+  return draft;
+}
+function moveSelectedPropBy(dxCm, dyCm, dzCm) {
+  // Same math as dragging the translate gizmo (world cm -> adjust).
+  const desc = selectedPropDescriptor();
+  if (!desc) return false;
+  propAdjust[desc.id] ||= PROP_ADJUST_DEFAULT();
+  propAdjust[desc.id].x = Math.round((propAdjust[desc.id].x - dxCm) * 10) / 10;
+  propAdjust[desc.id].y = Math.round((propAdjust[desc.id].y + dzCm) * 10) / 10;
+  propAdjust[desc.id].z = Math.round((propAdjust[desc.id].z + dyCm) * 10) / 10;
+  syncPropAdjustUI();
+  if (isEditingAtKeyframe()) editDirty = true;
+  return true;
+}
+window.__propManager = {
+  list: () => currentPropDescriptors(),
+  get selectedId() { return selectedPropId; },
+  get context() { return propContext; },
+  add: addPropUnified, select: selectProp, deleteSelected: () => deleteSelectedProp(() => true),
+  duplicate: duplicateSelectedProp, moveSelectedBy: moveSelectedPropBy,
+  saveCopy: saveBuiltinAsCustomCopy,
+  adjust: () => JSON.parse(JSON.stringify(propAdjust)) };
+
 function lerpPropAdjust(a, b, u) {
   const out = {};
   for (const key of new Set(['box', 'kettlebell', 'chair', ...Object.keys(a || {}), ...Object.keys(b || {})])) {
@@ -719,10 +968,29 @@ transformControls.setSpace('local');
 transformControls.size = 0.7; // large touch handles for iPad
 scene.add(transformControls);
 let tcDragging = false, proxyStartQuat = new THREE.Quaternion(), offsetStart = new THREE.Quaternion();
+let propDragStart = null;
 let hingeStart = { L: 0, R: 0 }; // hinge slider values when a pelvis drag begins
 transformControls.addEventListener('dragging-changed', e => {
   tcDragging = e.value;
   controls.enabled = !e.value; // dragging the ring never orbits the camera
+  if (tcKind === 'prop') {
+    if (e.value) {
+      if (activeCustom && activeCustom === editingCustom && !isEditingAtKeyframe())
+        insertKeyframeAtCurrentTime();
+      const desc = selectedPropDescriptor();
+      propDragStart = { pos: propProxy.position.clone(), quat: propProxy.quaternion.clone(),
+        scale: propProxy.scale.clone(),
+        adjust: JSON.parse(JSON.stringify(propAdjust[desc?.id] || PROP_ADJUST_DEFAULT())) };
+      if (playing) { playing = false; actions.forEach(a => a.paused = true);
+        document.getElementById('play').textContent = '播放'; }
+    } else if (propDragStart) {
+      propDragStart = null;
+      if (isEditingAtKeyframe()) editDirty = true;
+      autosaveCustomIfSaved();
+      renderPropManager();
+    }
+    return;
+  }
   if (e.value && selectedBoneName) {
     if (activeCustom && activeCustom === editingCustom && !isEditingAtKeyframe())
       insertKeyframeAtCurrentTime();
@@ -732,6 +1000,33 @@ transformControls.addEventListener('dragging-changed', e => {
   }
 });
 transformControls.addEventListener('objectChange', () => {
+  if (tcKind === 'prop') {
+    if (!tcDragging || !propDragStart) return;
+    const desc = selectedPropDescriptor();
+    if (!desc) return;
+    propAdjust[desc.id] ||= PROP_ADJUST_DEFAULT();
+    const adj = propAdjust[desc.id], start = propDragStart.adjust;
+    if (propGizmoMode === 'translate') {
+      const d = propProxy.position.clone().sub(propDragStart.pos);
+      adj.x = Math.round((start.x - d.x * 100) * 10) / 10;
+      adj.y = Math.round((start.y + d.z * 100) * 10) / 10;
+      adj.z = Math.round((start.z + d.y * 100) * 10) / 10;
+    } else if (propGizmoMode === 'rotate') {
+      const dq = propProxy.quaternion.clone().multiply(propDragStart.quat.clone().invert());
+      const e = new THREE.Euler().setFromQuaternion(dq, 'XYZ');
+      adj.rotX = Math.round((start.rotX + THREE.MathUtils.radToDeg(e.x)) * 10) / 10;
+      adj.rotY = Math.round((start.rotY + THREE.MathUtils.radToDeg(e.y)) * 10) / 10;
+      adj.rotZ = Math.round((start.rotZ + THREE.MathUtils.radToDeg(e.z)) * 10) / 10;
+    } else if (propGizmoMode === 'scale') {
+      const ratio = (propProxy.scale.x / propDragStart.scale.x +
+                     propProxy.scale.y / propDragStart.scale.y +
+                     propProxy.scale.z / propDragStart.scale.z) / 3;
+      adj.scale = Math.round(THREE.MathUtils.clamp(start.scale * ratio, 40, 220));
+    }
+    syncPropAdjustUI();
+    if (isEditingAtKeyframe()) editDirty = true;
+    return;
+  }
   if (!selectedBoneName || !tcDragging) return;
   const bone = bonesByName[selectedBoneName];
   if (!bone) return;
@@ -1006,6 +1301,10 @@ function updateBoneInfo() {
 }
 function selectBone(name) {
   if (!bonesByName[name]) return false;
+  deselectProp();
+  tcKind = 'bone';
+  transformControls.setMode('rotate');
+  transformControls.setSpace('local');
   selectedBoneName = name;
   const lim = boneLimits(name);
   transformControls.showX = lim[0] !== 0 || lim[1] !== 0;
@@ -1025,6 +1324,7 @@ function selectBone(name) {
 function deselectBone() {
   selectedBoneName = null;
   transformControls.detach();
+  deselectProp();
   clearLimbHighlight();
   clearHighlight();           // vertebra highlight too
   updateBoneInfo();
@@ -1215,10 +1515,7 @@ function normalizeCustomAction(action) {
   }
   return action;
 }
-function selectedProp() {
-  return (editingCustom?.props || []).find(pr => pr.id === selectedPropId)
-    || editingCustom?.props?.[0] || null;
-}
+function selectedProp() { return selectedPropDescriptor(); }
 function snapshotPropState(prop, uiState = null) {
   const node = ensurePropClone(prop) || propNodeByKey(prop.type);
   const offset = uiState?.offset || { x:0, y:0, z:0 };
@@ -1356,9 +1653,14 @@ function applyAttachCurrent() {
     }
     return;
   }
+  for (const [type, attach] of Object.entries(builtinAttach)) {
+    const node = bonesByName[PROP_SINGLETONS[type]];
+    if (node && node.visible && attach?.mode !== 'none') applyAttach(attach, node);
+  }
   for (const prop of extraProps) {
     const node = ensurePropClone(prop);
-    if (node && prop.attach?.mode !== 'none') applyAttach(prop.attach, node);
+    if (node) node.visible = prop.visible !== false;
+    if (node && node.visible && prop.attach?.mode !== 'none') applyAttach(prop.attach, node);
   }
 }
 function snapshotPronationMeshes() {
@@ -1518,29 +1820,7 @@ function renderCustomModeButtons() {
   }
 }
 function renderPropList() {
-  normalizeCustomAction(editingCustom);
-  if (!editingCustom.props.some(pr => pr.id === selectedPropId))
-    selectedPropId = editingCustom.props[0]?.id || null;
-  const list = document.getElementById('propList');
-  list.innerHTML = '';
-  if (!editingCustom.props.length) {
-    list.innerHTML = '<p class="note" style="margin:0">尚無道具。用下方選類型後按「新增道具」，可多個並存。</p>';
-  }
-  for (const prop of editingCustom.props) {
-    const btn = document.createElement('button');
-    btn.textContent = `${prop.name}（${PROP_LABELS[prop.type]}）`;
-    btn.setAttribute('aria-pressed', String(prop.id === selectedPropId));
-    btn.addEventListener('click', () => { selectedPropId = prop.id; renderEditor(); });
-    list.appendChild(btn);
-  }
-  const prop = selectedProp();
-  document.getElementById('propName').value = prop?.name || '';
-  refreshPropAdjustTargets();
-  if (prop) {
-    document.getElementById('propAdjustTarget').value = prop.id;
-    syncPropAdjustUI();
-  }
-  // Copy-source options: built-in five + saved custom actions.
+  renderPropManager();
   const src = document.getElementById('copySource');
   const cur = src.value;
   src.innerHTML = Object.entries(modeInfo).map(([m, info]) =>
@@ -1549,6 +1829,7 @@ function renderPropList() {
   if ([...src.options].some(o => o.value === cur)) src.value = cur;
 }
 function syncSelectedPropUI(kf) {
+  if (propContext !== 'custom') { renderPropManager(); return; }
   const prop = selectedProp();
   const state = kf?.pose?.propsState?.[prop?.id] || defaultPropState();
   document.getElementById('propVisible').checked = state.visible !== false;
@@ -1807,6 +2088,7 @@ function selectKeyframe(i) {
   status.textContent = `擺好第 ${i + 1} 個關鍵姿勢後，按「記錄此姿勢」。`;
 }
 function setCustomMode(action, useAsDraft = false) {
+  propContext = 'custom';
   playDirection = 1;
   editingCustom = normalizeCustomAction(useAsDraft ? action : JSON.parse(JSON.stringify(action)));
   activeCustom = editingCustom;
@@ -1913,15 +2195,11 @@ function addExtraProp(type) {
       type === 'chair' ? 0 : type === 'box' ? 0.16 : 0.12, 0);
   }
   propAdjust[prop.id] = PROP_ADJUST_DEFAULT();
+  persistExtraProps();
   refreshPropAdjustTargets();
-  document.getElementById('propAdjustTarget').value = prop.id;
-  syncPropAdjustUI();
-  status.textContent = `已在目前畫面新增額外道具「${prop.name}」，可調整位置／大小／旋轉；複製動作時會一併帶入。`;
+  status.textContent = `已新增道具「${prop.name}」到目前畫面；按「存為自訂副本」保存。`;
   return prop;
 }
-const BUILTIN_PROPS = {
-  SquatLift: ['box'], Deadlift: ['kettlebell'], WrongLift: ['box'],
-  SitToStand: ['chair'], GolfersLift: ['chair', 'kettlebell'] };
 function copyExistingAction(sourceValue) {
   const [kind, key] = String(sourceValue || '').split(/:(.+)/).filter(Boolean);
   if (kind === 'custom') {
@@ -1995,7 +2273,7 @@ window.__customEditor = {
   get actions() { return customActions; },
   get activeCustom() { return activeCustom; },
   get customTime() { return customTime; },
-  newDraft() { editingCustom = newCustomDraft(); selectedKeyframe = 0; renderEditor(); return editingCustom; },
+  newDraft() { propContext = 'custom'; editingCustom = newCustomDraft(); selectedKeyframe = 0; renderEditor(); return editingCustom; },
   setName(name) { document.getElementById('customName').value = name; readEditorDraft(); },
   setProp(prop) {
     normalizeCustomAction(editingCustom);
@@ -2049,11 +2327,14 @@ function applyLayers() {
     const kind = nodeKind(obj.name || '');
     if (kind) obj.visible = layers[kind] && !(kind === 'arrow' && (currentMode === 'WrongLift' || currentMode === 'GolfersLift'));
     if (!activeCustom) for (const [prop, modes] of Object.entries(propModes)) {
-      if (obj.name.includes(prop)) obj.visible = modes.includes(currentMode);
+      const type = prop === 'LoadBox' ? 'box' : prop === 'Kettlebell' ? 'kettlebell' : 'chair';
+      if (obj.name === PROP_SINGLETONS[type])
+        obj.visible = modes.includes(currentMode) && !hiddenBuiltinProps.has(type);
     }
   });
 }
 function setMode(mode, keepTime = true) {
+  propContext = 'builtin';
   playDirection = 1;
   activeCustom = null;
   editSession = null;
@@ -2076,7 +2357,10 @@ function setMode(mode, keepTime = true) {
     return action;
   });
   applyLayers();
-  for (const prop of extraProps) { const n = ensurePropClone(prop); if (n) n.visible = true; }
+  for (const prop of extraProps) { const n = ensurePropClone(prop); if (n) n.visible = prop.visible !== false; }
+  if (!currentPropDescriptors().some(pr => pr.id === selectedPropId))
+    selectedPropId = currentPropDescriptors()[0]?.id || null;
+  renderPropManager();
   status.textContent = `${modeInfo[mode][0]}：${modeInfo[mode][1]}`;
 }
 function setTime(seconds) {
@@ -2175,13 +2459,14 @@ new GLTFLoader().load('exports/spine_lifting_3d.glb', gltf => {
     }
     syncTweakInputs();
   }
-  if (params.get('propTarget') in propAdjust)
-    document.getElementById('propAdjustTarget').value = params.get('propTarget');
+  if (params.get('propTarget')) selectedPropId = params.get('propTarget');
   for (const [param, key] of [['propX','x'],['propY','y'],['propZ','z'],
       ['propScale','scale'],['propRotX','rotX'],['propRotY','rotY'],['propRotZ','rotZ']]) {
     const v = Number(params.get(param));
-    if (params.has(param) && Number.isFinite(v))
-      propAdjust[document.getElementById('propAdjustTarget').value][key] = v;
+    if (params.has(param) && Number.isFinite(v) && selectedPropId) {
+      propAdjust[selectedPropId] ||= PROP_ADJUST_DEFAULT();
+      propAdjust[selectedPropId][key] = v;
+    }
   }
   syncPropAdjustUI();
   setMode(initialMode, false);
@@ -2339,6 +2624,32 @@ new GLTFLoader().load('exports/spine_lifting_3d.glb', gltf => {
     document.getElementById('customJson').value = JSON.stringify(result, null, 2);
     console.log('HINGE_TEST', JSON.stringify(result));
   }
+  if (params.get('testProps') === '1') {
+    const pm = window.__propManager;
+    const before = pm.list().map(pr => pr.name + ':' + pr.source);
+    const added = pm.add('chair');
+    const afterAdd = pm.list().map(pr => pr.name + ':' + pr.source);
+    const adjBefore = { ...propAdjust[added.id] };
+    pm.moveSelectedBy(20, 10, -15);
+    const adjAfter = { ...propAdjust[added.id] };
+    const dup = pm.duplicate();
+    const afterDup = pm.list().length;
+    pm.deleteSelected();
+    const afterDelete = pm.list().map(pr => pr.name + ':' + pr.source);
+    pm.select('box');
+    const builtinSelected = pm.selectedId;
+    deleteSelectedProp(() => true);
+    const boxHidden = hiddenBuiltinProps.has('box');
+    hiddenBuiltinProps.delete('box'); applyLayers(); renderPropManager();
+    const result = { before, afterAdd, adjBefore, adjAfter, dupName: dup?.name,
+      afterDup, afterDelete, builtinSelected, boxHidden,
+      boxRestored: !hiddenBuiltinProps.has('box'),
+      addButtons: document.querySelectorAll('#propAdd').length,
+      extraAddButtons: document.querySelectorAll('#extraPropAdd').length };
+    document.getElementById('customJson').value = JSON.stringify(result, null, 2);
+    console.log('PROP_TEST', JSON.stringify(result));
+    document.getElementById('propManager').scrollIntoView();
+  }
   status.textContent = activeCustom ? status.textContent
     : '模型已載入：五組動作可切換（深蹲、硬舉、錯誤彎腰、坐姿起身、高爾夫式拾取），神經層預設關閉。';
 }, undefined, error => {
@@ -2439,23 +2750,34 @@ document.getElementById('tweakReset').addEventListener('click', () => {
     document.getElementById(labelId).textContent = `0${unit}`;
   }
 });
-document.getElementById('propAdjustTarget').addEventListener('change', syncPropAdjustUI);
 for (const [key, inputId, labelId, unit] of PROP_ADJ_DEFS) {
   document.getElementById(inputId).addEventListener('input', e => {
     if (activeCustom && activeCustom === editingCustom && !isEditingAtKeyframe())
       insertKeyframeAtCurrentTime();
-    const target = document.getElementById('propAdjustTarget').value;
+    const target = selectedPropDescriptor()?.id;
+    if (!target) return;
+    propAdjust[target] ||= PROP_ADJUST_DEFAULT();
     propAdjust[target][key] = Number(e.target.value);
     document.getElementById(labelId).textContent = `${e.target.value}${unit}`;
+    highlightPropNode(selectedPropNode());
     if (isEditingAtKeyframe()) editDirty = true;
   });
 }
 document.getElementById('propAdjReset').addEventListener('click', () => {
-  const target = document.getElementById('propAdjustTarget').value;
+  const target = selectedPropDescriptor()?.id;
+  if (!target) return;
   propAdjust[target] = PROP_ADJUST_DEFAULT();
   syncPropAdjustUI();
   if (isEditingAtKeyframe()) editDirty = true;
 });
+document.querySelectorAll('#propGizmoModes button').forEach(btn =>
+  btn.addEventListener('click', () => {
+    propGizmoMode = btn.dataset.gizmo;
+    document.querySelectorAll('#propGizmoModes button').forEach(b =>
+      b.setAttribute('aria-pressed', String(b === btn)));
+    if (tcKind === 'prop') transformControls.setMode(propGizmoMode);
+    else if (selectedPropId) selectProp(selectedPropId);
+  }));
 document.getElementById('tweakExport').addEventListener('click', async () => {
   const box = document.getElementById('tweakJson');
   box.value = tweakJsonText();
@@ -2474,8 +2796,10 @@ document.getElementById('boneMirror').addEventListener('click', () => {
 });
 document.getElementById('boneDeselect').addEventListener('click', deselectBone);
 window.addEventListener('keydown', e => {
-  if (e.key === 'Escape' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || ''))
-    deselectBone();
+  const inField = /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '');
+  if (e.key === 'Escape' && !inField) deselectBone();
+  if ((e.key === 'Delete' || e.key === 'Backspace') && !inField && tcKind === 'prop')
+    deleteSelectedProp();
 });
 document.getElementById('poseReset').addEventListener('click', () => {
   boneOffsets.clear();
@@ -2509,28 +2833,50 @@ select.addEventListener('change', () => highlightVertebra(select.value));
 renderEditor();
 renderCustomModeButtons();
 document.getElementById('customName').addEventListener('input', readEditorDraft);
-document.getElementById('propName').addEventListener('input', readEditorDraft);
-document.getElementById('propVisible').addEventListener('change', () => {
-  if (isEditingAtKeyframe()) editDirty = true;
+document.getElementById('propName').addEventListener('input', e => {
+  const desc = selectedPropDescriptor();
+  if (!desc) return;
+  const name = e.target.value.trim() || PROP_LABELS[desc.type];
+  if (desc.builtin) builtinPropNames[desc.type] = name;
+  else if (desc.source === 'extra') {
+    const pr = extraProps.find(x => x.id === desc.id); if (pr) pr.name = name;
+    persistExtraProps();
+  } else {
+    const pr = editingCustom.props.find(x => x.id === desc.id); if (pr) pr.name = name;
+    autosaveCustomIfSaved();
+  }
+  renderPropManager();
+  document.getElementById('propName').focus();
+});
+document.getElementById('propVisible').addEventListener('change', e => {
+  const desc = selectedPropDescriptor();
+  if (!desc) return;
+  if (desc.builtin) {
+    if (e.target.checked) hiddenBuiltinProps.delete(desc.type);
+    else hiddenBuiltinProps.add(desc.type);
+    applyLayers();
+  } else if (desc.source === 'extra') {
+    const pr = extraProps.find(x => x.id === desc.id);
+    if (pr) pr.visible = e.target.checked;
+    persistExtraProps();
+    const node = ensurePropClone(desc); if (node) node.visible = e.target.checked;
+  } else if (isEditingAtKeyframe()) editDirty = true;
+  renderPropManager();
 });
 document.getElementById('propAdd').addEventListener('click', () => {
-  addPropToDraft(document.getElementById('customProp').value);
+  addPropUnified(document.getElementById('customProp').value);
 });
-document.getElementById('extraPropAdd').addEventListener('click', () => {
-  addExtraProp(document.getElementById('customProp').value);
+document.getElementById('propDelete').addEventListener('click', () => deleteSelectedProp());
+document.getElementById('propDuplicate').addEventListener('click', () => duplicateSelectedProp());
+document.getElementById('propRestore').addEventListener('click', () => {
+  const desc = selectedPropDescriptor();
+  if (desc?.builtin) {
+    hiddenBuiltinProps.delete(desc.type);
+    applyLayers(); renderPropManager();
+    status.textContent = `已回復內建道具「${desc.name}」。`;
+  }
 });
-document.getElementById('propDelete').addEventListener('click', () => {
-  const prop = selectedProp();
-  if (!prop) return;
-  editingCustom.props = editingCustom.props.filter(pr => pr.id !== prop.id);
-  for (const kf of editingCustom.keyframes) if (kf.pose?.propsState) delete kf.pose.propsState[prop.id];
-  const node = propClones.get(prop.id);
-  if (node) node.visible = false;
-  selectedPropId = editingCustom.props[0]?.id || null;
-  normalizeCustomAction(editingCustom);
-  renderEditor();
-  status.textContent = `已刪除道具「${prop.name}」。`;
-});
+document.getElementById('propSaveCopy').addEventListener('click', () => saveBuiltinAsCustomCopy());
 document.getElementById('customCopy').addEventListener('click', () => {
   copyExistingAction(document.getElementById('copySource').value);
 });
@@ -2561,23 +2907,31 @@ document.getElementById('gripMode').addEventListener('change', e => {
     insertKeyframeAtCurrentTime();
   document.getElementById('gripMode').value = mode;
   if (mode !== 'none') {
-    const grip = computeGripFromCurrent(mode, selectedProp() ? ensurePropClone(selectedProp()) : editingCustom?.prop);
+    const grip = computeGripFromCurrent(mode, selectedPropNode());
     if (grip) setGripUI(grip); // attach without the prop jumping
   }
+  const desc = selectedPropDescriptor();
+  if (desc && propContext !== 'custom') setPropAttachState(desc, gripStateFromUI());
   if (isEditingAtKeyframe()) editDirty = true;
+  autosaveCustomIfSaved();
 });
 for (const id of ['gripX','gripY','gripZ','gripRotX','gripRotY','gripRotZ',
                   'propOffsetX','propOffsetY','propOffsetZ']) {
   document.getElementById(id).addEventListener('input', () => {
+    const desc = selectedPropDescriptor();
+    if (desc && propContext !== 'custom' && id.startsWith('grip'))
+      setPropAttachState(desc, gripStateFromUI());
     if (isEditingAtKeyframe()) editDirty = true;
   });
 }
 document.getElementById('gripFromCurrent').addEventListener('click', () => {
   const mode = document.getElementById('gripMode').value;
   if (mode === 'none') { status.textContent = '先選擇附著左手／右手／雙手中心。'; return; }
-  const grip = computeGripFromCurrent(mode, selectedProp() ? ensurePropClone(selectedProp()) : editingCustom?.prop);
+  const grip = computeGripFromCurrent(mode, selectedPropNode());
   if (grip) {
     setGripUI(grip);
+    const desc = selectedPropDescriptor();
+    if (desc && propContext !== 'custom') setPropAttachState(desc, grip);
     if (isEditingAtKeyframe()) editDirty = true;
     status.textContent = '已以目前道具位置設定握持偏移，道具不會跳動。';
   }
@@ -2627,6 +2981,7 @@ document.getElementById('keyframeRecord').addEventListener('click', () => {
   status.textContent = `已記錄第 ${selectedKeyframe + 1} 個關鍵姿勢（${kf.time.toFixed(1)} 秒），可直接用滑桿／旋轉環微調。`;
 });
 document.getElementById('customNew').addEventListener('click', () => {
+  propContext = 'custom';
   editingCustom = newCustomDraft(); selectedKeyframe = 0; editSession = null; renderEditor();
   status.textContent = '已建立新的自訂動作草稿，先命名再逐點記錄姿勢。';
 });
@@ -2709,6 +3064,17 @@ renderer.domElement.addEventListener('pointerup', e => {
   pointer.y = -((e.clientY-rect.top)/rect.height)*2+1;
   raycaster.setFromCamera(pointer, camera);
   const hits = raycaster.intersectObject(model, true);
+  // Props first: click a prop in 3D to select it (gizmo + highlight).
+  for (const hit of hits) {
+    let obj = hit.object, desc = null;
+    while (obj && !desc) {
+      desc = currentPropDescriptors().find(pr =>
+        (pr.builtin && obj.name === PROP_SINGLETONS[pr.type]) ||
+        obj.name === `Skeleton_ExtraProp_${pr.id}`);
+      obj = obj.parent;
+    }
+    if (desc) { selectProp(desc.id); return; }
+  }
   const vertHit = hits.find(h => /_(L[1-5]|T(?:[1-9]|1[0-2])|C[1-7])_Vertebra/.test(h.object.name));
   if (vertHit) highlightVertebra(vertHit.object.name.match(/_(L[1-5]|T(?:[1-9]|1[0-2])|C[1-7])_Vertebra/)[1]);
   const boneHit = hits.find(h => meshToBoneName(h.object.name));
@@ -2758,6 +3124,7 @@ function animate() {
       }
       applyTweaks();
       applyBoneOffsets();
+      applyAttachCurrent();
       if (playing && !scrubbing) {
         const t = actions[0]?.time || 0;
         scrub.value = t;
@@ -2771,7 +3138,7 @@ function animate() {
     camera.position.lerpVectors(cameraTween.from, cameraTween.to, eased);
     if (u >= 1) cameraTween = null;
   }
-  if (mixer) { applyScapularRhythm(); applyPropAdjust(); }
+  if (mixer) { applyScapularRhythm(); applyPropAdjust(); syncPropProxy(); }
   controls.update();
   renderer.render(scene, camera);
   if (model && !window.__recordReady) window.__recordReady = true;
