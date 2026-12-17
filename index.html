@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>搬重物姿勢 3D 互動模擬器</title>
+<title>姿勢與動作 3D 解剖模擬器 | Posture &amp; Movement 3D Anatomy Simulator</title>
 <style>
   :root { color-scheme: dark; --panel: rgba(24,22,19,.92); --line: #4a4034; --text: #f5efe4; --muted: #cbbfa9; --accent: #f0b429; --red: #ef3b2d; }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; overflow: hidden; font-family: "Noto Sans TC", "PingFang TC", system-ui, sans-serif; background: radial-gradient(circle at 35% 25%, #3a342b, #141210 68%); color: var(--text); }
-  #app { display: grid; grid-template-columns: minmax(0, 1fr) 330px; height: 100dvh; }
+  #app { display: grid; grid-template-columns: minmax(0, 1fr) 352px; height: 100dvh; }
   #stage { position: relative; min-width: 0; min-height: 0; }
   canvas { display: block; width: 100%; height: 100%; touch-action: none; }
   #title { position: absolute; left: 18px; top: 16px; pointer-events: none; text-shadow: 0 2px 12px #000; }
@@ -49,10 +49,19 @@
   #keyframeTrack .track-line { position: absolute; left: 10px; right: 10px; top: 50%; height: 3px; margin-top: -1.5px; background: var(--line); border-radius: 2px; }
   #keyframeTrack .kf-marker { position: absolute; top: 50%; width: 30px; height: 30px; min-height: 30px; margin: -15px 0 0 -15px; border-radius: 50%; padding: 0; font-size: 12px; touch-action: none; cursor: ew-resize; }
   .keyframe-list button { text-align: left; padding: 0 13px; }
+  #panelToggle { position: absolute; right: 14px; top: 14px; z-index: 5; min-width: 64px; min-height: 48px; padding: 0 14px; background: rgba(24,22,19,.88); }
+  body.panel-collapsed #app { grid-template-columns: 1fr; }
+  body.panel-collapsed aside { display: none; }
+  #panelTabs { position: sticky; top: -16px; z-index: 4; display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; padding: 12px 0 10px; margin: -6px 0 8px; background: var(--panel); }
+  #panelTabs button { min-height: 48px; padding: 0 2px; font-size: 14px; }
+  .tab-panel[hidden] { display: none; }
+  .tab-panel > h2:first-child { margin-top: 2px; }
   html.clean #app { grid-template-columns: 1fr; grid-template-rows: 1fr; }
+  html.clean #panelToggle { display: none !important; }
   html.clean aside, html.clean #title, html.clean #status { display: none !important; }
   @media (max-width: 820px) {
     #app { grid-template-rows: minmax(0, 1fr) 46dvh; grid-template-columns: 1fr; }
+    body.panel-collapsed #app { grid-template-rows: 1fr; }
     aside { border-left: 0; border-top: 1px solid var(--line); }
     #title { left: 12px; top: 10px; }
     #status { display: none; }
@@ -69,18 +78,36 @@
 <body>
 <div id="app">
   <main id="stage">
-    <div id="title"><h1>搬重物姿勢 3D</h1><p>拖曳旋轉・雙指／滾輪縮放・點選脊椎逐節高亮</p></div>
+    <div id="title"><h1>姿勢與動作 3D 解剖模擬器</h1><p>Posture &amp; Movement 3D Anatomy Simulator</p><p>拖曳旋轉・雙指／滾輪縮放・點選脊椎逐節高亮</p></div>
+    <button id="panelToggle" aria-label="收合或展開右側面板">面板</button>
     <div id="status">正在載入 Blender GLB 模型…</div>
   </main>
   <aside>
     <h2>動作</h2>
     <div class="grid" id="modes">
+      <div class="tweak-group" style="grid-column:1/-1;margin:0">搬重物動作</div>
       <button data-mode="SquatLift" aria-pressed="true">深蹲搬箱</button>
       <button data-mode="Deadlift" aria-pressed="false">硬舉</button>
       <button data-mode="WrongLift" aria-pressed="false">錯誤彎腰</button>
       <button data-mode="SitToStand" aria-pressed="false">坐姿起身</button>
       <button data-mode="GolfersLift" aria-pressed="false">高爾夫式拾取</button>
+      <div class="tweak-group" style="grid-column:1/-1;margin:6px 0 0">姿勢評估</div>
+      <button data-mode="TechNeck" aria-pressed="false">科技頸</button>
+      <button data-mode="Kyphosis" aria-pressed="false">駝背</button>
+      <button data-mode="AnteriorPelvicTilt" aria-pressed="false">骨盆前傾</button>
+      <button data-mode="PosteriorPelvicTilt" aria-pressed="false">骨盆後傾</button>
+      <div class="tweak-group" style="grid-column:1/-1;margin:6px 0 0">瑜伽動作</div>
+      <button data-mode="MountainPose" aria-pressed="false">山式</button>
+      <button data-mode="Warrior1Pose" aria-pressed="false">戰士一式</button>
+      <button data-mode="Warrior2Pose" aria-pressed="false">戰士二式</button>
+      <button data-mode="TrianglePose" aria-pressed="false">三角式</button>
+      <button data-mode="DownDogPose" aria-pressed="false">下犬式</button>
+      <button data-mode="TreePose" aria-pressed="false">樹式</button>
+      <button data-mode="CobraPose" aria-pressed="false">眼鏡蛇式</button>
+      <button data-mode="ChildPose" aria-pressed="false">嬰兒式</button>
+      <button data-mode="ChairPose" aria-pressed="false">椅子式</button>
     </div>
+    <p class="note">姿勢／瑜伽模式：播放時由中立站姿漸進到目標姿勢（到底倒回可反覆），再用下方滑桿調整程度；腳掌貼地與重心投影同樣適用。</p>
     <label for="scrub">動作進度 <span id="timeLabel">2.0 秒</span></label>
     <input id="scrub" type="range" min="0" max="5" step="0.01" value="2">
     <div class="grid">
@@ -94,6 +121,15 @@
       <span>到底倒回播放（正播→倒播反覆）</span>
     </label>
 
+    <label for="groundLock" style="display:flex;align-items:center;gap:10px;min-height:46px;cursor:pointer">
+      <input id="groundLock" type="checkbox" checked style="width:26px;height:26px;flex:none">
+      <span>腳掌貼地（自動解算骨盆高度與踝角，支撐腳平貼地面）</span>
+    </label>
+    <label for="comShow" style="display:flex;align-items:center;gap:10px;min-height:46px;cursor:pointer">
+      <input id="comShow" type="checkbox" checked style="width:26px;height:26px;flex:none">
+      <span>重心投影與支撐底面（出界變紅警告）</span>
+    </label>
+    <div id="groundStatus" class="note" style="margin:2px 0 6px"></div>
     <h2>動作微調</h2>
     <p class="note" style="margin:0 0 4px">滑桿即時疊加在目前動作上（預設 0＝原動作）。調好後按「匯出參數」，把 JSON 貼回給助理即可精確重現。</p>
     <div class="tweak-group">軀幹</div>
@@ -102,13 +138,23 @@
     <label for="tweakCurve">脊椎彎曲偏移 <span id="tweakCurveLabel">0°</span></label>
     <input id="tweakCurve" type="range" min="-10" max="10" step="0.5" value="0">
     <label for="tweakPelvis">骨盆傾角偏移 <span id="tweakPelvisLabel">0°</span></label>
-    <input id="tweakPelvis" type="range" min="-15" max="15" step="0.5" value="0">
+    <input id="tweakPelvis" type="range" min="-30" max="30" step="0.5" value="0">
     <label for="tweakNeck">頸部角度偏移 <span id="tweakNeckLabel">0°</span></label>
     <input id="tweakNeck" type="range" min="-20" max="20" step="0.5" value="0">
+    <div class="tweak-group">姿勢（科技頸／駝背／骨盆傾斜）</div>
+    <label for="tweakNeckFlex">頸椎屈曲+／伸展-（逐節分配，合理極限 -30°～+50°） <span id="tweakNeckFlexLabel">0°</span></label>
+    <input id="tweakNeckFlex" type="range" min="-30" max="50" step="1" value="0">
+    <label for="tweakHeadForward">頭部前移距離 <span id="tweakHeadForwardLabel">0 cm</span></label>
+    <input id="tweakHeadForward" type="range" min="0" max="12" step="0.5" value="0">
+    <label for="tweakKyphosis">胸椎後凸增加角（正常約 40°，駝背 70°+） <span id="tweakKyphosisLabel">0°</span></label>
+    <input id="tweakKyphosis" type="range" min="0" max="40" step="1" value="0">
     <label class="sync-row" for="tweakSync"><input id="tweakSync" type="checkbox" checked><span>左右同步（取消勾選後左右肢體獨立調整）</span></label>
     <div class="tweak-group">下肢（左／右獨立）</div>
     <label for="tweakHip">髖部高度偏移 <span id="tweakHipLabel">0 cm</span></label>
     <input id="tweakHip" type="range" min="-8" max="8" step="0.5" value="0">
+    <label for="tweakSquatDepth"><strong>蹲低程度（深蹲協調：髖鉸鏈＋閉鏈膝屈曲＋踝背屈）</strong> <span id="tweakSquatDepthLabel">0°</span></label>
+    <input id="tweakSquatDepth" type="range" min="-20" max="40" step="1" value="0">
+    <p class="note">一支滑桿同時協調：軀幹髖鉸鏈 0.55×、大腿靠近小腿（閉鏈膝屈曲）1×、小腿前傾／踝背屈 0.65×、骨盆下降後移由幾何自動計算，腳掌平貼、脊椎中立。往右蹲更低、往左站更高；之後可用個別滑桿細修。</p>
     <p class="note">髖屈曲分兩種：<strong>股骨上抬</strong>（open chain，大腿往身體、軀幹不動）與<strong>軀幹髖鉸鏈</strong>（closed chain，雙腳與大腿固定、身體往股骨，脊椎中立、臀部自動後移）。單側鉸鏈（高爾夫式）把支撐側調大、後伸側調小或負值。</p>
     <div class="limb-grid">
       <div><label for="tweakHingeL">左軀幹髖鉸鏈（身體往股骨） <span id="tweakHingeLLabel">0°</span></label><input id="tweakHingeL" type="range" min="-30" max="100" step="1" value="0"></div>
@@ -121,8 +167,10 @@
       <div><label for="tweakHipFlexR">右股骨上抬（髖屈曲） <span id="tweakHipFlexRLabel">0°</span></label><input id="tweakHipFlexR" type="range" min="-30" max="90" step="1" value="0"></div>
       <div><label for="tweakHipAbdL">左髖外展/內收（站距） <span id="tweakHipAbdLLabel">0°</span></label><input id="tweakHipAbdL" type="range" min="-20" max="35" step="0.5" value="0"></div>
       <div><label for="tweakHipAbdR">右髖外展/內收（站距） <span id="tweakHipAbdRLabel">0°</span></label><input id="tweakHipAbdR" type="range" min="-20" max="35" step="0.5" value="0"></div>
-      <div><label for="tweakKneeL">左膝屈曲 <span id="tweakKneeLLabel">0°</span></label><input id="tweakKneeL" type="range" min="-10" max="90" step="0.5" value="0"></div>
-      <div><label for="tweakKneeR">右膝屈曲 <span id="tweakKneeRLabel">0°</span></label><input id="tweakKneeR" type="range" min="-10" max="90" step="0.5" value="0"></div>
+      <div><label for="tweakKneeL">左小腿靠近大腿（膝屈曲 open） <span id="tweakKneeLLabel">0°</span></label><input id="tweakKneeL" type="range" min="-10" max="90" step="0.5" value="0"></div>
+      <div><label for="tweakKneeR">右小腿靠近大腿（膝屈曲 open） <span id="tweakKneeRLabel">0°</span></label><input id="tweakKneeR" type="range" min="-10" max="90" step="0.5" value="0"></div>
+      <div><label for="tweakKneeClosedL">左大腿靠近小腿（膝屈曲 closed） <span id="tweakKneeClosedLLabel">0°</span></label><input id="tweakKneeClosedL" type="range" min="-20" max="90" step="0.5" value="0"></div>
+      <div><label for="tweakKneeClosedR">右大腿靠近小腿（膝屈曲 closed） <span id="tweakKneeClosedRLabel">0°</span></label><input id="tweakKneeClosedR" type="range" min="-20" max="90" step="0.5" value="0"></div>
       <div><label for="tweakAnkleL">左踝背屈+/蹠屈- <span id="tweakAnkleLLabel">0°</span></label><input id="tweakAnkleL" type="range" min="-50" max="20" step="1" value="0"></div>
       <div><label for="tweakAnkleR">右踝背屈+/蹠屈- <span id="tweakAnkleRLabel">0°</span></label><input id="tweakAnkleR" type="range" min="-50" max="20" step="1" value="0"></div>
     </div>
@@ -135,7 +183,12 @@
       <div><label for="tweakElbowR">右肘屈曲 <span id="tweakElbowRLabel">0°</span></label><input id="tweakElbowR" type="range" min="-10" max="120" step="1" value="0"></div>
       <div><label for="tweakPronationL">左前臂旋前+/旋後- <span id="tweakPronationLLabel">0°</span></label><input id="tweakPronationL" type="range" min="-80" max="80" step="1" value="0"></div>
       <div><label for="tweakPronationR">右前臂旋前+/旋後- <span id="tweakPronationRLabel">0°</span></label><input id="tweakPronationR" type="range" min="-80" max="80" step="1" value="0"></div>
+      <div><label for="tweakWristFlexL">左腕屈曲+/伸展- <span id="tweakWristFlexLLabel">0°</span></label><input id="tweakWristFlexL" type="range" min="-70" max="80" step="1" value="0"></div>
+      <div><label for="tweakWristFlexR">右腕屈曲+/伸展- <span id="tweakWristFlexRLabel">0°</span></label><input id="tweakWristFlexR" type="range" min="-70" max="80" step="1" value="0"></div>
+      <div><label for="tweakWristDevL">左腕橈偏+/尺偏- <span id="tweakWristDevLLabel">0°</span></label><input id="tweakWristDevL" type="range" min="-30" max="20" step="1" value="0"></div>
+      <div><label for="tweakWristDevR">右腕橈偏+/尺偏- <span id="tweakWristDevRLabel">0°</span></label><input id="tweakWristDevR" type="range" min="-30" max="20" step="1" value="0"></div>
     </div>
+    <p class="note">腕旋轉中心在橈骨遠端關節面（舟狀骨／月狀骨處），旋前旋後時腕中心跟橈骨走。</p>
     <div class="tweak-group">負重</div>
     <label for="tweakLoad">負重距離偏移 <span id="tweakLoadLabel">0 cm</span></label>
     <input id="tweakLoad" type="range" min="-15" max="15" step="1" value="0">
@@ -351,13 +404,179 @@ const grid = new THREE.GridHelper(4.6, 23, 0x6b5b43, 0x3d352a);
 grid.position.y = 0.002;
 scene.add(grid);
 
+// --- right panel tabs: 動作／姿勢調整／自訂編輯器／道具管理／顯示設定 ---
+// Existing controls are moved (not rebuilt) into tab panels, so all
+// IDs and event wiring stay intact. Tab + fold state persist.
+(function setupPanelTabs() {
+  const aside = document.querySelector('aside');
+  if (!aside) return;
+  const kids = [...aside.children];
+  const idxOf = pred => kids.findIndex(pred);
+  const iPing = idxOf(el => el.querySelector?.('#pingpong'));
+  const iProp = idxOf(el => el.id === 'propManager');
+  const iCustom = idxOf(el => el.id === 'customEditor');
+  const iViews = idxOf(el => el.tagName === 'H2' && el.textContent.trim() === '視角');
+  const segments = {
+    actions: kids.slice(0, iPing + 1),
+    adjust: kids.slice(iPing + 1, iProp),
+    props: kids.slice(iProp, iCustom),
+    custom: kids.slice(iCustom, iViews),
+    display: kids.slice(iViews)
+  };
+  const tabs = [['actions', '動作'], ['adjust', '姿勢調整'], ['custom', '自訂編輯器'],
+                ['props', '道具管理'], ['display', '顯示設定']];
+  const bar = document.createElement('div');
+  bar.id = 'panelTabs'; bar.setAttribute('role', 'tablist');
+  aside.replaceChildren(bar);
+  const panels = {};
+  for (const [key, label] of tabs) {
+    const btn = document.createElement('button');
+    btn.textContent = label; btn.dataset.tab = key;
+    btn.setAttribute('role', 'tab'); btn.setAttribute('aria-selected', 'false');
+    bar.appendChild(btn);
+    const panel = document.createElement('section');
+    panel.className = 'tab-panel'; panel.dataset.tabPanel = key; panel.hidden = true;
+    for (const node of segments[key]) panel.appendChild(node);
+    aside.appendChild(panel);
+    panels[key] = panel;
+  }
+  // Foldable sub-sections inside the adjust tab.
+  const adjust = panels.adjust;
+  const wrapDetails = (id, title, nodes) => {
+    if (!nodes.length) return;
+    const d = document.createElement('details');
+    d.id = id; d.open = true;
+    const sum = document.createElement('summary'); sum.textContent = title;
+    d.appendChild(sum);
+    nodes[0].before(d);
+    for (const n of nodes) d.appendChild(n);
+  };
+  const adjKids = [...adjust.children];
+  const iTweakH = adjKids.findIndex(el => el.tagName === 'H2' && el.textContent.includes('動作微調'));
+  const iBoneH = adjKids.findIndex(el => el.tagName === 'H2' && el.textContent.includes('點選肢體'));
+  if (iTweakH >= 0 && iBoneH > iTweakH) {
+    wrapDetails('boneDetails', '點選肢體旋轉（DesignDoll）', adjKids.slice(iBoneH));
+    wrapDetails('tweakDetails', '滑桿微調（軀幹／姿勢／四肢／腕／負重）',
+      [...adjust.children].slice(iTweakH, [...adjust.children].findIndex(el => el.id === 'boneDetails')));
+  }
+  const TAB_KEY = 'posturePanelTabV1', FOLD_KEY = 'posturePanelFoldsV1';
+  let folds = {};
+  try { folds = JSON.parse(localStorage.getItem(FOLD_KEY) || '{}'); } catch (e) { folds = {}; }
+  aside.querySelectorAll('details').forEach(d => {
+    if (!d.id) return;
+    if (d.id in folds) d.open = !!folds[d.id];
+    d.addEventListener('toggle', () => {
+      folds[d.id] = d.open;
+      try { localStorage.setItem(FOLD_KEY, JSON.stringify(folds)); } catch (e) {}
+    });
+  });
+  function showTab(key) {
+    if (!panels[key]) key = 'actions';
+    for (const [k, panel] of Object.entries(panels)) panel.hidden = k !== key;
+    bar.querySelectorAll('button').forEach(b => {
+      const on = b.dataset.tab === key;
+      b.setAttribute('aria-selected', String(on));
+      b.setAttribute('aria-pressed', String(on));
+    });
+    try { localStorage.setItem(TAB_KEY, key); } catch (e) {}
+    aside.scrollTop = 0;
+  }
+  bar.addEventListener('click', e => {
+    const btn = e.target.closest('button[data-tab]');
+    if (btn) showTab(btn.dataset.tab);
+  });
+  let savedTab = 'actions';
+  try { savedTab = localStorage.getItem(TAB_KEY) || 'actions'; } catch (e) {}
+  showTab(savedTab);
+  window.__panelTabs = { showTab, get current() {
+    return bar.querySelector('button[aria-selected="true"]')?.dataset.tab; } };
+  const toggle = document.getElementById('panelToggle');
+  const setCollapsed = on => {
+    document.body.classList.toggle('panel-collapsed', on);
+    toggle.textContent = on ? '展開面板' : '收合面板';
+    try { localStorage.setItem('posturePanelCollapsedV1', on ? '1' : '0'); } catch (e) {}
+    requestAnimationFrame(() => dispatchEvent(new Event('resize')));
+  };
+  toggle.addEventListener('click', () =>
+    setCollapsed(!document.body.classList.contains('panel-collapsed')));
+  let collapsed = false;
+  try { collapsed = localStorage.getItem('posturePanelCollapsedV1') === '1'; } catch (e) {}
+  setCollapsed(collapsed);
+})();
+
 const modeInfo = {
   SquatLift: ['深蹲搬箱', '髖與膝同步伸展，箱子貼近身體，脊椎貼近紅色中立棒。'],
   Deadlift: ['相撲硬舉', '雙腳寬站、腳尖外轉，雙手在兩腿內側握壺鈴，髖鉸鏈起身，脊椎維持中立。'],
   WrongLift: ['錯誤彎腰', '腿接近伸直、脊椎逐節彎曲；紅色中立棒改貼腰椎／下胸椎凸點，頭部離開棒身，與彎曲脊椎對照。'],
   SitToStand: ['坐姿起身', '坐在椅面、軀幹先前傾把重心移到腳上，再髖膝伸展站直；手輕扶大腿。'],
-  GolfersLift: ['高爾夫式拾取', '單腿髖鉸鏈：右腳支撐、左腿向後伸展膝微彎，左手掌心平貼左前方椅面，支撐腳同側的右手下伸握小壺鈴把手，脊椎維持中立貼紅棒，適合拾取輕物。']
+  GolfersLift: ['高爾夫式拾取', '單腿髖鉸鏈：右腳支撐、左腿向後伸展膝微彎，左手掌心平貼左前方椅面，支撐腳同側的右手下伸握小壺鈴把手，脊椎維持中立貼紅棒，適合拾取輕物。'],
+  TechNeck: ['科技頸', '頭部前移、下頸屈曲、上頸伸展代償、圓肩；枕骨偏離紅色中立棒，頸椎負荷隨前移距離增加。滑桿可調頸屈曲（極限約 45-50°）與前移距離。'],
+  Kyphosis: ['駝背', '胸椎後凸加大（正常約 40°，駝背可達 70°+）、肩胛前引、頭前移；紅棒改貼胸椎凸點。滑桿可調後凸增加角。'],
+  AnteriorPelvicTilt: ['骨盆前傾', '骨盆前旋、腰椎前凸加大、腹部前凸；傾角可調約 0-30°，注意腰椎小面關節壓力。'],
+  PosteriorPelvicTilt: ['骨盆後傾', '骨盆後旋、腰椎屈曲變平、胸椎代償後凸；久坐駝背常見，椎間盤後側壓力增加。'],
+  MountainPose: ['山式 Tadasana', '要點：雙腳併攏或與髖同寬、腳掌三點均勻承重、膝蓋朝前不鎖死、骨盆中立、脊椎向上延伸、肩膀下沉、掌心朝前。常見錯誤：重心偏腳跟／腳尖、骨盆前傾翹臀、聳肩、頭前移（對照紅棒枕骨與薦椎）。'],
+  Warrior1Pose: ['戰士一式 Virabhadrasana I', '要點：前腳屈膝約 90°、膝蓋對齊腳尖不內夾、後腳跟踩地、骨盆朝前、軀幹直立、雙臂上舉。常見錯誤：前膝超過腳尖太多或內夾、後腳跟離地、骨盆歪斜、腰椎過度後仰。'],
+  Warrior2Pose: ['戰士二式 Virabhadrasana II', '要點：雙腳寬站、前腳屈膝大腿近水平、膝蓋對齊第二腳趾、軀幹直立不前傾、雙臂水平伸展、視線看前手指。常見錯誤：前膝內夾、軀幹往前腳傾斜、後腳掌內側離地、聳肩。'],
+  TrianglePose: ['三角式 Trikonasana', '要點：雙腳寬站雙腿伸直、髖部側彎而非腰椎折彎、脊椎延長、上下手臂成一直線、胸口打開。常見錯誤：彎腰駝背用手硬撐地、上側肩膀往前捲、膝蓋過伸鎖死。'],
+  DownDogPose: ['下犬式 Adho Mukha Svanasana', '要點：手掌張開壓地、手臂與背部成一直線、髖部往上往後、脊椎延長、腳跟往地面方向踩、膝蓋可微彎。常見錯誤：聳肩夾頸、腰椎塌陷、重量全壓手腕、腳跟硬踩導致駝背。'],
+  TreePose: ['樹式 Vrksasana', '要點：支撐腳掌三點承重、另一腳掌貼大腿內側（避開膝關節）、骨盆水平、雙手合十或上舉、視線固定一點。常見錯誤：腳掌壓在膝蓋側面、骨盆歪斜、支撐膝鎖死、憋氣。重心投影應落在支撐腳掌內。'],
+  CobraPose: ['眼鏡蛇式 Bhujangasana', '要點：俯臥、雙手在胸側、靠背部力量抬胸、肘微彎、手肘貼身、恥骨與腳背貼地、頸椎延長不後折。常見錯誤：手臂完全撐直把腰折彎、聳肩、臀部過度夾緊、頭後仰過度。'],
+  ChildPose: ['嬰兒式 Balasana', '要點：跪坐、臀部往腳跟、軀幹前彎額頭往地面、雙臂前伸或放身體兩側、脊椎放鬆延長。常見錯誤：臀部懸空硬壓、頸部扭轉、膝蓋不適仍強迫全彎。'],
+  ChairPose: ['椅子式 Utkatasana', '要點：雙腳併攏、髖膝屈曲像坐椅子、膝蓋對齊腳尖、軀幹前傾但脊椎中立、雙臂上舉。常見錯誤：膝蓋內夾或超過腳尖太多、腰椎過度前凸、腳跟離地、聳肩夾頸。用「蹲低程度」滑桿可調整深度。']
 };
+const POSTURE_MODES = new Set(['TechNeck','Kyphosis','AnteriorPelvicTilt','PosteriorPelvicTilt']);
+const YOGA_MODES = new Set(['MountainPose','Warrior1Pose','Warrior2Pose','TrianglePose',
+  'DownDogPose','TreePose','CobraPose','ChildPose','ChairPose']);
+// Parametric modes share the standing base pose + progressive
+// intensity; posture presets use postureParams(), yoga presets use
+// tweak values + bone Euler offsets (deg, bone-local XYZ) + spine
+// distribution + pelvis offset (cm, pelvis-local; +z = posterior).
+const PARAMETRIC_MODES = new Set([...POSTURE_MODES, ...YOGA_MODES]);
+const YOGA_PRESETS = {
+  MountainPose: { tweaks: { hipAbdDegL: 2, hipAbdDegR: 2,
+      pronationDegL: -65, pronationDegR: -65 },
+    bones: { UpperArm_L: [-16, 0, 6], UpperArm_R: [-16, 0, -6] } },
+  Warrior1Pose: { tweaks: { kneeClosedDegL: 42, hipFlexDegR: -30, ankleDegR: -8,
+      hipAbdDegL: 6, hipAbdDegR: 6, shoulderDegL: 148, shoulderDegR: 148,
+      pronationDegL: -40, pronationDegR: -40 },
+    bones: { Head: [8, 0, 0] } },
+  Warrior2Pose: { tweaks: { hipAbdDegL: 30, hipAbdDegR: 30, kneeClosedDegL: 40 },
+    bones: { UpperArm_L: [-18, 0, 82], UpperArm_R: [-18, 0, -82],
+      Head: [0, 55, 0] } },
+  TrianglePose: { tweaks: { hipAbdDegL: 30, hipAbdDegR: 30, hipCm: -2 },
+    spine: { z: 62 }, bones: { UpperArm_L: [-14, 0, 8], UpperArm_R: [-14, 0, -168],
+      Head: [0, 0, -18] } },
+  DownDogPose: { tweaks: { hingeDegL: 84, hingeDegR: 84, hingeShiftCm: 24,
+      shoulderDegL: 16, shoulderDegR: 16, ankleDegL: 14, ankleDegR: 14,
+      hipFlexDegL: -24, hipFlexDegR: -24,
+      hipAbdDegL: 6, hipAbdDegR: 6, hipCm: -12 },
+    bones: { Head: [-24, 0, 0] } },
+  TreePose: { tweaks: { hipFlexDegR: 58, hipAbdDegR: 48, kneeDegR: 112, hipAbdDegL: -8,
+      shoulderDegL: 158, shoulderDegR: 158, elbowDegL: 12, elbowDegR: 12,
+      pronationDegL: -50, pronationDegR: -50 },
+    spine: { z: 34 },
+    bones: { UpperArm_L: [0, 0, 14], UpperArm_R: [0, 0, -14] } },
+  CobraPose: { tweaks: { elbowDegL: 38, elbowDegR: 38,
+      pronationDegL: 55, pronationDegR: 55 },
+    spine: { x: 58 }, pelvis: [0, -70, 6],
+    bones: { Pelvis: [-86, 0, 0], UpperArm_L: [-6, 0, 10], UpperArm_R: [-6, 0, -10],
+      Head: [26, 0, 0], Foot_L: [-38, 0, 0], Foot_R: [-38, 0, 0] } },
+  ChildPose: { tweaks: { kneeDegL: 135, kneeDegR: 135, hipFlexDegL: 18, hipFlexDegR: 18,
+      hingeDegL: 72, hingeDegR: 72, shoulderDegL: 118, shoulderDegR: 118,
+      ankleDegL: -46, ankleDegR: -46, hipAbdDegL: 10, hipAbdDegR: 10, hipCm: -62 },
+    bones: { Head: [-30, 0, 0] } },
+  ChairPose: { tweaks: { squatDepthDeg: 42, shoulderDegL: 152, shoulderDegR: 152,
+      pronationDegL: -45, pronationDegR: -45 },
+    bones: { Head: [6, 0, 0] } }
+};
+// Preset posture parameters at full intensity (progressive 0->1).
+const POSTURE_PRESETS = {
+  TechNeck: { neckFlex: 42, upperExt: 18, headForwardCm: 8, kyphosis: 8, pelvisTilt: 0, lumbar: 0, shoulderProtract: 14, armDown: 18 },
+  Kyphosis: { neckFlex: 18, upperExt: 10, headForwardCm: 5, kyphosis: 32, pelvisTilt: 0, lumbar: 0, shoulderProtract: 16, armDown: 18 },
+  AnteriorPelvicTilt: { neckFlex: 0, upperExt: 0, headForwardCm: 0, kyphosis: 0, pelvisTilt: 20, lumbar: -16, shoulderProtract: 0, armDown: 18 },
+  PosteriorPelvicTilt: { neckFlex: 8, upperExt: 4, headForwardCm: 2, kyphosis: 12, pelvisTilt: -18, lumbar: 16, shoulderProtract: 6, armDown: 18 }
+};
+let postureTime = 2, postureIntensity = 0;
 const propModes = {
   LoadBox: ['SquatLift', 'WrongLift'],
   Kettlebell: ['Deadlift', 'GolfersLift'],
@@ -382,9 +601,9 @@ const layers = { nerve:false, ribs:true, line:true, arrow:true };
 const clock = new THREE.Clock();
 // --- pose tweaks (additive offsets applied after the animation mixer) ---
 const TWEAK_KEYS = ['trunkDeg','curveDeg','pelvisDeg','neckDeg','hipCm',
-  'hipFlexDegL','hipFlexDegR','hingeDegL','hingeDegR','hingeShiftCm','hipAbdDegL','hipAbdDegR','kneeDegL','kneeDegR',
+  'squatDepthDeg','hipFlexDegL','hipFlexDegR','hingeDegL','hingeDegR','hingeShiftCm','hipAbdDegL','hipAbdDegR','kneeDegL','kneeDegR','kneeClosedDegL','kneeClosedDegR',
   'ankleDegL','ankleDegR','shoulderDegL','shoulderDegR','elbowDegL','elbowDegR',
-  'pronationDegL','pronationDegR','loadCm','loadHeightCm'];
+  'pronationDegL','pronationDegR','wristFlexDegL','wristFlexDegR','wristDevDegL','wristDevDegR','neckFlexDeg','headForwardCm','kyphosisDeg','loadCm','loadHeightCm'];
 function normalizeTweaks(input = {}) {
   const out = Object.fromEntries(TWEAK_KEYS.map(k => [k, 0]));
   for (const k of TWEAK_KEYS) if (Number.isFinite(Number(input[k]))) out[k] = Number(input[k]);
@@ -411,6 +630,7 @@ const TWEAK_DEFS = [
   ['pelvis', 'pelvisDeg', 'tweakPelvis', 'tweakPelvisLabel', '°'],
   ['neck', 'neckDeg', 'tweakNeck', 'tweakNeckLabel', '°'],
   ['hip', 'hipCm', 'tweakHip', 'tweakHipLabel', ' cm'],
+  ['squatDepth', 'squatDepthDeg', 'tweakSquatDepth', 'tweakSquatDepthLabel', '°'],
   ['hipFlexL', 'hipFlexDegL', 'tweakHipFlexL', 'tweakHipFlexLLabel', '°'],
   ['hipFlexR', 'hipFlexDegR', 'tweakHipFlexR', 'tweakHipFlexRLabel', '°'],
   ['hingeL', 'hingeDegL', 'tweakHingeL', 'tweakHingeLLabel', '°'],
@@ -420,6 +640,8 @@ const TWEAK_DEFS = [
   ['hipAbdR', 'hipAbdDegR', 'tweakHipAbdR', 'tweakHipAbdRLabel', '°'],
   ['kneeL', 'kneeDegL', 'tweakKneeL', 'tweakKneeLLabel', '°'],
   ['kneeR', 'kneeDegR', 'tweakKneeR', 'tweakKneeRLabel', '°'],
+  ['kneeClosedL', 'kneeClosedDegL', 'tweakKneeClosedL', 'tweakKneeClosedLLabel', '°'],
+  ['kneeClosedR', 'kneeClosedDegR', 'tweakKneeClosedR', 'tweakKneeClosedRLabel', '°'],
   ['ankleL', 'ankleDegL', 'tweakAnkleL', 'tweakAnkleLLabel', '°'],
   ['ankleR', 'ankleDegR', 'tweakAnkleR', 'tweakAnkleRLabel', '°'],
   ['shoulderL', 'shoulderDegL', 'tweakShoulderL', 'tweakShoulderLLabel', '°'],
@@ -428,10 +650,17 @@ const TWEAK_DEFS = [
   ['elbowR', 'elbowDegR', 'tweakElbowR', 'tweakElbowRLabel', '°'],
   ['pronationL', 'pronationDegL', 'tweakPronationL', 'tweakPronationLLabel', '°'],
   ['pronationR', 'pronationDegR', 'tweakPronationR', 'tweakPronationRLabel', '°'],
+  ['wristFlexL', 'wristFlexDegL', 'tweakWristFlexL', 'tweakWristFlexLLabel', '°'],
+  ['wristFlexR', 'wristFlexDegR', 'tweakWristFlexR', 'tweakWristFlexRLabel', '°'],
+  ['wristDevL', 'wristDevDegL', 'tweakWristDevL', 'tweakWristDevLLabel', '°'],
+  ['wristDevR', 'wristDevDegR', 'tweakWristDevR', 'tweakWristDevRLabel', '°'],
+  ['neckFlex', 'neckFlexDeg', 'tweakNeckFlex', 'tweakNeckFlexLabel', '°'],
+  ['headForward', 'headForwardCm', 'tweakHeadForward', 'tweakHeadForwardLabel', ' cm'],
+  ['kyphosis', 'kyphosisDeg', 'tweakKyphosis', 'tweakKyphosisLabel', '°'],
   ['load', 'loadCm', 'tweakLoad', 'tweakLoadLabel', ' cm'],
   ['loadHeight', 'loadHeightCm', 'tweakLoadHeight', 'tweakLoadHeightLabel', ' cm']];
 const TWEAK_PAIRS = {};
-for (const base of ['hipFlexDeg','hingeDeg','hipAbdDeg','kneeDeg','ankleDeg','shoulderDeg','elbowDeg','pronationDeg']) {
+for (const base of ['hipFlexDeg','hingeDeg','hipAbdDeg','kneeDeg','kneeClosedDeg','ankleDeg','shoulderDeg','elbowDeg','pronationDeg','wristFlexDeg','wristDevDeg']) {
   TWEAK_PAIRS[base+'L'] = base+'R'; TWEAK_PAIRS[base+'R'] = base+'L';
 }
 let spineBones = [], pelvisBone = null, propNodes = [], bonesByName = {};
@@ -482,6 +711,33 @@ function tweakTargets(tw) {
   return { neck: ['C7','C6','C5','C4','C3','C2','C1','Head'].map(n => bonesByName[n]).filter(Boolean) };
 }
 function applyTweakValues(tw, sign) {
+  // Capture knee/ankle world positions BEFORE any offset so the
+  // closed-chain knee / squat-depth correction can keep the foot
+  // planted (shin tilts about the ankle, pelvis follows the knee).
+  const squatDepth = tw.squatDepthDeg || 0;
+  const closedKnee = { L: (tw.kneeClosedDegL || 0) + squatDepth,
+                       R: (tw.kneeClosedDegR || 0) + squatDepth };
+  const ankleTilt = 0.65 * squatDepth; // shin forward tilt = ankle dorsiflexion
+  let kneeTargets = null;
+  if (model && (closedKnee.L || closedKnee.R)) {
+    model.updateMatrixWorld(true);
+    kneeTargets = {};
+    for (const side of ['L', 'R']) {
+      const shin = bonesByName[`Shin_${side}`], foot = bonesByName[`Foot_${side}`];
+      if (!shin || !foot) continue;
+      const knee0 = shin.getWorldPosition(new THREE.Vector3());
+      const ankle0 = foot.getWorldPosition(new THREE.Vector3());
+      // Shin tilts forward about the ankle by ankleTilt (rotation
+      // about world X; anterior is +Z so forward tilt is +X and
+      // the knee travels forward over the toes).
+      const tiltQ = new THREE.Quaternion().setFromAxisAngle(
+        _axisX, THREE.MathUtils.degToRad(sign * ankleTilt));
+      kneeTargets[side] = ankle0.clone().add(
+        knee0.clone().sub(ankle0).applyQuaternion(tiltQ));
+      kneeTargets[side + 'ShinQuat'] = shin.getWorldQuaternion(new THREE.Quaternion());
+      kneeTargets[side + 'FootQuat'] = foot.getWorldQuaternion(new THREE.Quaternion());
+    }
+  }
   const n = spineBones.length;
   if (n && (tw.trunkDeg || tw.curveDeg)) {
     const weights = spineBones.map((_, i) => Math.sin(Math.PI * (i + 0.5) / n));
@@ -500,7 +756,8 @@ function applyTweakValues(tw, sign) {
   // Unequal sides: pelvis pitch follows the support side when one
   // side extends (golfer's lift), otherwise the mean; small roll/yaw
   // from the difference keeps the pelvis near level.
-  const hingeL = tw.hingeDegL || 0, hingeR = tw.hingeDegR || 0;
+  const hingeL = (tw.hingeDegL || 0) + 0.55 * squatDepth;
+  const hingeR = (tw.hingeDegR || 0) + 0.55 * squatDepth;
   if (pelvisBone && (hingeL || hingeR || tw.hingeShiftCm)) {
     const pitch = (hingeL * hingeR <= 0 && Math.max(hingeL, hingeR) > 0)
       ? Math.max(hingeL, hingeR) : (hingeL + hingeR) / 2;
@@ -523,7 +780,10 @@ function applyTweakValues(tw, sign) {
     // Buttocks shift posteriorly (+z local) to counterbalance the
     // trunk mass moving forward: geometric auto amount plus the
     // manual extra-adjust slider. Slight drop as the hinge deepens.
-    const autoShiftCm = 18 * Math.sin(THREE.MathUtils.degToRad(Math.max(0, pitch)));
+    // Squat-depth closed-chain correction already shifts the pelvis;
+    // auto butt-shift counts only the manual hinge part to avoid
+    // double posterior shift (COM falling behind the heels).
+    const autoShiftCm = 18 * Math.sin(THREE.MathUtils.degToRad(Math.max(0, pitch - 0.55 * squatDepth)));
     pelvisBone.position.z += sign * (autoShiftCm + (tw.hingeShiftCm || 0)) / 100;
     pelvisBone.position.y -= sign * 0.05 * (1 - Math.cos(THREE.MathUtils.degToRad(pitch)));
   }
@@ -545,8 +805,9 @@ function applyTweakValues(tw, sign) {
     // multiplication would not commute with the thigh orientation
     // and the planted leg would drift). Applied before the
     // open-chain offset so the sign=-1 undo unwinds in reverse.
-    if (tw[`hingeDeg${side}`] && thigh) {
-      _q.setFromAxisAngle(_axisX, THREE.MathUtils.degToRad(sign * tw[`hingeDeg${side}`]));
+    const effHinge = (tw[`hingeDeg${side}`] || 0) + 0.55 * squatDepth;
+    if (effHinge && thigh) {
+      _q.setFromAxisAngle(_axisX, THREE.MathUtils.degToRad(sign * effHinge));
       thigh.quaternion.premultiply(_q);
     }
     // Open-chain hip flexion: femur toward body, trunk untouched.
@@ -556,26 +817,100 @@ function applyTweakValues(tw, sign) {
       rotateBone(thigh, -sign * sx * abd, _axisZ);       // + = abduction (outward)
       rotateBone(foot, sign * sx * abd, _axisZ);          // ankle compensation: sole flat
     }
-    if (tw[`kneeDeg${side}`]) rotateBone(shin, -sign * tw[`kneeDeg${side}`]); // + = flexion (posterior)
+    if (tw[`kneeDeg${side}`]) rotateBone(shin, -sign * tw[`kneeDeg${side}`]); // open chain: shin toward thigh
+    // Closed chain: femur toward tibia. Thigh rotates forward,
+    // shin counter-rotates (plus squat-depth shin tilt), foot
+    // counter-rotates the tilt so the sole stays flat. The pelvis
+    // translation correction after the loop keeps the knee on its
+    // target (foot planted) and drops/shifts the pelvis.
+    if (closedKnee[side] && thigh) {
+      // Premultiply in pelvis space (world-X sagittal rotation):
+      // local-axis rotation on an abducted thigh would drag the
+      // knee sideways and unplant the foot.
+      _q.setFromAxisAngle(_axisX, THREE.MathUtils.degToRad(sign * closedKnee[side]));
+      thigh.quaternion.premultiply(_q);
+    }
+    // Shin/foot absolute world orientation: shin tilts forward by
+    // ankleTilt (plus any open-chain knee offset), foot stays flat.
+    // Setting absolute orientation (not incremental local rotation)
+    // keeps the foot planted on abducted legs.
+    if ((closedKnee[side] || ankleTilt) && kneeTargets?.[side + 'ShinQuat']) {
+      model.updateMatrixWorld(true);
+      const shinDesired = new THREE.Quaternion().setFromAxisAngle(
+        _axisX, THREE.MathUtils.degToRad(sign * (ankleTilt + (tw[`kneeDeg${side}`] || 0))))
+        .multiply(kneeTargets[side + 'ShinQuat']);
+      const thighQ = thigh.getWorldQuaternion(new THREE.Quaternion());
+      shin.quaternion.copy(thighQ.invert().multiply(shinDesired));
+      model.updateMatrixWorld(true);
+      const shinQ = shin.getWorldQuaternion(new THREE.Quaternion());
+      foot.quaternion.copy(shinQ.invert().multiply(kneeTargets[side + 'FootQuat']));
+    }
     if (tw[`ankleDeg${side}`]) rotateBone(foot, sign * tw[`ankleDeg${side}`]); // + dorsi / - plantar
     if (tw[`shoulderDeg${side}`]) rotateBone(upper, sign * tw[`shoulderDeg${side}`]); // + = flexion
     if (tw[`elbowDeg${side}`]) rotateBone(forearm, sign * tw[`elbowDeg${side}`]); // + = flexion
   }
-  const maxAbd = Math.max(0, tw.hipAbdDegL || 0, tw.hipAbdDegR || 0);
+  const maxAbd = Math.max(0, Math.min(tw.hipAbdDegL || 0, tw.hipAbdDegR || 0));
   if (pelvisBone && maxAbd)
     pelvisBone.position.y -= sign * 0.82 * (1 - Math.cos(THREE.MathUtils.degToRad(maxAbd)));
+  // Closed-chain pelvis correction: shift the pelvis so each knee
+  // lands on its target (average of sides); this is what drops and
+  // shifts the pelvis back as the squat deepens, feet planted.
+  if (pelvisBone && kneeTargets && Object.keys(kneeTargets).length) {
+    model.updateMatrixWorld(true);
+    const deltas = [];
+    for (const side of ['L', 'R']) {
+      if (!kneeTargets[side]) continue;
+      const kneeNow = bonesByName[`Shin_${side}`].getWorldPosition(new THREE.Vector3());
+      deltas.push(kneeTargets[side].clone().sub(kneeNow));
+    }
+    if (deltas.length) {
+      const avg = deltas.reduce((a, d) => a.add(d), new THREE.Vector3())
+        .multiplyScalar(1 / deltas.length);
+      const parentQ = pelvisBone.parent
+        ? pelvisBone.parent.getWorldQuaternion(new THREE.Quaternion())
+        : new THREE.Quaternion();
+      pelvisBone.position.add(avg.applyQuaternion(parentQ.invert()));
+    }
+  }
   // Pronation/supination is NOT a forearm-bone twist: radius+hand
   // rotate about the ulna axis in applyPronationMechanism().
+  if (squatDepth) for (const prop of propNodes) {
+    prop.position.y -= sign * 0.0055 * squatDepth;
+    prop.position.z -= sign * 0.0015 * squatDepth; // local -Z = world forward, load stays in front of shins
+  }
   if (tw.loadCm) for (const prop of propNodes) prop.position.z -= sign * tw.loadCm / 100;
   if (tw.loadHeightCm) for (const prop of propNodes) prop.position.y += sign * tw.loadHeightCm / 100;
 }
+// Absolute-snapshot undo: inverse-rotation undo in the same order
+// does NOT restore non-commuting rotations (pelvis pitch/roll/yaw,
+// thigh hinge+flex+abduct, foot abduct+ankle), so offsets crept a
+// little every frame and sliders appeared to keep rotating.
+// Snapshot every node the tweak layer can touch and restore exactly.
+let appliedTweakSnapshot = null;
+function tweakSnapshotNodes() {
+  const nodes = new Set([...spineBones, ...propNodes]);
+  if (pelvisBone) nodes.add(pelvisBone);
+  for (const name of ['C7','C6','C5','C4','C3','C2','C1','Head',
+      'Thigh_L','Thigh_R','Shin_L','Shin_R','Foot_L','Foot_R',
+      'UpperArm_L','UpperArm_R','Forearm_L','Forearm_R','Hand_L','Hand_R'])
+    if (bonesByName[name]) nodes.add(bonesByName[name]);
+  return [...nodes];
+}
 function undoTweaks() {
-  if (!appliedTweaks) return;
-  applyTweakValues(appliedTweaks, -1);
+  if (appliedTweakSnapshot) {
+    for (const a of appliedTweakSnapshot) {
+      a.node.position.copy(a.pos);
+      a.node.quaternion.copy(a.quat);
+    }
+    appliedTweakSnapshot = null;
+  }
   appliedTweaks = null;
 }
 function applyTweaks() {
   if (!model) return;
+  undoTweaks(); // idempotent even if called twice without undo
+  appliedTweakSnapshot = tweakSnapshotNodes().map(node => ({
+    node, pos: node.position.clone(), quat: node.quaternion.clone() }));
   applyTweakValues(tweaks, 1);
   appliedTweaks = { ...tweaks, _mode: currentMode };
 }
@@ -584,6 +919,7 @@ function tweakJsonText() {
     mode: currentMode,
     timeSeconds: Number((actions[0]?.time || 0).toFixed(2)),
     tweaks: { ...tweaks, loadDistanceCm: tweaks.loadCm },
+    groundLock, comShow,
     propAdjust: JSON.parse(JSON.stringify(propAdjust)),
     extraProps: JSON.parse(JSON.stringify(extraProps)),
     boneOffsets: Object.fromEntries([...boneOffsets].map(([name, q]) => [name, {
@@ -592,6 +928,445 @@ function tweakJsonText() {
   }, null, 2);
 }
 
+
+
+// --- posture modes (tech neck / kyphosis / pelvic tilt) ---
+// Base pose = standing hold of SquatLift; posture parameters scale
+// with progressive intensity (0 neutral -> 1 full) plus slider offsets.
+let appliedPostureSnapshot = null;
+function undoPosture() {
+  if (!appliedPostureSnapshot) return;
+  for (const a of appliedPostureSnapshot) {
+    a.node.position.copy(a.pos); a.node.quaternion.copy(a.quat);
+    if (a.scale) a.node.scale.copy(a.scale);
+  }
+  appliedPostureSnapshot = null;
+}
+function postureParams() {
+  const preset = POSTURE_MODES.has(currentMode) ? POSTURE_PRESETS[currentMode] : null;
+  const u = preset ? postureIntensity : 0;
+  return {
+    neckFlex: (preset ? preset.neckFlex * u : 0) + (tweaks.neckFlexDeg || 0),
+    upperExt: preset ? preset.upperExt * u : 0,
+    headForwardCm: (preset ? preset.headForwardCm * u : 0) + (tweaks.headForwardCm || 0),
+    kyphosis: (preset ? preset.kyphosis * u : 0) + (tweaks.kyphosisDeg || 0),
+    pelvisTilt: preset ? preset.pelvisTilt * u : 0,
+    lumbar: preset ? preset.lumbar * u : 0,
+    shoulderProtract: preset ? preset.shoulderProtract * u : 0,
+    armDown: preset ? (preset.armDown || 0) * u : 0
+  };
+}
+function applyPosture() {
+  undoPosture();
+  if (!model) return;
+  const prm = postureParams();
+  const yogaActive = YOGA_MODES.has(currentMode) && postureIntensity > 0.001;
+  if (!yogaActive && !Object.values(prm).some(v => Math.abs(v) > 0.001)) return;
+  // Snapshot every node this layer can touch (incl. thighs, which
+  // counter-rotate in pelvic tilt / yoga presets) for exact undo.
+  const nodes = new Set([...tweakSnapshotNodes()]);
+  for (const name of ['Pelvis','Head','UpperArm_L','UpperArm_R',
+      'Skeleton_Scapula_L','Skeleton_Scapula_R','Skeleton_Clavicle_L','Skeleton_Clavicle_R',
+      'Skeleton_NeutralLine','Skeleton_HipForceArrow'])
+    if (bonesByName[name]) nodes.add(bonesByName[name]);
+  appliedPostureSnapshot = [...nodes].map(node => ({ node,
+    pos: node.position.clone(), quat: node.quaternion.clone(), scale: node.scale.clone() }));
+  // Yoga preset (scaled by progressive intensity): tweak values,
+  // spine distribution, bone offsets, pelvis offset. Snapshot
+  // above covers every node touched, so undo stays exact.
+  const yoga = YOGA_MODES.has(currentMode) ? YOGA_PRESETS[currentMode] : null;
+  if (yoga && postureIntensity > 0.001) {
+    const u = postureIntensity;
+    if (yoga.tweaks) {
+      const tw = Object.fromEntries(TWEAK_KEYS.map(k => [k, (yoga.tweaks[k] || 0) * u]));
+      applyTweakValues(tw, 1);
+    }
+    if (yoga.spine) {
+      const w = spineBones.map((_, i) => Math.sin(Math.PI * (i + 0.5) / spineBones.length));
+      const ws = w.reduce((a, b) => a + b, 0);
+      spineBones.forEach((bone, i) => {
+        for (const [axis, total] of Object.entries(yoga.spine))
+          rotateBone(bone, total * u * w[i] / ws,
+            axis === 'x' ? _axisX : axis === 'y' ? _axisY : _axisZ);
+      });
+    }
+    if (yoga.bones) for (const [name, e] of Object.entries(yoga.bones)) {
+      const bone = bonesByName[name];
+      if (!bone) continue;
+      const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(
+        THREE.MathUtils.degToRad(e[0] * u), THREE.MathUtils.degToRad(e[1] * u),
+        THREE.MathUtils.degToRad(e[2] * u), 'XYZ'));
+      bone.quaternion.multiply(q);
+    }
+    if (yoga.pelvis && pelvisBone)
+      pelvisBone.position.add(new THREE.Vector3(
+        yoga.pelvis[0] * u / 100, yoga.pelvis[1] * u / 100, yoga.pelvis[2] * u / 100));
+  }
+  // Pelvis tilt about femoral heads: rotate pelvis, thighs counter
+  // so legs stay planted (same closed-chain logic as hinge).
+  if (prm.pelvisTilt && pelvisBone) {
+    rotateBone(pelvisBone, -prm.pelvisTilt); // + = anterior tilt
+    for (const side of ['L', 'R']) {
+      const thigh = bonesByName[`Thigh_${side}`];
+      if (thigh) {
+        _q.setFromAxisAngle(_axisX, THREE.MathUtils.degToRad(prm.pelvisTilt));
+        thigh.quaternion.premultiply(_q);
+      }
+    }
+    // Keep femoral heads seated: translate pelvis back over heads.
+    const headOffset = new THREE.Vector3(0, 0.001, -0.023);
+    const rot = new THREE.Quaternion().setFromAxisAngle(
+      _axisX, THREE.MathUtils.degToRad(-prm.pelvisTilt));
+    pelvisBone.position.add(headOffset.clone().sub(headOffset.clone().applyQuaternion(rot)));
+  }
+  // Lumbar lordosis/flattening distributed L5..L1 (sin weights).
+  if (prm.lumbar) {
+    const lumbar = ['L5','L4','L3','L2','L1'].map(n => bonesByName[n]).filter(Boolean);
+    const w = lumbar.map((_, i) => Math.sin(Math.PI * (i + 0.5) / lumbar.length));
+    const ws = w.reduce((a, b) => a + b, 0);
+    lumbar.forEach((bone, i) => rotateBone(bone, -prm.lumbar * w[i] / ws));
+  }
+  // Thoracic kyphosis distributed T12..T1, mid-thoracic weighted.
+  if (prm.kyphosis) {
+    const thoracic = spineBones.filter(b => /^T/.test(b.name));
+    const w = thoracic.map((_, i) => Math.sin(Math.PI * (i + 0.5) / thoracic.length));
+    const ws = w.reduce((a, b) => a + b, 0);
+    thoracic.forEach((bone, i) => rotateBone(bone, -prm.kyphosis * w[i] / ws));
+  }
+  // Cervical: lower neck flexion (C7..C4), upper neck extension
+  // compensation (C3..C1) for tech-neck; pure slider flexion
+  // distributes with lower-neck emphasis. Per-segment angles stay
+  // within a few degrees (no broken neck / vertebral overlap).
+  if (prm.neckFlex || prm.upperExt) {
+    const lower = ['C7','C6','C5','C4'].map(n => bonesByName[n]).filter(Boolean);
+    const upper = ['C3','C2','C1'].map(n => bonesByName[n]).filter(Boolean);
+    const lw = [0.32, 0.30, 0.22, 0.16];
+    lower.forEach((bone, i) => rotateBone(bone, -prm.neckFlex * (lw[i] || 0.25)));
+    const uw = [0.45, 0.35, 0.20];
+    upper.forEach((bone, i) => rotateBone(bone, prm.upperExt * (uw[i] || 0.33)));
+    if (bonesByName['Head']) rotateBone(bonesByName['Head'], prm.upperExt * 0.35);
+  }
+  // Head forward translation (anterior = world +Z), converted to
+  // the Head bone parent space.
+  if (prm.headForwardCm && bonesByName['Head']) {
+    const head = bonesByName['Head'];
+    model.updateMatrixWorld(true);
+    const parentQ = head.parent.getWorldQuaternion(new THREE.Quaternion());
+    const delta = new THREE.Vector3(0, -0.15 * prm.headForwardCm / 100, prm.headForwardCm / 100)
+      .applyQuaternion(parentQ.invert());
+    head.position.add(delta);
+  }
+  // Rounded shoulders: upper arms roll forward/inward, scapulae and
+  // clavicles protract anteriorly around the thorax.
+  if (prm.shoulderProtract) {
+    for (const side of ['L', 'R']) {
+      const sx = side === 'R' ? 1 : -1;
+      const upper = bonesByName[`UpperArm_${side}`];
+      if (upper) {
+        rotateBone(upper, prm.shoulderProtract * 0.7);
+        rotateBone(upper, -sx * prm.shoulderProtract * 0.5, _axisZ);
+      }
+      for (const kind of ['Scapula', 'Clavicle']) {
+        const node = bonesByName[`Skeleton_${kind}_${side}`];
+        if (node) {
+          node.position.z -= prm.shoulderProtract * 0.0012;
+          node.position.x -= sx * prm.shoulderProtract * 0.0006;
+        }
+      }
+    }
+  }
+  if (prm.armDown) for (const side of ['L', 'R']) {
+    const upper = bonesByName[`UpperArm_${side}`];
+    if (upper) rotateBone(upper, -prm.armDown); // arms hang naturally
+  }
+  // Hip arrow is meaningless in posture modes.
+  if (PARAMETRIC_MODES.has(currentMode) && bonesByName['Skeleton_HipForceArrow'])
+    bonesByName['Skeleton_HipForceArrow'].visible = false;
+}
+function postureCheck() {
+  if (!model) return null;
+  model.updateMatrixWorld(true);
+  const r3 = v => Math.round(v * 1000) / 1000;
+  const head = bonesByName['Head'].getWorldPosition(new THREE.Vector3());
+  const sacrum = pelvisBone.localToWorld(new THREE.Vector3(0, 0.02, 0.06));
+  return { mode: currentMode, intensity: Math.round(postureIntensity * 100) / 100,
+    params: Object.fromEntries(Object.entries(postureParams())
+      .map(([k, v]) => [k, Math.round(v * 10) / 10])),
+    head: head.toArray().map(r3), sacrum: sacrum.toArray().map(r3),
+    headForwardOfSacrumCm: Math.round((head.z - sacrum.z) * 1000) / 10 };
+}
+
+
+// --- ground contact solver + centre-of-mass projection ---
+let groundLock = true, comShow = true;
+let appliedGroundSnapshot = null;
+let groundReport = { feet: {}, com: null, inside: true, failed: false };
+const comMarker = new THREE.Mesh(new THREE.SphereGeometry(0.022, 20, 14),
+  new THREE.MeshBasicMaterial({ color: 0x2ecc71 }));
+const comLineGeo = new THREE.BufferGeometry().setFromPoints(
+  [new THREE.Vector3(), new THREE.Vector3()]);
+const comLine = new THREE.Line(comLineGeo,
+  new THREE.LineBasicMaterial({ color: 0x2ecc71 }));
+const supportBox = new THREE.LineSegments(
+  new THREE.EdgesGeometry(new THREE.PlaneGeometry(1, 1)),
+  new THREE.LineBasicMaterial({ color: 0x2ecc71 }));
+supportBox.rotation.x = -Math.PI / 2;
+comMarker.visible = comLine.visible = supportBox.visible = false;
+scene.add(comMarker, comLine, supportBox);
+function mainMeshNode(name) {
+  // GLB contains unreferenced compare-character copies with the
+  // same mesh names; pick the one under the main armature.
+  let found = null;
+  model.traverse(obj => {
+    if (found || obj.name !== name) return;
+    let p = obj.parent, main = false;
+    while (p) { if (p.name === 'Skeleton_Armature') main = true; p = p.parent; }
+    if (main) found = obj;
+  });
+  return found || bonesByName[name];
+}
+function solePoints(side) {
+  const node = mainMeshNode(`Skeleton_Foot_${side}`);
+  if (!node?.geometry) return [];
+  node.updateWorldMatrix(true, false);
+  const pos = node.geometry.attributes.position, pts = [];
+  for (let i = 0; i < pos.count; i += 2)
+    pts.push(new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(node.matrixWorld));
+  return pts;
+}
+function footSoleInfo(side) {
+  const pts = solePoints(side);
+  if (!pts.length) return null;
+  const minY = Math.min(...pts.map(p => p.y));
+  // Pitch from the SOLE plane only: points within 18 mm of the
+  // lowest point (heel pad + metatarsal heads). Using all mesh
+  // points at the Z extremes averages in the calcaneus/toe tops
+  // and reads ~+10 deg on a perfectly flat foot. Anterior is
+  // world +Z (the model root is rotated PI about Y).
+  const low = pts.filter(pt => pt.y <= minY + 0.018);
+  const sorted = [...low].sort((a, b) => a.z - b.z);
+  const k = Math.max(2, sorted.length >> 3);
+  const heel = sorted.slice(0, k), toe = sorted.slice(-k);
+  const avg = arr => arr.reduce((a, pt) => a.add(pt), new THREE.Vector3()).divideScalar(arr.length);
+  const t = avg(toe), h = avg(heel);
+  const pitchDeg = THREE.MathUtils.radToDeg(
+    Math.atan2(t.y - h.y, Math.max(0.05, t.z - h.z))); // + = toes up
+  return { minY, pitchDeg, pts, low };
+}
+function undoAllLayers() {
+  // Undo MUST run in the exact reverse of the apply order
+  // (tweaks -> boneOffsets -> pronation/wrist -> posture -> ground
+  // -> propAdjust). Each layer snapshots the state left by the
+  // previous one; undoing out of order writes an already-tweaked
+  // pelvis/foot transform back after the tweak undo, and the next
+  // frame tweaks it again -- the slider-accumulation / model-flip
+  // bug. Every frame entry point uses this one function.
+  undoPropAdjust(); undoGround(); undoPosture();
+  undoPronation(); undoBoneOffsets(); undoTweaks();
+}
+function undoGround() {
+  if (!appliedGroundSnapshot) return;
+  for (const a of appliedGroundSnapshot) {
+    a.node.position.copy(a.pos); a.node.quaternion.copy(a.quat);
+    if (a.material) a.node.material = a.material;
+  }
+  appliedGroundSnapshot = null;
+}
+function supportSides() {
+  // Only true support feet are constrained; free/prone/kneeling
+  // feet must not be flattened by the solver.
+  if (currentMode === 'GolfersLift') return ['R'];   // left leg free
+  if (currentMode === 'TreePose') return ['L'];      // right foot on thigh
+  if (currentMode === 'CobraPose' || currentMode === 'ChildPose') return [];
+  return ['L', 'R'];
+}
+function applyGroundContact() {
+  undoGround();
+  if (!model) return;
+  const snapshot = [];
+  const snap = node => { if (node && !snapshot.some(a => a.node === node))
+    snapshot.push({ node, pos: node.position.clone(), quat: node.quaternion.clone() }); };
+  snap(pelvisBone);
+  for (const side of ['L', 'R']) snap(bonesByName[`Foot_${side}`]);
+  appliedGroundSnapshot = snapshot;
+  groundReport = { feet: {}, com: null, inside: true, failed: false };
+  const sides = supportSides();
+  if (groundLock) {
+    for (let iter = 0; iter < 5; iter++) {
+      // 1) Ankle correction: sole flat (pitch -> 0), clamped to
+      //    anatomical ankle range; hitting the clamp = failure
+      //    reported, never forced deformation.
+      for (const side of sides) {
+        const info = footSoleInfo(side);
+        const foot = bonesByName[`Foot_${side}`];
+        if (!info || !foot || info.minY > 0.15) continue; // intentionally lifted
+        // Toes point +Z: rotating the foot +X lowers the toes, so
+        // the correction equals the pitch. Limits: dorsiflexion
+        // correction (toes-down foot) 20 deg, plantarflexion 50.
+        const corr = THREE.MathUtils.clamp(info.pitchDeg, -20, 50);
+        if (Math.abs(info.pitchDeg) > 1 && Math.abs(corr) < Math.abs(info.pitchDeg) - 1)
+          groundReport.failed = true;
+        if (Math.abs(corr) > 0.1) {
+          model.updateMatrixWorld(true);
+          const ankle = foot.getWorldPosition(new THREE.Vector3());
+          rotateNodeAboutWorldPivot(foot, ankle, _axisX, corr);
+        }
+      }
+      // 2) Pelvis roll (about the anterior axis) equalises sole
+      //    heights in asymmetric stances (warrior/lunge), clamped
+      //    to 8 deg so the trunk never visibly tilts sideways.
+      if (sides.length === 2) {
+        const iL = footSoleInfo('L'), iR = footSoleInfo('R');
+        if (iL && iR && iL.minY <= 0.15 && iR.minY <= 0.15 &&
+            Math.abs((iL.low.reduce((a,pt)=>a+pt.x,0)/iL.low.length) - (iR.low.reduce((a,pt)=>a+pt.x,0)/iR.low.length)) > 0.35) {
+          const cx = info => info.low.reduce((a, pt) => a + pt.x, 0) / info.low.length;
+          const dx = Math.max(0.15, Math.abs(cx(iL) - cx(iR)));
+          const roll = THREE.MathUtils.clamp(
+            -THREE.MathUtils.radToDeg(Math.atan2(iL.minY - iR.minY, dx)), -8, 8);
+          if (Math.abs(roll) > 0.2) {
+            model.updateMatrixWorld(true);
+            rotateNodeAboutWorldPivot(pelvisBone,
+              pelvisBone.getWorldPosition(new THREE.Vector3()), _axisZ, roll);
+            groundReport.pelvisRollDeg = Math.round(((groundReport.pelvisRollDeg || 0) + roll) * 10) / 10;
+          }
+        }
+      }
+      // 3) Pelvis height: average sole height -> ground (2 mm).
+      const soles = sides.map(footSoleInfo).filter(i => i && i.minY <= 0.15);
+      if (!soles.length) break;
+      const avgMinY = soles.reduce((a, i) => a + i.minY, 0) / soles.length;
+      const dy = 0.002 - avgMinY;
+      if (Math.abs(dy) < 0.0005) break;
+      if (Math.abs(dy) > 0.25) { groundReport.failed = true; break; }
+      pelvisBone.position.y += dy;
+      model.updateMatrixWorld(true);
+    }
+  }
+  // Contact report + highlight feet off the ground / penetrating.
+  for (const side of ['L', 'R']) {
+    const info = footSoleInfo(side);
+    if (!info) continue;
+    const isSupport = sides.includes(side);
+    const off = isSupport && (info.minY > 0.01 || info.minY < -0.005 || Math.abs(info.pitchDeg) > 5);
+    groundReport.feet[side] = { soleMinYMm: Math.round(info.minY * 1000),
+      pitchDeg: Math.round(info.pitchDeg * 10) / 10, support: isSupport, offGround: !!off };
+    if (off) {
+      const node = mainMeshNode(`Skeleton_Foot_${side}`);
+      if (node?.isMesh) {
+        snapshot.push({ node, pos: node.position.clone(),
+          quat: node.quaternion.clone(), material: node.material });
+        const mat = node.material.clone();
+        if ('emissive' in mat) { mat.emissive = new THREE.Color(0xff5500); mat.emissiveIntensity = 1; }
+        node.material = mat;
+      }
+    }
+  }
+  updateComProjection(sides);
+  const el = document.getElementById('groundStatus');
+  if (el) {
+    const f = groundReport.feet;
+    el.textContent = groundReport.failed
+      ? '腳掌貼地解算失敗：踝角或骨盆高度超限，已停止硬拉，請調整姿勢角度。'
+      : `腳掌貼地${groundLock ? '開' : '關'}：左腳底 ${f.L?.soleMinYMm ?? '-'}mm／右腳底 ${f.R?.soleMinYMm ?? '-'}mm` +
+        (comShow ? `；重心投影${groundReport.inside ? '在支撐底面內' : '出界（不平衡）'}` : '');
+    el.style.color = (groundReport.failed || (comShow && !groundReport.inside)) ? '#ff7a5c' : '';
+  }
+}
+function updateComProjection(sides) {
+  const show = comShow && !!model;
+  comMarker.visible = comLine.visible = supportBox.visible = show;
+  if (!show) return;
+  model.updateMatrixWorld(true);
+  // Segment mass fractions (de Leva-style, normalised in code).
+  // Centres are NOT bone origins: limb centres sit 43% along the
+  // segment toward the next joint, trunk/head centres sit anterior
+  // to the spine (bone origins are at the vertebral bodies, which
+  // would bias the projection behind the heels in a squat).
+  const wp = n => bonesByName[n]?.getWorldPosition(new THREE.Vector3());
+  const t1 = wp('T1'), pelvisW = wp('Pelvis');
+  const up = t1 && pelvisW ? t1.clone().sub(pelvisW).normalize() : new THREE.Vector3(0, 1, 0);
+  const sL = wp('UpperArm_L'), sR = wp('UpperArm_R');
+  const right = sL && sR ? sR.clone().sub(sL).normalize() : new THREE.Vector3(-1, 0, 0);
+  const anterior = new THREE.Vector3().crossVectors(up, right).normalize();
+  const along = (a, b, u) => wp(a) && wp(b) ? wp(a).lerp(wp(b), u) : wp(a);
+  const trunkC = (n, ant, upOff = 0) => wp(n)?.addScaledVector(anterior, ant).addScaledVector(up, upOff);
+  const segments = [
+    [trunkC('Head', 0.03, 0.09), 0.069],
+    [trunkC('T8', 0.07), 0.20], [trunkC('L3', 0.08), 0.16],
+    [trunkC('Pelvis', 0.055), 0.14]];
+  for (const side of ['L', 'R']) {
+    segments.push(
+      [along(`UpperArm_${side}`, `Forearm_${side}`, 0.436), 0.027],
+      [along(`Forearm_${side}`, `Hand_${side}`, 0.43), 0.022],
+      [along(`Thigh_${side}`, `Shin_${side}`, 0.433), 0.10],
+      [along(`Shin_${side}`, `Foot_${side}`, 0.433), 0.045],
+      [along(`Foot_${side}`, `Foot_${side}`, 0)?.addScaledVector(anterior, 0.06)
+        .add(new THREE.Vector3(0, -0.04, 0)), 0.014]);
+  }
+  // Held load counts toward the system COM in lifting modes
+  // (teaching value: load = 15% of body mass at the prop centre).
+  let loadMass = 0;
+  if (!activeCustom && ['SquatLift','Deadlift','WrongLift','GolfersLift'].includes(currentMode)) {
+    const propName = currentMode === 'SquatLift' || currentMode === 'WrongLift'
+      ? 'Skeleton_LoadBox' : 'Skeleton_Kettlebell';
+    const prop = bonesByName[propName];
+    if (prop && prop.visible) { segments.push([prop.getWorldPosition(new THREE.Vector3()), 0.15]); loadMass = 0.15; }
+  }
+  let total = 0; const com = new THREE.Vector3();
+  for (const [centre, mass] of segments) {
+    if (!centre) continue;
+    com.addScaledVector(centre, mass);
+    total += mass;
+  }
+  com.divideScalar(total || 1);
+  groundReport.loadMassFraction = loadMass;
+  // Support polygon: bounding box of support-foot sole points.
+  // Prone/kneeling poses have no sole support: show the projection
+  // only, without a misleading box or out-of-bounds warning.
+  const pts = sides.flatMap(side => footSoleInfo(side)?.low || solePoints(side));
+  for (const side of ['L', 'R']) {
+    const hand = bonesByName[`Hand_${side}`]?.getWorldPosition(new THREE.Vector3());
+    if (sides.length && hand && hand.y < 0.40)
+      for (const dx of [-0.06, 0.06]) for (const dz of [-0.06, 0.06])
+        pts.push(new THREE.Vector3(hand.x + dx, 0, hand.z + dz));
+  }
+  if (!pts.length) {
+    groundReport.com = { x: Math.round(com.x * 1000) / 1000,
+      y: Math.round(com.y * 1000) / 1000, z: Math.round(com.z * 1000) / 1000 };
+    groundReport.inside = true; groundReport.supportBox = null;
+    comMarker.material.color.setHex(0x2ecc71);
+    comLine.material.color.setHex(0x2ecc71);
+    supportBox.visible = false;
+    comMarker.position.set(com.x, 0.012, com.z);
+    comLineGeo.setFromPoints([com.clone(), new THREE.Vector3(com.x, 0.012, com.z)]);
+    return;
+  }
+  const xs = pts.map(p => p.x), zs = pts.map(p => p.z);
+  const box = { minX: Math.min(...xs), maxX: Math.max(...xs),
+                minZ: Math.min(...zs), maxZ: Math.max(...zs) };
+  const inside = com.x >= box.minX && com.x <= box.maxX && com.z >= box.minZ && com.z <= box.maxZ;
+  groundReport.com = { x: Math.round(com.x * 1000) / 1000,
+    y: Math.round(com.y * 1000) / 1000, z: Math.round(com.z * 1000) / 1000 };
+  groundReport.inside = inside;
+  groundReport.supportBox = Object.fromEntries(
+    Object.entries(box).map(([k, v]) => [k, Math.round(v * 1000) / 1000]));
+  const color = inside ? 0x2ecc71 : 0xff3b30;
+  comMarker.material.color.setHex(color);
+  comLine.material.color.setHex(color);
+  supportBox.material.color.setHex(color);
+  comMarker.position.set(com.x, 0.012, com.z);
+  comLineGeo.setFromPoints([com.clone(), new THREE.Vector3(com.x, 0.012, com.z)]);
+  supportBox.position.set((box.minX + box.maxX) / 2, 0.006, (box.minZ + box.maxZ) / 2);
+  supportBox.scale.set(Math.max(0.02, box.maxX - box.minX),
+                       Math.max(0.02, box.maxZ - box.minZ), 1);
+}
+function groundCheck() {
+  const chain = node => { const c = []; let p = node; while (p) { c.push(p.name); p = p.parent; } return c.join('<'); };
+  return { ...JSON.parse(JSON.stringify(groundReport)),
+    pelvisChain: chain(pelvisBone), footChain: chain(bonesByName['Foot_L']),
+    footMeshChain: chain(mainMeshNode('Skeleton_Foot_L')),
+    pelvisPos: pelvisBone.position.toArray(), pelvisWorld: pelvisBone.getWorldPosition(new THREE.Vector3()).toArray() };
+}
 
 // --- prop instances (multiple props can coexist via clones) ---
 const PROP_LABELS = { box:'箱子', kettlebell:'壺鈴', chair:'椅子' };
@@ -950,7 +1725,9 @@ function boneLimits(name) {
                                              : [-30, 120, -45, 45, -30, 50];
   if (/^UpperArm_/.test(name)) return side > 0 ? [-60, 170, -90, 90, -170, 30] // shoulder flex/ext, rotation, abd(-)/add(+)
                                                 : [-60, 170, -90, 90, -30, 170];
-  if (/^Hand_/.test(name)) return [-70, 80, 0, 0, -25, 25];     // wrist extension/flexion, radial/ulnar deviation
+  if (/^Hand_/.test(name)) // wrist: local -X flexion 80 / +X extension 70;
+    // deviation local Z = side*radialDeg, so radial 20 / ulnar 30 mirror L/R
+    return side > 0 ? [-80, 70, 0, 0, -30, 20] : [-80, 70, 0, 0, -20, 30];
   if (/^Foot_/.test(name)) return [-50, 20, -30, 30, -20, 20];  // ankle: -X plantarflexion 50 / +X dorsiflexion 20, inversion/eversion
   if (/^[LTC]\d+$/.test(name)) return [-15, 15, -15, 15, -15, 15];
   if (name === 'Head') return [-60, 60, -70, 70, -45, 45];
@@ -1072,9 +1849,9 @@ function clampBoneOffset(name, quat) {
 }
 function undoBoneOffsets() {
   if (!appliedBoneOffsets) return;
-  for (const [name, quat] of appliedBoneOffsets) {
-    const bone = bonesByName[name];
-    if (bone) bone.quaternion.multiply(quat.clone().invert());
+  for (const a of appliedBoneOffsets) {
+    a.node.position.copy(a.pos);
+    a.node.quaternion.copy(a.quat);
   }
   appliedBoneOffsets = null;
 }
@@ -1088,14 +1865,16 @@ function offsetWithoutPronation(name, quat) {
 }
 function applyBoneOffsets() {
   if (!model) return;
-  appliedBoneOffsets = new Map();
+  undoBoneOffsets(); // idempotent: restore absolute snapshot first
+  appliedBoneOffsets = [];
   for (const [name, quat] of boneOffsets) {
     const bone = bonesByName[name];
     if (!bone) continue;
-    const applied = offsetWithoutPronation(name, quat);
-    bone.quaternion.multiply(applied);
-    appliedBoneOffsets.set(name, applied.clone());
+    appliedBoneOffsets.push({ node: bone,
+      pos: bone.position.clone(), quat: bone.quaternion.clone() });
+    bone.quaternion.multiply(offsetWithoutPronation(name, quat));
   }
+  if (!appliedBoneOffsets.length) appliedBoneOffsets = null;
   syncBoneProxy();
 }
 // --- scapulohumeral rhythm ---
@@ -1166,6 +1945,43 @@ function pronationDegFor(side) {
   }
   return deg;
 }
+function wristCenterWorld(side) {
+  // Distal radius articular surface centre: centroid of radius mesh
+  // points in the distal 4% along the elbow->wrist axis. This is
+  // where the scaphoid/lunate sit; the wrist rotates about here,
+  // and it travels with the radius during pronation/supination.
+  const forearm = bonesByName[`Forearm_${side}`];
+  const handBone = bonesByName[`Hand_${side}`];
+  if (!forearm || !handBone) return null;
+  model.updateMatrixWorld(true);
+  const elbow = forearm.getWorldPosition(new THREE.Vector3());
+  // Axis from the forearm bone direction (stable when the hand
+  // itself rotates; elbow->hand-origin would swing the selection).
+  const axis = new THREE.Vector3(0, 1, 0)
+    .applyQuaternion(forearm.getWorldQuaternion(new THREE.Quaternion())).normalize();
+  const len = 0.223;
+  const pts = meshWorldPoints(`Skeleton_Forearm_${side}_radius`, 3);
+  if (!pts.length) return wrist;
+  const distal = pts.filter(pt => pt.clone().sub(elbow).dot(axis) > len * 0.96);
+  const use = distal.length ? distal : pts;
+  return use.reduce((a, pt) => a.add(pt), new THREE.Vector3()).divideScalar(use.length);
+}
+function wristCheck() {
+  if (!model) return null;
+  model.updateMatrixWorld(true);
+  const r3 = v => Math.round(v * 1000) / 1000;
+  const out = {};
+  for (const side of ['L', 'R']) {
+    const center = wristCenterWorld(side);
+    const bonePos = bonesByName[`Hand_${side}`].getWorldPosition(new THREE.Vector3());
+    out[side] = { wristCenter: center.toArray().map(r3),
+      handBoneOrigin: bonePos.toArray().map(r3),
+      originToCenterMm: Math.round(bonePos.distanceTo(center) * 10000) / 10,
+      flexDeg: tweaks[`wristFlexDeg${side}`], devDeg: tweaks[`wristDevDeg${side}`],
+      pronationDeg: Math.round(pronationDegFor(side) * 10) / 10 };
+  }
+  return out;
+}
 function applyPronationMechanism() {
   // True pronation/supination: radius + hand rotate about the ulna
   // axis (capitellum/radial-head centre -> ulnar head); the ulna mesh
@@ -1194,6 +2010,28 @@ function applyPronationMechanism() {
         pos: entry.node.position.clone(), quat: entry.node.quaternion.clone() });
       rotateNodeAboutWorldPivot(entry.node, prox, axis, -sx * deg);
     }
+  }
+  // Wrist flexion/extension + radial/ulnar deviation, applied
+  // after pronation so the centre follows the radius. Flexion axis
+  // = hand-bone local X (mediolateral), deviation axis = local Z
+  // (palmar-dorsal); signs mirrored so +flexion bends the palm
+  // toward the forearm and +deviation is radial on both sides.
+  for (const side of ['L', 'R']) {
+    const flex = tweaks[`wristFlexDeg${side}`] || 0;
+    const dev = tweaks[`wristDevDeg${side}`] || 0;
+    if (!flex && !dev) continue;
+    const handBone = bonesByName[`Hand_${side}`];
+    if (!handBone) continue;
+    applied.push({ node: handBone,
+      pos: handBone.position.clone(), quat: handBone.quaternion.clone() });
+    const center = wristCenterWorld(side);
+    model.updateMatrixWorld(true);
+    const basis = new THREE.Matrix4().extractRotation(handBone.matrixWorld);
+    const axisX = new THREE.Vector3(1, 0, 0).applyMatrix4(basis).normalize();
+    const axisZ = new THREE.Vector3(0, 0, 1).applyMatrix4(basis).normalize();
+    const sx = side === 'R' ? 1 : -1;
+    if (flex) rotateNodeAboutWorldPivot(handBone, center, axisX, -flex); // +flexion: palm toward forearm
+    if (dev) rotateNodeAboutWorldPivot(handBone, center, axisZ, sx * dev);
   }
   appliedPronation = applied.length ? applied : null;
 }
@@ -1245,7 +2083,12 @@ function syncBoneProxy() {
   const bone = bonesByName[selectedBoneName];
   if (!bone) return;
   bone.updateWorldMatrix(true, false);
-  bone.getWorldPosition(boneProxy.position);
+  // Hand ring sits at the wrist centre (distal radius), not the
+  // hand-bone origin inside the palm.
+  if (/^Hand_/.test(selectedBoneName)) {
+    const c = wristCenterWorld(selectedBoneName.endsWith('_L') ? 'L' : 'R');
+    if (c) boneProxy.position.copy(c); else bone.getWorldPosition(boneProxy.position);
+  } else bone.getWorldPosition(boneProxy.position);
   bone.getWorldQuaternion(boneProxy.quaternion);
 }
 function boneOffsetEulerDeg(name) {
@@ -1289,7 +2132,8 @@ function anatomicalAngles(name) {
   if (/^Thigh_/.test(name)) return `股骨上抬髖${x >= 0 ? '屈曲' : '伸展'} ${r(Math.abs(x))}°（open chain）・外展 ${r(-side * z)}°・旋轉 ${r(y)}°`;
   if (name === 'Pelvis') return `軀幹髖鉸鏈（身體往股骨，closed chain）左 ${r(tweaks.hingeDegL)}°・右 ${r(tweaks.hingeDegR)}°，脊椎中立跟隨骨盆；臀部後移自動＋額外 ${r(tweaks.hingeShiftCm)} cm`;
   if (/^UpperArm_/.test(name)) return `肩${x >= 0 ? '前舉' : '後伸'} ${r(Math.abs(x))}°・外展 ${r(-side * z)}°・旋轉 ${r(y)}°`;
-  if (/^Hand_/.test(name)) return `腕${x >= 0 ? '屈曲' : '伸展'} ${r(Math.abs(x))}°・橈尺偏 ${r(z)}°`;
+  if (/^Hand_/.test(name)) { const radial = side * z;
+    return `腕${x <= 0 ? '屈曲' : '伸展'} ${r(Math.abs(x))}°・${radial >= 0 ? '橈偏' : '尺偏'} ${r(Math.abs(radial))}°（中心在橈骨遠端）`; }
   if (/^Foot_/.test(name)) return `踝${x >= 0 ? '背屈' : '蹠屈'} ${r(Math.abs(x))}°`;
   return `偏移 X ${x}°・Y ${y}°・Z ${z}°`;
 }
@@ -1414,6 +2258,88 @@ function upperLimbCheck() {
   }
   return out;
 }
+
+function poseFingerprint() {
+  // Rounded world transforms of every tweak-affected node.
+  if (!model) return '';
+  model.updateMatrixWorld(true);
+  return tweakSnapshotNodes().map(node => {
+    const pos = node.getWorldPosition(new THREE.Vector3());
+    const quat = node.getWorldQuaternion(new THREE.Quaternion());
+    return [...pos.toArray(), ...quat.toArray()]
+      .map(v => Math.round(v * 100000) / 100000).join(',');
+  }).join('|');
+}
+function squatCheck() {
+  if (!model) return null;
+  model.updateMatrixWorld(true);
+  const r3 = v => Math.round(v * 1000) / 1000;
+  const out = { squatDepthDeg: tweaks.squatDepthDeg,
+    pelvisY: r3(pelvisBone.getWorldPosition(new THREE.Vector3()).y) };
+  for (const side of ['L', 'R']) {
+    const knee = bonesByName[`Shin_${side}`].getWorldPosition(new THREE.Vector3());
+    const ankle = bonesByName[`Foot_${side}`].getWorldPosition(new THREE.Vector3());
+    const head = bonesByName[`Thigh_${side}`].getWorldPosition(new THREE.Vector3());
+    const sx = side === 'R' ? 1 : -1;
+    const socket = pelvisBone.localToWorld(new THREE.Vector3(sx * 0.088, 0.001, -0.023));
+    out[side] = { knee: knee.toArray().map(r3), ankle: ankle.toArray().map(r3),
+      headSocketMm: Math.round(head.distanceTo(socket) * 10000) / 10 };
+  }
+  return out;
+}
+function testIdempotent() {
+  // Every slider: set value, run 600 apply/undo cycles (10 s at
+  // 60 fps of paused frames), fingerprint must be identical each
+  // cycle; back to 0 must restore the original fingerprint exactly.
+  const results = {};
+  const testValues = { trunkDeg:10, curveDeg:6, pelvisDeg:8, neckDeg:10, hipCm:4,
+    squatDepthDeg:25, hipFlexDegL:40, hipFlexDegR:40, hingeDegL:40, hingeDegR:40,
+    hingeShiftCm:5, hipAbdDegL:15, hipAbdDegR:15, kneeDegL:45, kneeDegR:45,
+    kneeClosedDegL:35, kneeClosedDegR:35, ankleDegL:15, ankleDegR:-30,
+    shoulderDegL:60, shoulderDegR:60, elbowDegL:50, elbowDegR:50,
+    pronationDegL:60, pronationDegR:60, wristFlexDegL:50, wristFlexDegR:-40, wristDevDegL:15, wristDevDegR:-20, neckFlexDeg:35, headForwardCm:6, kyphosisDeg:25, loadCm:8, loadHeightCm:6 };
+  undoTweaks(); undoBoneOffsets();
+  for (const k of TWEAK_KEYS) tweaks[k] = 0;
+  const base = poseFingerprint();
+  for (const key of TWEAK_KEYS) {
+    tweaks[key] = testValues[key] ?? 10;
+    applyTweaks(); applyBoneOffsets(); applyScapularRhythm();
+    const first = poseFingerprint();
+    let stable = true;
+    for (let i = 0; i < 600; i++) {
+      undoBoneOffsets(); undoTweaks(); undoPronation();
+      applyTweaks(); applyBoneOffsets(); applyScapularRhythm();
+      if (i % 100 === 99 && poseFingerprint() !== first) stable = false;
+    }
+    undoBoneOffsets(); undoTweaks(); undoPronation();
+    tweaks[key] = 0;
+    applyTweaks(); applyScapularRhythm();
+    const restored = poseFingerprint() === base;
+    undoTweaks(); undoPronation();
+    results[key] = { value: testValues[key] ?? 10, stable600: stable, restored };
+  }
+  // DesignDoll bone offsets: same cycle test on ankle + thigh.
+  boneOffsets.set('Foot_R', new THREE.Quaternion().setFromEuler(
+    new THREE.Euler(THREE.MathUtils.degToRad(20), 0, 0)));
+  boneOffsets.set('Thigh_R', new THREE.Quaternion().setFromEuler(
+    new THREE.Euler(THREE.MathUtils.degToRad(30), 0, THREE.MathUtils.degToRad(10))));
+  applyTweaks(); applyBoneOffsets(); applyScapularRhythm();
+  const first = poseFingerprint();
+  let stable = true;
+  for (let i = 0; i < 600; i++) {
+    undoBoneOffsets(); undoTweaks(); undoPronation();
+    applyTweaks(); applyBoneOffsets(); applyScapularRhythm();
+    if (i % 100 === 99 && poseFingerprint() !== first) stable = false;
+  }
+  undoBoneOffsets(); undoTweaks(); undoPronation();
+  boneOffsets.clear();
+  applyTweaks(); applyScapularRhythm();
+  results._boneOffsets = { stable600: stable, restored: poseFingerprint() === base };
+  undoTweaks(); undoPronation();
+  results._allPass = Object.values(results).every(r => r.stable600 && r.restored);
+  return results;
+}
+
 window.__playback = { get pingpong() { return pingpong; },
   get direction() { return playDirection; },
   get time() { return activeCustom ? customTime : (actions[0]?.time || 0); } };
@@ -1461,7 +2387,7 @@ function hingeCheck() {
   out.pelvisPos = pelvisPos.toArray().map(v => Math.round(v * 1000) / 1000);
   return out;
 }
-window.__poseEditor = { selectBone, rotateSelectedBone, tweakJsonText, hipCheck, hingeCheck,
+window.__poseEditor = { selectBone, rotateSelectedBone, tweakJsonText, hipCheck, hingeCheck, squatCheck, wristCheck, postureCheck, groundCheck, testIdempotent,
   highlightBones, armElevationDeg, upperLimbCheck,
   get selectedBoneName() { return selectedBoneName; },
   get scapAngles() { return scapAngles; } };
@@ -1694,6 +2620,7 @@ function capturePose() {
     boneOffsets: Object.fromEntries([...boneOffsets].map(([n, q]) => [n, [q.x, q.y, q.z, q.w]])),
     bones: snapshotBones(),
     meshTransforms: snapshotPronationMeshes(),
+    groundLock, comShow,
     propAdjust: JSON.parse(JSON.stringify(propAdjust)),
     prop: main?.type || 'none',
     propsState,
@@ -1980,6 +2907,7 @@ function writebackEditSession() {
     boneOffsets: Object.fromEntries([...boneOffsets].map(([n, q]) => [n, [q.x, q.y, q.z, q.w]])),
     bones: snapshotBones(),
     meshTransforms: snapshotPronationMeshes(),
+    groundLock, comShow,
     propAdjust: JSON.parse(JSON.stringify(propAdjust)),
     prop: main?.type || 'none', propsState,
     propOffset: main ? propsState[main.id].offset : { x:0, y:0, z:0 },
@@ -2026,6 +2954,7 @@ function insertKeyframeAtCurrentTime() {
     baseMode: nearest?.pose.baseMode || 'SquatLift', baseTime: t,
     tweaks: { ...tweaks }, boneOffsets: {}, bones: snapshotBones(),
     meshTransforms: snapshotPronationMeshes(),
+    groundLock, comShow,
     propAdjust: JSON.parse(JSON.stringify(propAdjust)),
     prop: main?.type || 'none', propsState,
     propOffset: main ? propsState[main.id].offset : { x:0, y:0, z:0 },
@@ -2252,7 +3181,8 @@ function copyExistingAction(sourceValue) {
       baseMode: mode, baseTime: t, tweaks: normalizeTweaks(),
       boneOffsets: {}, bones: snapshotBones(),
       meshTransforms: snapshotPronationMeshes(),
-      propAdjust: JSON.parse(JSON.stringify(propAdjust)),
+      groundLock, comShow,
+    propAdjust: JSON.parse(JSON.stringify(propAdjust)),
       prop: props[0]?.type || 'none', propsState,
       propOffset: { x:0, y:0, z:0 }, attach: defaultAttach(),
       propTransform: props[0] ? propsState[props[0].id].transform : null } });
@@ -2325,7 +3255,7 @@ function applyLayers() {
   if (!model) return;
   model.traverse(obj => {
     const kind = nodeKind(obj.name || '');
-    if (kind) obj.visible = layers[kind] && !(kind === 'arrow' && (currentMode === 'WrongLift' || currentMode === 'GolfersLift'));
+    if (kind) obj.visible = layers[kind] && !(kind === 'arrow' && (currentMode === 'WrongLift' || currentMode === 'GolfersLift' || PARAMETRIC_MODES.has(currentMode)));
     if (!activeCustom) for (const [prop, modes] of Object.entries(propModes)) {
       const type = prop === 'LoadBox' ? 'box' : prop === 'Kettlebell' ? 'kettlebell' : 'chair';
       if (obj.name === PROP_SINGLETONS[type])
@@ -2342,16 +3272,16 @@ function setMode(mode, keepTime = true) {
   currentMode = mode;
   document.querySelectorAll('#modes button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
   const oldTime = actions[0]?.time || 2;
-  undoBoneOffsets();
-  undoTweaks();
-  undoPronation();
-  undoPropAdjust();
+  undoAllLayers();
   actions.forEach(a => a.stop());
-  actions = (clipsByMode[mode] || []).map(clip => {
+  const clipMode = PARAMETRIC_MODES.has(mode) ? 'SquatLift' : mode;
+  if (PARAMETRIC_MODES.has(mode)) { postureTime = keepTime ? Math.min(oldTime, 5) : 0; }
+  actions = (clipsByMode[clipMode] || []).map(clip => {
     const action = mixer.clipAction(clip);
     action.reset();
     action.setLoop(THREE.LoopRepeat, Infinity);
-    action.time = keepTime ? Math.min(oldTime, clip.duration) : 0;
+    action.time = PARAMETRIC_MODES.has(mode) ? Math.min(4.9, clip.duration)
+      : keepTime ? Math.min(oldTime, clip.duration) : 0;
     action.paused = !playing;
     action.play();
     return action;
@@ -2364,15 +3294,19 @@ function setMode(mode, keepTime = true) {
   status.textContent = `${modeInfo[mode][0]}：${modeInfo[mode][1]}`;
 }
 function setTime(seconds) {
-  actions.forEach(a => { a.time = Math.min(seconds, a.getClip().duration); });
-  undoBoneOffsets();
-  undoTweaks();
-  undoPronation();
-  undoPropAdjust();
+  if (PARAMETRIC_MODES.has(currentMode)) {
+    postureTime = seconds;
+    const u = THREE.MathUtils.clamp(seconds / 4, 0, 1);
+    postureIntensity = u * u * (3 - 2 * u);
+    actions.forEach(a => { a.time = Math.min(4.9, a.getClip().duration); });
+  } else actions.forEach(a => { a.time = Math.min(seconds, a.getClip().duration); });
+  undoAllLayers();
   mixer?.update(0);
   applyTweaks();
   applyBoneOffsets();
   applyScapularRhythm();
+  applyPosture();
+  applyGroundContact();
   applyPropAdjust();
   document.getElementById('timeLabel').textContent = `${seconds.toFixed(1)} 秒`;
 }
@@ -2423,6 +3357,8 @@ new GLTFLoader().load('exports/spine_lifting_3d.glb', gltf => {
   console.log('GLB animations', gltf.animations.map(c => c.name));
   const params = new URLSearchParams(location.search);
   const initialMode = Object.keys(modeInfo).includes(params.get('mode')) ? params.get('mode') : 'SquatLift';
+  if (params.get('groundLock') === '0') { groundLock = false; document.getElementById('groundLock').checked = false; }
+  if (params.get('comShow') === '0') { comShow = false; document.getElementById('comShow').checked = false; }
   if (params.get('pingpong') === '1') {
     pingpong = true;
     document.getElementById('pingpong').checked = true;
@@ -2603,6 +3539,13 @@ new GLTFLoader().load('exports/spine_lifting_3d.glb', gltf => {
     document.getElementById('customJson').value = JSON.stringify(result, null, 2);
     console.log('PHASE_TEST', JSON.stringify(result));
   }
+  if (params.get('testIdempotent') === '1') {
+    window.__recordSetTime(2);
+    const table = testIdempotent();
+    document.getElementById('tweakJson').value = JSON.stringify(table, null, 1);
+    console.log('IDEMPOTENT_TEST', JSON.stringify(table));
+    window.__idempotentTest = table;
+  }
   if (params.get('testHinge') === '1') {
     // Headless: both hip-flexion forms at 60 deg from standing.
     const snap = () => { window.__recordSetTime(4.9); return hingeCheck(); };
@@ -2651,7 +3594,7 @@ new GLTFLoader().load('exports/spine_lifting_3d.glb', gltf => {
     document.getElementById('propManager').scrollIntoView();
   }
   status.textContent = activeCustom ? status.textContent
-    : '模型已載入：五組動作可切換（深蹲、硬舉、錯誤彎腰、坐姿起身、高爾夫式拾取），神經層預設關閉。';
+    : '模型已載入：搬重物五組、姿勢評估四組、瑜伽九組可切換，神經層預設關閉。';
 }, undefined, error => {
   console.error(error);
   status.textContent = '模型載入失敗。若直接以 file:// 開啟，請改用本機伺服器或已部署的網頁版。';
@@ -2692,6 +3635,11 @@ document.getElementById('restart').addEventListener('click', () => {
   scrub.value = 0;
   if (activeCustom) { customTime = 0; applyCustomPose(activeCustom, 0); } else setTime(0);
 });
+document.getElementById('groundLock').addEventListener('change', e => {
+  groundLock = e.target.checked;
+  status.textContent = groundLock ? '腳掌貼地已開：支撐腳自動平貼地面。' : '腳掌貼地已關：腳掌位置完全由姿勢決定。';
+});
+document.getElementById('comShow').addEventListener('change', e => { comShow = e.target.checked; });
 document.getElementById('pingpong').addEventListener('change', e => {
   pingpong = e.target.checked;
   if (!pingpong) playDirection = 1;
@@ -2707,16 +3655,23 @@ document.getElementById('speed').addEventListener('input', e => {
 const TWEAK_HIGHLIGHT = {
   trunkDeg: () => spineBones.map(b => b.name), curveDeg: () => spineBones.map(b => b.name),
   pelvisDeg: () => ['Pelvis'], neckDeg: () => ['C7','C6','C5','C4','C3','C2','C1','Head'],
-  hipCm: () => ['Pelvis', 'Thigh_L', 'Thigh_R'], hingeShiftCm: () => ['Pelvis'], loadCm: () => [], loadHeightCm: () => [] };
+  hipCm: () => ['Pelvis', 'Thigh_L', 'Thigh_R'], hingeShiftCm: () => ['Pelvis'], loadCm: () => [], loadHeightCm: () => [],
+  squatDepthDeg: () => ['Pelvis','Thigh_L','Thigh_R','Shin_L','Shin_R','Foot_L','Foot_R'],
+  neckFlexDeg: () => ['C7','C6','C5','C4','C3','C2','C1','Head'],
+  headForwardCm: () => ['Head','C1','C2'],
+  kyphosisDeg: () => spineBones.filter(b => /^T/.test(b.name)).map(b => b.name) };
 for (const side of ['L','R']) {
   TWEAK_HIGHLIGHT[`hipFlexDeg${side}`] = () => [`Thigh_${side}`];
   TWEAK_HIGHLIGHT[`hingeDeg${side}`] = () => ['Pelvis', ...spineBones.map(b => b.name), `Thigh_${side}`];
   TWEAK_HIGHLIGHT[`hipAbdDeg${side}`] = () => [`Thigh_${side}`, `Shin_${side}`, `Foot_${side}`];
   TWEAK_HIGHLIGHT[`kneeDeg${side}`] = () => [`Shin_${side}`];
+  TWEAK_HIGHLIGHT[`kneeClosedDeg${side}`] = () => [`Thigh_${side}`, `Shin_${side}`, 'Pelvis'];
   TWEAK_HIGHLIGHT[`ankleDeg${side}`] = () => [`Foot_${side}`];
   TWEAK_HIGHLIGHT[`shoulderDeg${side}`] = () => [`UpperArm_${side}`];
   TWEAK_HIGHLIGHT[`elbowDeg${side}`] = () => [`Forearm_${side}`, `Hand_${side}`];
   TWEAK_HIGHLIGHT[`pronationDeg${side}`] = () => [`Forearm_${side}`, `Hand_${side}`];
+  TWEAK_HIGHLIGHT[`wristFlexDeg${side}`] = () => [`Hand_${side}`];
+  TWEAK_HIGHLIGHT[`wristDevDeg${side}`] = () => [`Hand_${side}`];
 }
 for (const [, key, inputId, labelId, unit] of TWEAK_DEFS) {
   document.getElementById(inputId).addEventListener('input', e => {
@@ -3086,10 +4041,7 @@ function animate() {
   requestAnimationFrame(animate);
   const delta = Math.min(clock.getDelta(), 0.1); // cap: slow frames must not jump the playhead
   if (mixer) {
-    undoBoneOffsets();
-    undoTweaks();
-    undoPronation();
-    undoPropAdjust();
+    undoAllLayers();
     if (activeCustom) {
       if (playing && !scrubbing) {
         const dur = customDuration(activeCustom);
@@ -3110,7 +4062,24 @@ function animate() {
         applyAttachCurrent();
       }
     } else {
-      if (pingpong && playing && !scrubbing && actions.length) {
+      if (PARAMETRIC_MODES.has(currentMode)) {
+        if (playing && !scrubbing) {
+          postureTime += playDirection * delta * (mixer.timeScale || 1);
+          if (pingpong) {
+            if (postureTime >= 5) { postureTime = Math.max(0, 10 - postureTime); playDirection = -1; }
+            else if (postureTime <= 0) { postureTime = Math.min(5, -postureTime); playDirection = 1; }
+          } else if (postureTime > 5) postureTime = 0;
+          scrub.value = postureTime;
+          document.getElementById('timeLabel').textContent = `${postureTime.toFixed(1)} 秒`;
+        } else postureTime = Number(scrub.value) || 0;
+        const u = THREE.MathUtils.clamp(postureTime / 4, 0, 1);
+        postureIntensity = u * u * (3 - 2 * u); // smoothstep, hold at full
+        actions.forEach(a => { a.time = Math.min(4.9, a.getClip().duration); a.paused = true; });
+        mixer.update(0);
+        applyTweaks();
+        applyBoneOffsets();
+        applyAttachCurrent();
+      } else if (pingpong && playing && !scrubbing && actions.length) {
         // Manual time advance so the playhead can reverse at the ends;
         // speed slider (mixer.timeScale) still applies.
         const dur = actions[0].getClip().duration;
@@ -3138,7 +4107,7 @@ function animate() {
     camera.position.lerpVectors(cameraTween.from, cameraTween.to, eased);
     if (u >= 1) cameraTween = null;
   }
-  if (mixer) { applyScapularRhythm(); applyPropAdjust(); syncPropProxy(); }
+  if (mixer) { applyScapularRhythm(); applyPosture(); applyGroundContact(); applyPropAdjust(); syncPropProxy(); }
   controls.update();
   renderer.render(scene, camera);
   if (model && !window.__recordReady) window.__recordReady = true;

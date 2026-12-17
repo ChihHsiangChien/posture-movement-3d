@@ -1,8 +1,12 @@
-# 搬重物姿勢 Blender 真 3D 重製
+# 姿勢與動作 3D 解剖模擬器
+# Posture & Movement 3D Anatomy Simulator
 
-這是 2021 年四支 2D 骨骼搬重物動畫的 Blender 3D 重製版（擬真 v2）。
+由 2021 年四支 2D 骨骼搬重物動畫的 Blender 3D 重製（擬真 v2）擴大而成：
+搬重物五組、姿勢評估四組（科技頸／駝背／骨盆前傾／骨盆後傾）、
+瑜伽九組（山式／戰士一／戰士二／三角／下犬／樹式／眼鏡蛇／嬰兒／椅子），
+含滑桿與點選旋轉姿勢編輯、自訂動作編輯器、腳掌貼地解算與重心投影。
 
-**完整操作手冊見 [`MANUAL.md`](MANUAL.md)**：檔案地圖、姿勢調整（滑桿／點選旋轉／編輯器）、影片錄製、自訂動作 JSON 放哪裡、新動作如何加入。線上互動：https://chihhsiangchien.github.io/spine-lifting-3d/
+**完整操作手冊見 [`MANUAL.md`](MANUAL.md)**：檔案地圖、姿勢調整（滑桿／點選旋轉／編輯器）、影片錄製、自訂動作 JSON 放哪裡、新動作如何加入。線上互動：https://chihhsiangchien.github.io/posture-movement-3d/（舊 repo 名 spine-lifting-3d，舊網址自動 redirect）
 
 骨骼使用 BodyParts3D 真實解剖網格（肌肉層已於 2026-12-17 依指示全部移除，保留骨骼與神經／脊髓層，避免不必要的誤會和微調）（© The Database Center for Life Science，CC BY 4.0，詳見 `ATTRIBUTION.md`），在 Blender 逐節綁定；保留原片的紅色中立棒、貼在骨盆後側的髖部發力箭頭（固定大小、錯誤彎腰時隱藏）、黃色箱子與藍色壺鈴。
 
@@ -20,7 +24,7 @@
 - `MANUAL.md`：完整手冊（調整、錄製、新動作加入流程）。
 - `custom-motions/`：自訂動作 JSON 存放處，檔名列入 `custom-motions/index.json` 後頁面自動載入。
 - `scripts/record_videos.mjs`：互動頁逐格擷取錄影片（`node scripts/record_videos.mjs`）。
-- `index.html`：Three.js 課堂互動版，含五組動作切換、旋轉／縮放、側面／正面／45 度／俯視、逐節脊椎高亮、神經層開關，以及「動作微調」滑桿（軀幹／下肢／上肢／負重分組，四肢左右獨立、含左右同步勾選）與參數 JSON 匯出。
+- `index.html`：Three.js 課堂互動版，右側面板五分頁（動作／姿勢調整／自訂編輯器／道具管理／顯示設定，可收合全屏、記住分頁與摺疊）；搬重物五組＋姿勢四組＋瑜伽九組切換、旋轉／縮放、逐節脊椎高亮、神經層開關、微調滑桿（四肢左右獨立、髖膝兩種鏈形式、蹲低程度協調、腕屈伸橈尺偏）、腳掌貼地解算、重心投影與參數 JSON 匯出。
 - `renders/`：側面、正面、45 度與正誤對照預覽圖。
 - `scripts/build_realistic_v2.py`：擬真版完整建模、綁定、動作、渲染與匯出腳本（需 `source/bodyparts3d/` 的 BodyParts3D 壓縮檔）。
 - `scripts/build_spine_lifting_3d.py`：v1 程序化版腳本，v2 共用其動作／場景／匯出函式。
