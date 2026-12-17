@@ -59,6 +59,12 @@ bpy.ops.export_scene.gltf(
     export_apply=True, export_yup=True, export_animations=True,
     export_animation_mode='NLA_TRACKS', export_frame_range=False,
     export_force_sampling=True, export_skins=True, export_morph=False,
+    # Do NOT optimize away constant channels: per-mode constants differ
+    # (chair position in SitToStand vs GolfersLift, constant pronation
+    # of radius/hand meshes). Optimizing baked one mode's constant into
+    # the node rest transform and lost the others.
+    export_optimize_animation_size=False,
+    export_optimize_animation_keep_anim_object=True,
 )
 for obj in objects:
     obj.hide_viewport, obj.hide_render = hidden[obj.name]

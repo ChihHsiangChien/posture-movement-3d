@@ -6,6 +6,7 @@
     97
   ],
   "model": "BodyParts3D CC BY 4.0 anatomical meshes, rigid per-segment rig; skeleton + nerve/cord layer only (muscle layer removed)",
+  "pronation": "radius + hand rotate about the ulna axis (capitellum/radial head -> ulnar head); ulna stable; pronation_deg anatomical + = pronation",
   "modes": {
     "SquatLift": {
       "load": "box",
@@ -25,8 +26,7 @@
       "neck1": 2,
       "load_y0": 0.25,
       "load_y1": 0.19,
-      "forearm_twist": -65,
-      "hand_twist": -75
+      "pronation_deg": 65
     },
     "Deadlift": {
       "load": "kettlebell",
@@ -47,8 +47,7 @@
       "load_y0": 0.2,
       "load_y1": 0.13,
       "stance": "sumo",
-      "forearm_twist": -65,
-      "hand_twist": -75
+      "pronation_deg": 65
     },
     "WrongLift": {
       "load": "box",
@@ -68,8 +67,7 @@
       "neck1": 8,
       "load_y0": 0.27,
       "load_y1": 0.19,
-      "forearm_twist": -65,
-      "hand_twist": -75
+      "pronation_deg": 65
     },
     "SitToStand": {
       "load": "chair",
@@ -90,8 +88,7 @@
       "load_y0": -0.24,
       "load_y1": -0.24,
       "hand_mode": "thigh_hang",
-      "forearm_twist": -40,
-      "hand_twist": -70
+      "pronation_deg": 40
     },
     "GolfersLift": {
       "load": "kettlebell",
@@ -100,11 +97,11 @@
         0.89
       ],
       "hip1": [
-        -0.3,
-        0.62
+        -0.29,
+        0.68
       ],
       "trunk0": 4,
-      "trunk1": 82,
+      "trunk1": 68,
       "curve0": 0.003,
       "curve1": 0.003,
       "neck0": 2,
@@ -118,21 +115,20 @@
       ],
       "kettlebell_scale": 0.72,
       "chair_pos": [
-        -0.52,
-        0.3,
+        -0.4,
+        0.38,
         0
       ],
       "chair_rot_z": -90,
       "chair_hand": [
-        -0.42,
-        0.28,
-        0.491
+        -0.3,
+        0.36,
+        0.492
       ],
       "support_side": "R",
       "rear_knee_bend_deg": 15,
       "hand_mode": "golfers",
-      "forearm_twist": -65,
-      "hand_twist": -75
+      "pronation_deg": 65
     }
   }
 }

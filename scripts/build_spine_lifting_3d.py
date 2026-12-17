@@ -726,6 +726,57 @@ def set_object_transform(obj, location, y_axis=None, scale=(1, 1, 1)):
         obj.rotation_quaternion = mat.to_quaternion()
     obj.scale = scale
 
+def pronation_objects(char):
+    """Radius + hand mesh objects (the parts that move in pronation)."""
+    prefix = char.get("prefix", "Skeleton")
+    objs = []
+    for side in ("L", "R"):
+        for suffix in (f"_Forearm_{side}_radius", f"_Hand_{side}"):
+            obj = bpy.data.objects.get(prefix + suffix)
+            if obj is not None:
+                objs.append(obj)
+    return objs
+
+def apply_pronation(char, pose, frame=None, keyframe=False):
+    """True forearm pronation/supination: the radius and hand rotate
+    about the ulna axis (capitellum/radial-head centre -> ulnar head),
+    while the ulna mesh stays stable with the forearm bone. The whole
+    forearm is NOT twisted. pose["pronation"][side] is anatomical
+    degrees: + = pronation (palm turns posterior/inferior, distal
+    radius crosses in front of the ulna), - = supination."""
+    pronation = pose.get("pronation", {})
+    prefix = char.get("prefix", "Skeleton")
+    for side, sx in (("L", -1), ("R", 1)):
+        elbow, wrist = pose["points"][f"Forearm_{side}"]
+        frame_mat = orientation_matrix(elbow, wrist - elbow)
+        # Axis endpoints in forearm-bone local coordinates, measured
+        # from the BodyParts3D rest meshes: proximal = radial head
+        # centre, distal = ulnar head centre.
+        prox = frame_mat @ Vector((sx * 0.0071, 0.0081, 0.0103))
+        dist = frame_mat @ Vector((-sx * 0.0109, 0.2123, 0.0252))
+        axis = (dist - prox).normalized()
+        deg = pronation.get(side, 0.0)
+        # Right pronation rotates -angle about elbow->wrist, left mirrors.
+        rot = (Matrix.Translation(prox)
+               @ Matrix.Rotation(math.radians(-sx * deg), 4, axis)
+               @ Matrix.Translation(-prox))
+        for suffix in (f"_Forearm_{side}_radius", f"_Hand_{side}"):
+            obj = bpy.data.objects.get(prefix + suffix)
+            if obj is None:
+                continue
+            obj.rotation_mode = 'QUATERNION'
+            obj.location = (0, 0, 0)
+            obj.rotation_quaternion = (1, 0, 0, 0)
+            obj.scale = (1, 1, 1)
+            bpy.context.view_layer.update()
+            if deg:
+                obj.matrix_world = rot @ obj.matrix_world
+                bpy.context.view_layer.update()
+            if keyframe:
+                obj.keyframe_insert(data_path="location", frame=frame)
+                obj.keyframe_insert(data_path="rotation_quaternion", frame=frame)
+                obj.keyframe_insert(data_path="scale", frame=frame)
+
 def apply_pose(char, mode_name, raw_t, frame=None, keyframe=False):
     pose = pose_points(char, mode_name, raw_t)
     arm = char["armature"]
@@ -741,6 +792,7 @@ def apply_pose(char, mode_name, raw_t, frame=None, keyframe=False):
             pb.keyframe_insert(data_path="location", frame=frame)
             pb.keyframe_insert(data_path="rotation_quaternion", frame=frame)
             pb.keyframe_insert(data_path="scale", frame=frame)
+    apply_pronation(char, pose, frame=frame, keyframe=keyframe)
     m = pose["mode"]
     # Loads.
     char["box"].hide_viewport = char["box"].hide_render = (m["load"] != "box")
@@ -804,6 +856,7 @@ def assign_action(obj, action_name):
 
 def create_actions(char):
     animated = [char["armature"], char["box"], char["kettlebell"], char["line"], char["arrow"]]
+    animated += pronation_objects(char)  # radius/hand pronation keyframes
     if char.get("line_b") is not None:
         animated.append(char["line_b"])
     if char.get("chair") is not None:
@@ -904,7 +957,10 @@ def render_scene(scene, camera, filepath, frame=None):
     print("RENDERED", filepath)
 
 def select_action_set(char, mode_name):
-    for obj in (char["armature"], char["box"], char["kettlebell"], char.get("chair"), char["line"], char.get("line_b"), char["arrow"]):
+    objs = [char["armature"], char["box"], char["kettlebell"], char.get("chair"),
+            char["line"], char.get("line_b"), char["arrow"]]
+    objs += pronation_objects(char)
+    for obj in objs:
         if obj is not None:
             assign_action(obj, f"{mode_name}_{obj.name}")
 

@@ -485,34 +485,34 @@ def copy_character(collection, prefix, offset, source):
 MODES = {
     "SquatLift": {"load": "box", "hip0": (-0.34, 0.50), "hip1": (-0.02, 0.89),
                   "trunk0": 55, "trunk1": 5, "curve0": 0.010, "curve1": 0.003,
-                  "neck0": 4, "neck1": 2, "load_y0": 0.25, "load_y1": 0.19, "forearm_twist": -65, "hand_twist": -75},
+                  "neck0": 4, "neck1": 2, "load_y0": 0.25, "load_y1": 0.19, "pronation_deg": 65},
     "Deadlift": {"load": "kettlebell", "hip0": (-0.34, 0.56), "hip1": (-0.02, 0.87),
                  "trunk0": 62, "trunk1": 5, "curve0": 0.010, "curve1": 0.003,
-                 "neck0": 8, "neck1": 2, "load_y0": 0.20, "load_y1": 0.13, "stance": "sumo", "forearm_twist": -65, "hand_twist": -75},
+                 "neck0": 8, "neck1": 2, "load_y0": 0.20, "load_y1": 0.13, "stance": "sumo", "pronation_deg": 65},
     "WrongLift": {"load": "box", "hip0": (-0.30, 0.72), "hip1": (-0.02, 0.89),
                   "trunk0": 86, "trunk1": 8, "curve0": 0.170, "curve1": 0.025,
-                  "neck0": 26, "neck1": 8, "load_y0": 0.27, "load_y1": 0.19, "forearm_twist": -65, "hand_twist": -75},
+                  "neck0": 26, "neck1": 8, "load_y0": 0.27, "load_y1": 0.19, "pronation_deg": 65},
     # Sit on a chair (seat top z=0.45, chair centre y=-0.24), lean forward,
     # then stand; hands rest on thighs then hang free. No load.
     "SitToStand": {"load": "chair", "hip0": (-0.30, 0.52), "hip1": (-0.02, 0.89),
                    "trunk0": 38, "trunk1": 5, "curve0": 0.020, "curve1": 0.003,
                    "neck0": 6, "neck1": 2, "load_y0": -0.24, "load_y1": -0.24,
-                   "hand_mode": "thigh_hang", "forearm_twist": -40, "hand_twist": -70},
+                   "hand_mode": "thigh_hang", "pronation_deg": 40},
     # Golfer's lift: single-leg hip hinge. hip0/trunk0 are the standing
     # start/end, hip1/trunk1 the hinge bottom; pose_points drives t with
     # a sine phase (stand -> hinge -> stand). Right leg supports, left
     # leg extends back with a slight knee bend, the support-side (right)
     # hand picks a small kettlebell and the left hand rests flat on a
     # chair seat placed front-left, clear of the rear leg's path.
-    "GolfersLift": {"load": "kettlebell", "hip0": (-0.02, 0.89), "hip1": (-0.30, 0.62),
-                    "trunk0": 4, "trunk1": 82, "curve0": 0.003, "curve1": 0.003,
+    "GolfersLift": {"load": "kettlebell", "hip0": (-0.02, 0.89), "hip1": (-0.29, 0.68),
+                    "trunk0": 4, "trunk1": 68, "curve0": 0.003, "curve1": 0.003,
                     "neck0": 2, "neck1": 0, "load_y0": 0.24, "load_y1": 0.24,
                     "kettlebell_pos": (0.17, 0.24, 0.100),
                     "kettlebell_scale": 0.72,
-                    "chair_pos": (-0.52, 0.30, 0), "chair_rot_z": -90,
-                    "chair_hand": (-0.42, 0.28, 0.491),
+                    "chair_pos": (-0.40, 0.38, 0), "chair_rot_z": -90,
+                    "chair_hand": (-0.30, 0.36, 0.492),
                     "support_side": "R", "rear_knee_bend_deg": 15,
-                    "hand_mode": "golfers", "forearm_twist": -65, "hand_twist": -75},
+                    "hand_mode": "golfers", "pronation_deg": 65},
 }
 TRUNK_LEN = (SPINE_PTS[-1] - SPINE_PTS[0]).length  # pelvis base to C1 top
 
@@ -618,6 +618,7 @@ def pose_points(char, mode_name, raw_t):
         hand_y, hand_z = load_y, 0.55
     hand_mode = m.get("hand_mode", "load")
     twists = {}
+    pronation = {}
     points = {"Pelvis": (offset + Vector((0, hip_y, hip_z)),
                          offset + Vector((0, hip_y, hip_z)) + pelvis_dir * 0.10),
               "Head": (spine_points[-1], head_top)}
@@ -679,8 +680,14 @@ def pose_points(char, mode_name, raw_t):
                 ankle_pt = knee_pt + shin_dir * 0.368
                 points["Thigh_L"] = (hip_pt, knee_pt)
                 points["Shin_L"] = (knee_pt, ankle_pt)
-                points["Foot_L"] = (ankle_pt, ankle_pt + shin_dir * 0.150
-                                    + Vector((0, 0, -0.020 * t)))
+                # Rear foot: natural plantarflexion (~40 deg from
+                # neutral, toes pointing back-down along the leg line),
+                # NOT hyper-pointed in line with the shin and NOT
+                # dorsiflexed. Blend from flat standing foot.
+                plantar_dir = Vector((0, math.sin(math.radians(-140)),
+                                      math.cos(math.radians(-140))))
+                foot_dir = Vector((0, 0.97, -0.24)).normalized().lerp(plantar_dir, t).normalized()
+                points["Foot_L"] = (ankle_pt, ankle_pt + foot_dir * 0.170)
         shoulder = shoulder_center + Vector((sx * 0.160 * math.cos(lat), 0.005,
                                             0.010 - sx * 0.160 * math.sin(lat)))
         if mode_name == "GolfersLift" and side_name == "R":
@@ -707,7 +714,7 @@ def pose_points(char, mode_name, raw_t):
             wrist = offset + Vector((v1.lerp(-0.240, ch[0], t),
                                      v1.lerp(0.035, ch[1], t),
                                      v1.lerp(0.90, ch[2], t)))
-            elbow_x = 0.340
+            elbow_x = 0.260  # forearm near-vertical, weight-bearing support
         elif mode_name == "Deadlift":
             # Sumo: hands inside the legs on the kettlebell handle.
             wrist = offset + Vector((sx * 0.110, hand_y, hand_z))
@@ -758,18 +765,16 @@ def pose_points(char, mode_name, raw_t):
             # point down and slightly back, hooking the side handle.
             hand_dir = Vector((0, -0.030, -0.147))
         points[f"Hand_{side_name}"] = (wrist - hand_dir.normalized() * 0.015, wrist + hand_dir)
-        # Pronation/supination around the forearm long axis. The param is
-        # signed for the right hand; the left hand mirrors it. A free
-        # (non-gripping) hand stays neutral.
-        twist = m.get("forearm_twist", 0) * sx
+        # True pronation: radius + hand rotate about the ulna axis,
+        # ulna stable (applied to the radius/hand meshes in
+        # v1.apply_pronation, never a whole-forearm bone twist).
+        # Anatomical degrees, + = pronation, both sides same sign.
+        pron = m.get("pronation_deg", 0)
         if hand_mode == "golfers" and side_name == "L":
-            twist = -65 * sx * t  # palm pronates flat onto the chair seat
+            pron = 65 * t  # palm pronates flat onto the chair seat
         if hand_mode == "thigh_hang":
-            twist *= (1.0 - t)  # palms on thighs -> neutral hang
-        twists[f"Forearm_{side_name}"] = twist
-        # Hand twists exactly with the forearm; a different hand twist
-        # rotated the carpal offset away from the radius/ulna (wrist gap).
-        twists[f"Hand_{side_name}"] = twist
+            pron *= (1.0 - t)  # palms on thighs -> neutral hang
+        pronation[side_name] = pron
         if mode_name == "GolfersLift" and side_name == "R":
             # Kettlebell follows the hand once picked (return half,
             # raw_t>0.5): blend from the floor to hanging from the palm,
@@ -811,6 +816,7 @@ def pose_points(char, mode_name, raw_t):
     return {"t": t, "points": points, "pelvis_base": pelvis_base,
             "neutral_rod": (rod_start, rod_end, contact_name,
                             math.degrees(theta)), "twists": twists,
+            "pronation": pronation,
             "shoulder_center": shoulder_center, "trunk_dir": trunk,
             "load_center": load_center, "load_scale": m.get("kettlebell_scale", 1.0),
             "chair_center": chair_center, "chair_rot_z": m.get("chair_rot_z", 0),
