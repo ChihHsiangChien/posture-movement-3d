@@ -101,21 +101,28 @@
       ],
       "hip1": [
         -0.3,
-        0.74
+        0.62
       ],
       "trunk0": 4,
-      "trunk1": 75,
+      "trunk1": 82,
       "curve0": 0.003,
-      "curve1": 0.01,
+      "curve1": 0.003,
       "neck0": 2,
-      "neck1": 6,
-      "load_y0": 0.26,
-      "load_y1": 0.26,
+      "neck1": 0,
+      "load_y0": 0.22,
+      "load_y1": 0.22,
       "ball_pos": [
         0.17,
-        0.26,
+        0.22,
         0.035
       ],
+      "chair_pos": [
+        -0.5,
+        0.02,
+        0
+      ],
+      "support_side": "R",
+      "rear_knee_bend_deg": 15,
       "hand_mode": "golfers",
       "forearm_twist": -65,
       "hand_twist": -75

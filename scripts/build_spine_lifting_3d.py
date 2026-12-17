@@ -754,7 +754,8 @@ def apply_pose(char, mode_name, raw_t, frame=None, keyframe=False):
     set_object_transform(char["kettlebell"], pose["load_center"])
     chair = char.get("chair")
     if chair is not None:
-        chair.hide_viewport = chair.hide_render = (m["load"] != "chair")
+        chair.hide_viewport = chair.hide_render = not (
+            m["load"] == "chair" or mode_name == "GolfersLift")
         set_object_transform(chair, pose.get("chair_center", pose["load_center"]))
     ball = char.get("ball")
     if ball is not None:

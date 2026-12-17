@@ -25,7 +25,8 @@
   button[aria-pressed="true"] { background: var(--accent); color: #211806; border-color: var(--accent); font-weight: 700; }
   button.wide { width: 100%; }
   label { display: block; margin: 12px 0 5px; color: var(--muted); font-size: 14px; }
-  input[type="range"] { width: 100%; min-height: 34px; accent-color: var(--accent); }
+  input[type="range"] { width: 100%; min-height: 44px; accent-color: var(--accent); }
+  .tweak-group { margin: 14px 0 2px; font-size: 14px; color: var(--accent); font-weight: 700; }
   select { width: 100%; padding: 0 10px; }
   .toggles { display: grid; gap: 8px; }
   .toggles button { text-align: left; padding: 0 13px; }
@@ -74,14 +75,30 @@
 
     <h2>動作微調</h2>
     <p class="note" style="margin:0 0 4px">滑桿即時疊加在目前動作上（預設 0＝原動作）。調好後按「匯出參數」，把 JSON 貼回給助理即可精確重現。</p>
+    <div class="tweak-group">軀幹</div>
     <label for="tweakTrunk">軀幹前傾偏移 <span id="tweakTrunkLabel">0°</span></label>
     <input id="tweakTrunk" type="range" min="-15" max="15" step="0.5" value="0">
     <label for="tweakCurve">脊椎彎曲偏移 <span id="tweakCurveLabel">0°</span></label>
     <input id="tweakCurve" type="range" min="-10" max="10" step="0.5" value="0">
+    <label for="tweakPelvis">骨盆傾角偏移 <span id="tweakPelvisLabel">0°</span></label>
+    <input id="tweakPelvis" type="range" min="-15" max="15" step="0.5" value="0">
+    <label for="tweakNeck">頸部角度偏移 <span id="tweakNeckLabel">0°</span></label>
+    <input id="tweakNeck" type="range" min="-20" max="20" step="0.5" value="0">
+    <div class="tweak-group">下肢</div>
     <label for="tweakHip">髖部高度偏移 <span id="tweakHipLabel">0 cm</span></label>
     <input id="tweakHip" type="range" min="-8" max="8" step="0.5" value="0">
+    <label for="tweakKnee">膝彎曲角偏移 <span id="tweakKneeLabel">0°</span></label>
+    <input id="tweakKnee" type="range" min="-20" max="20" step="0.5" value="0">
+    <label for="tweakStance">站距寬度偏移 <span id="tweakStanceLabel">0 cm</span></label>
+    <input id="tweakStance" type="range" min="-10" max="10" step="0.5" value="0">
+    <div class="tweak-group">上肢</div>
+    <label for="tweakElbow">肘彎曲角偏移 <span id="tweakElbowLabel">0°</span></label>
+    <input id="tweakElbow" type="range" min="-30" max="30" step="1" value="0">
+    <div class="tweak-group">負重</div>
     <label for="tweakLoad">負重距離偏移 <span id="tweakLoadLabel">0 cm</span></label>
     <input id="tweakLoad" type="range" min="-15" max="15" step="1" value="0">
+    <label for="tweakLoadHeight">負重高度偏移 <span id="tweakLoadHeightLabel">0 cm</span></label>
+    <input id="tweakLoadHeight" type="range" min="-15" max="15" step="1" value="0">
     <div class="grid">
       <button id="tweakReset">微調歸零</button>
       <button id="tweakExport">匯出參數</button>
@@ -171,12 +188,12 @@ const modeInfo = {
   Deadlift: ['相撲硬舉', '雙腳寬站、腳尖外轉，雙手在兩腿內側握壺鈴，髖鉸鏈起身，脊椎維持中立。'],
   WrongLift: ['錯誤彎腰', '腿接近伸直、脊椎逐節彎曲；紅色中立棒改貼腰椎／下胸椎凸點，頭部離開棒身，與彎曲脊椎對照。'],
   SitToStand: ['坐姿起身', '坐在椅面、軀幹先前傾把重心移到腳上，再髖膝伸展站直；手輕扶大腿。'],
-  GolfersLift: ['高爾夫式拾取', '單腿髖鉸鏈：左腳支撐、右腿向後伸直與軀幹成一直線，脊椎維持中立貼紅棒，右手下伸拾取小球，適合拾取輕物。']
+  GolfersLift: ['高爾夫式拾取', '單腿髖鉸鏈：右腳支撐、左腿向後伸展膝微彎，左手扶椅面，支撐腳同側的右手下伸拾球，脊椎維持中立貼紅棒，適合拾取輕物。']
 };
 const propModes = {
   LoadBox: ['SquatLift', 'WrongLift'],
   Kettlebell: ['Deadlift'],
-  Chair: ['SitToStand'],
+  Chair: ['SitToStand', 'GolfersLift'],
   Ball: ['GolfersLift']
 };
 const vertebraNames = [
@@ -196,14 +213,27 @@ let highlighted = null, highlightedMaterial = null;
 const layers = { nerve:false, ribs:true, line:true, arrow:true };
 const clock = new THREE.Clock();
 // --- pose tweaks (additive offsets applied after the animation mixer) ---
-const tweaks = { trunkDeg: 0, curveDeg: 0, hipCm: 0, loadCm: 0 };
-let spineBones = [], pelvisBone = null, propNodes = [];
+const tweaks = { trunkDeg: 0, curveDeg: 0, pelvisDeg: 0, neckDeg: 0,
+  hipCm: 0, kneeDeg: 0, stanceCm: 0, elbowDeg: 0, loadCm: 0, loadHeightCm: 0 };
+const TWEAK_DEFS = [
+  ['trunk', 'trunkDeg', 'tweakTrunk', 'tweakTrunkLabel', '°'],
+  ['curve', 'curveDeg', 'tweakCurve', 'tweakCurveLabel', '°'],
+  ['pelvis', 'pelvisDeg', 'tweakPelvis', 'tweakPelvisLabel', '°'],
+  ['neck', 'neckDeg', 'tweakNeck', 'tweakNeckLabel', '°'],
+  ['hip', 'hipCm', 'tweakHip', 'tweakHipLabel', ' cm'],
+  ['knee', 'kneeDeg', 'tweakKnee', 'tweakKneeLabel', '°'],
+  ['stance', 'stanceCm', 'tweakStance', 'tweakStanceLabel', ' cm'],
+  ['elbow', 'elbowDeg', 'tweakElbow', 'tweakElbowLabel', '°'],
+  ['load', 'loadCm', 'tweakLoad', 'tweakLoadLabel', ' cm'],
+  ['loadHeight', 'loadHeightCm', 'tweakLoadHeight', 'tweakLoadHeightLabel', ' cm']];
+let spineBones = [], pelvisBone = null, propNodes = [], bonesByName = {};
 const _q = new THREE.Quaternion(), _axisX = new THREE.Vector3(1, 0, 0);
 function collectBones() {
   spineBones = []; pelvisBone = null; propNodes = [];
   if (!model) return;
   const byName = {};
   model.traverse(obj => { byName[obj.name] = obj; });
+  bonesByName = byName;
   spineBones = vertebraNames.slice().reverse().map(n => byName[n]).filter(Boolean); // L5..C1
   pelvisBone = byName['Pelvis'] || null;
   propNodes = ['Skeleton_LoadBox', 'Skeleton_Kettlebell', 'Skeleton_Ball'].map(n => byName[n]).filter(Boolean);
@@ -212,50 +242,66 @@ function collectBones() {
 // undo it before the mixer runs, so offsets can never accumulate
 // (paused/scrubbing frames do not reliably overwrite every property).
 let appliedTweaks = null;
-function undoTweaks() {
-  if (!appliedTweaks) return;
-  const { trunkDeg, curveDeg, hipCm, loadCm } = appliedTweaks;
+function rotateBone(bone, deg) {
+  if (!bone || !deg) return;
+  _q.setFromAxisAngle(_axisX, THREE.MathUtils.degToRad(deg));
+  bone.quaternion.multiply(_q);
+}
+function tweakTargets(tw) {
+  // Golfer's lift: knee tweak only bends the support (right) leg.
+  const shinNames = currentMode === 'GolfersLift' ? ['Shin_R'] : ['Shin_L', 'Shin_R'];
+  return {
+    neck: ['C7','C6','C5','C4','C3','C2','C1','Head'].map(n => bonesByName[n]).filter(Boolean),
+    shin: shinNames.map(n => bonesByName[n]).filter(Boolean),
+    forearm: ['Forearm_L', 'Forearm_R'].map(n => bonesByName[n]).filter(Boolean),
+    thighL: bonesByName['Thigh_L'] || null,
+    thighR: bonesByName['Thigh_R'] || null,
+  };
+}
+function applyTweakValues(tw, sign) {
   const n = spineBones.length;
-  if (n && (trunkDeg || curveDeg)) {
+  if (n && (tw.trunkDeg || tw.curveDeg)) {
     const weights = spineBones.map((_, i) => Math.sin(Math.PI * (i + 0.5) / n));
     const wSum = weights.reduce((a, b) => a + b, 0);
     spineBones.forEach((bone, i) => {
-      const deg = trunkDeg / n + curveDeg * weights[i] / wSum;
-      _q.setFromAxisAngle(_axisX, THREE.MathUtils.degToRad(deg)); // inverse
-      bone.quaternion.multiply(_q);
+      const deg = tw.trunkDeg / n + tw.curveDeg * weights[i] / wSum;
+      rotateBone(bone, -sign * deg); // +deg = lean forward
     });
   }
-  if (pelvisBone && hipCm) pelvisBone.position.y -= hipCm / 100;
-  if (loadCm) for (const prop of propNodes) prop.position.z += loadCm / 100;
+  const t = tweakTargets(tw);
+  rotateBone(pelvisBone, -sign * tw.pelvisDeg); // + = anterior tilt
+  if (tw.neckDeg && t.neck.length)
+    t.neck.forEach(bone => rotateBone(bone, -sign * tw.neckDeg / t.neck.length)); // + = look down/forward
+  if (tw.kneeDeg) t.shin.forEach(bone => rotateBone(bone, sign * tw.kneeDeg)); // + = more knee flexion
+  if (tw.elbowDeg) t.forearm.forEach(bone => rotateBone(bone, sign * tw.elbowDeg)); // + = more elbow flexion
+  if (pelvisBone && tw.hipCm) pelvisBone.position.y += sign * tw.hipCm / 100;
+  if (tw.stanceCm) {
+    // Translate whole legs sideways: stance widens, feet stay on the floor.
+    if (t.thighL) t.thighL.position.x -= sign * tw.stanceCm / 100;
+    if (t.thighR) t.thighR.position.x += sign * tw.stanceCm / 100;
+  }
+  if (tw.loadCm) for (const prop of propNodes) prop.position.z -= sign * tw.loadCm / 100;
+  if (tw.loadHeightCm) for (const prop of propNodes) prop.position.y += sign * tw.loadHeightCm / 100;
+}
+function undoTweaks() {
+  if (!appliedTweaks) return;
+  applyTweakValues(appliedTweaks, -1);
   appliedTweaks = null;
 }
 function applyTweaks() {
   if (!model) return;
-  const n = spineBones.length;
-  if (n && (tweaks.trunkDeg || tweaks.curveDeg)) {
-    // Curve weights peak mid-spine; normalised so the total added bend
-    // equals curveDeg, on top of the uniform trunk lean.
-    const weights = spineBones.map((_, i) => Math.sin(Math.PI * (i + 0.5) / n));
-    const wSum = weights.reduce((a, b) => a + b, 0);
-    spineBones.forEach((bone, i) => {
-      const deg = tweaks.trunkDeg / n + tweaks.curveDeg * weights[i] / wSum;
-      _q.setFromAxisAngle(_axisX, THREE.MathUtils.degToRad(-deg)); // +deg = lean forward
-      bone.quaternion.multiply(_q);
-    });
-  }
-  if (pelvisBone && tweaks.hipCm) pelvisBone.position.y += tweaks.hipCm / 100;
-  if (tweaks.loadCm) {
-    // Character forward is -Z in glTF space; hands do not follow (note in UI export).
-    for (const prop of propNodes) prop.position.z -= tweaks.loadCm / 100;
-  }
-  appliedTweaks = { ...tweaks };
+  applyTweakValues(tweaks, 1);
+  appliedTweaks = { ...tweaks, _mode: currentMode };
 }
 function tweakJsonText() {
   return JSON.stringify({
     mode: currentMode,
     timeSeconds: Number((actions[0]?.time || 0).toFixed(2)),
     tweaks: { trunkDeg: tweaks.trunkDeg, curveDeg: tweaks.curveDeg,
-              hipCm: tweaks.hipCm, loadDistanceCm: tweaks.loadCm }
+              pelvisDeg: tweaks.pelvisDeg, neckDeg: tweaks.neckDeg,
+              hipCm: tweaks.hipCm, kneeDeg: tweaks.kneeDeg,
+              stanceCm: tweaks.stanceCm, elbowDeg: tweaks.elbowDeg,
+              loadDistanceCm: tweaks.loadCm, loadHeightCm: tweaks.loadHeightCm }
   }, null, 2);
 }
 
@@ -367,11 +413,7 @@ new GLTFLoader().load('exports/spine_lifting_3d.glb', gltf => {
       document.querySelector(`[data-layer="${layer}"]`)?.setAttribute('aria-pressed', 'true');
     }
   }
-  for (const [param, key, inputId, labelId, unit] of [
-      ['trunk', 'trunkDeg', 'tweakTrunk', 'tweakTrunkLabel', '°'],
-      ['curve', 'curveDeg', 'tweakCurve', 'tweakCurveLabel', '°'],
-      ['hip', 'hipCm', 'tweakHip', 'tweakHipLabel', ' cm'],
-      ['load', 'loadCm', 'tweakLoad', 'tweakLoadLabel', ' cm']]) {
+  for (const [param, key, inputId, labelId, unit] of TWEAK_DEFS) {
     const v = Number(params.get(param));
     if (params.has(param) && Number.isFinite(v)) {
       tweaks[key] = v;
@@ -408,11 +450,7 @@ document.getElementById('speed').addEventListener('input', e => {
   document.getElementById('speedLabel').textContent = `${speed.toFixed(1)}×`;
   if (mixer) mixer.timeScale = speed;
 });
-for (const [inputId, key, labelId, unit] of [
-    ['tweakTrunk', 'trunkDeg', 'tweakTrunkLabel', '°'],
-    ['tweakCurve', 'curveDeg', 'tweakCurveLabel', '°'],
-    ['tweakHip', 'hipCm', 'tweakHipLabel', ' cm'],
-    ['tweakLoad', 'loadCm', 'tweakLoadLabel', ' cm']]) {
+for (const [, key, inputId, labelId, unit] of TWEAK_DEFS) {
   document.getElementById(inputId).addEventListener('input', e => {
     tweaks[key] = Number(e.target.value);
     document.getElementById(labelId).textContent = `${e.target.value}${unit}`;
@@ -420,9 +458,7 @@ for (const [inputId, key, labelId, unit] of [
 }
 document.getElementById('tweakReset').addEventListener('click', () => {
   for (const key of Object.keys(tweaks)) tweaks[key] = 0;
-  for (const [inputId, labelId, unit] of [
-      ['tweakTrunk', 'tweakTrunkLabel', '°'], ['tweakCurve', 'tweakCurveLabel', '°'],
-      ['tweakHip', 'tweakHipLabel', ' cm'], ['tweakLoad', 'tweakLoadLabel', ' cm']]) {
+  for (const [, , inputId, labelId, unit] of TWEAK_DEFS) {
     document.getElementById(inputId).value = 0;
     document.getElementById(labelId).textContent = `0${unit}`;
   }
