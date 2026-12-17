@@ -109,9 +109,16 @@
     <div class="tweak-group">下肢（左／右獨立）</div>
     <label for="tweakHip">髖部高度偏移 <span id="tweakHipLabel">0 cm</span></label>
     <input id="tweakHip" type="range" min="-8" max="8" step="0.5" value="0">
+    <p class="note">髖屈曲分兩種：<strong>股骨上抬</strong>（open chain，大腿往身體、軀幹不動）與<strong>軀幹髖鉸鏈</strong>（closed chain，雙腳與大腿固定、身體往股骨，脊椎中立、臀部自動後移）。單側鉸鏈（高爾夫式）把支撐側調大、後伸側調小或負值。</p>
     <div class="limb-grid">
-      <div><label for="tweakHipFlexL">左髖屈曲 <span id="tweakHipFlexLLabel">0°</span></label><input id="tweakHipFlexL" type="range" min="-30" max="90" step="1" value="0"></div>
-      <div><label for="tweakHipFlexR">右髖屈曲 <span id="tweakHipFlexRLabel">0°</span></label><input id="tweakHipFlexR" type="range" min="-30" max="90" step="1" value="0"></div>
+      <div><label for="tweakHingeL">左軀幹髖鉸鏈（身體往股骨） <span id="tweakHingeLLabel">0°</span></label><input id="tweakHingeL" type="range" min="-30" max="100" step="1" value="0"></div>
+      <div><label for="tweakHingeR">右軀幹髖鉸鏈（身體往股骨） <span id="tweakHingeRLabel">0°</span></label><input id="tweakHingeR" type="range" min="-30" max="100" step="1" value="0"></div>
+    </div>
+    <label for="tweakHingeShift">臀部後移額外調整（自動後移之外） <span id="tweakHingeShiftLabel">0 cm</span></label>
+    <input id="tweakHingeShift" type="range" min="-10" max="20" step="0.5" value="0">
+    <div class="limb-grid">
+      <div><label for="tweakHipFlexL">左股骨上抬（髖屈曲） <span id="tweakHipFlexLLabel">0°</span></label><input id="tweakHipFlexL" type="range" min="-30" max="90" step="1" value="0"></div>
+      <div><label for="tweakHipFlexR">右股骨上抬（髖屈曲） <span id="tweakHipFlexRLabel">0°</span></label><input id="tweakHipFlexR" type="range" min="-30" max="90" step="1" value="0"></div>
       <div><label for="tweakHipAbdL">左髖外展/內收（站距） <span id="tweakHipAbdLLabel">0°</span></label><input id="tweakHipAbdL" type="range" min="-20" max="35" step="0.5" value="0"></div>
       <div><label for="tweakHipAbdR">右髖外展/內收（站距） <span id="tweakHipAbdRLabel">0°</span></label><input id="tweakHipAbdR" type="range" min="-20" max="35" step="0.5" value="0"></div>
       <div><label for="tweakKneeL">左膝屈曲 <span id="tweakKneeLLabel">0°</span></label><input id="tweakKneeL" type="range" min="-10" max="90" step="0.5" value="0"></div>
@@ -364,7 +371,7 @@ const layers = { nerve:false, ribs:true, line:true, arrow:true };
 const clock = new THREE.Clock();
 // --- pose tweaks (additive offsets applied after the animation mixer) ---
 const TWEAK_KEYS = ['trunkDeg','curveDeg','pelvisDeg','neckDeg','hipCm',
-  'hipFlexDegL','hipFlexDegR','hipAbdDegL','hipAbdDegR','kneeDegL','kneeDegR',
+  'hipFlexDegL','hipFlexDegR','hingeDegL','hingeDegR','hingeShiftCm','hipAbdDegL','hipAbdDegR','kneeDegL','kneeDegR',
   'ankleDegL','ankleDegR','shoulderDegL','shoulderDegR','elbowDegL','elbowDegR',
   'pronationDegL','pronationDegR','loadCm','loadHeightCm'];
 function normalizeTweaks(input = {}) {
@@ -373,7 +380,7 @@ function normalizeTweaks(input = {}) {
   // Legacy synchronized values expand to both sides. stanceCm was a
   // sideways leg translation; convert to hip abduction degrees
   // (leg length ~0.82 m) so old saves keep a similar stance width.
-  const legacy = { kneeDeg:['kneeDegL','kneeDegR'], ankleDeg:['ankleDegL','ankleDegR'],
+  const legacy = { hipFlexDeg:['hipFlexDegL','hipFlexDegR'], kneeDeg:['kneeDegL','kneeDegR'], ankleDeg:['ankleDegL','ankleDegR'],
     elbowDeg:['elbowDegL','elbowDegR'], pronationDeg:['pronationDegL','pronationDegR'] };
   for (const [oldKey, sides] of Object.entries(legacy))
     if (Number.isFinite(Number(input[oldKey])) && input[sides[0]] === undefined && input[sides[1]] === undefined)
@@ -395,6 +402,9 @@ const TWEAK_DEFS = [
   ['hip', 'hipCm', 'tweakHip', 'tweakHipLabel', ' cm'],
   ['hipFlexL', 'hipFlexDegL', 'tweakHipFlexL', 'tweakHipFlexLLabel', '°'],
   ['hipFlexR', 'hipFlexDegR', 'tweakHipFlexR', 'tweakHipFlexRLabel', '°'],
+  ['hingeL', 'hingeDegL', 'tweakHingeL', 'tweakHingeLLabel', '°'],
+  ['hingeR', 'hingeDegR', 'tweakHingeR', 'tweakHingeRLabel', '°'],
+  ['hingeShift', 'hingeShiftCm', 'tweakHingeShift', 'tweakHingeShiftLabel', ' cm'],
   ['hipAbdL', 'hipAbdDegL', 'tweakHipAbdL', 'tweakHipAbdLLabel', '°'],
   ['hipAbdR', 'hipAbdDegR', 'tweakHipAbdR', 'tweakHipAbdRLabel', '°'],
   ['kneeL', 'kneeDegL', 'tweakKneeL', 'tweakKneeLLabel', '°'],
@@ -410,7 +420,7 @@ const TWEAK_DEFS = [
   ['load', 'loadCm', 'tweakLoad', 'tweakLoadLabel', ' cm'],
   ['loadHeight', 'loadHeightCm', 'tweakLoadHeight', 'tweakLoadHeightLabel', ' cm']];
 const TWEAK_PAIRS = {};
-for (const base of ['hipFlexDeg','hipAbdDeg','kneeDeg','ankleDeg','shoulderDeg','elbowDeg','pronationDeg']) {
+for (const base of ['hipFlexDeg','hingeDeg','hipAbdDeg','kneeDeg','ankleDeg','shoulderDeg','elbowDeg','pronationDeg']) {
   TWEAK_PAIRS[base+'L'] = base+'R'; TWEAK_PAIRS[base+'R'] = base+'L';
 }
 let spineBones = [], pelvisBone = null, propNodes = [], bonesByName = {};
@@ -472,6 +482,41 @@ function applyTweakValues(tw, sign) {
   }
   const t = tweakTargets(tw);
   rotateBone(pelvisBone, -sign * tw.pelvisDeg); // + = anterior tilt
+  // Hip flexion, closed-chain form (trunk hinge, body toward femur):
+  // pelvis+trunk rotate about the femoral-head axis while the thighs
+  // counter-rotate so feet/legs stay planted; the spine is a child
+  // of the pelvis, so it follows neutrally with no extra curve.
+  // Unequal sides: pelvis pitch follows the support side when one
+  // side extends (golfer's lift), otherwise the mean; small roll/yaw
+  // from the difference keeps the pelvis near level.
+  const hingeL = tw.hingeDegL || 0, hingeR = tw.hingeDegR || 0;
+  if (pelvisBone && (hingeL || hingeR || tw.hingeShiftCm)) {
+    const pitch = (hingeL * hingeR <= 0 && Math.max(hingeL, hingeR) > 0)
+      ? Math.max(hingeL, hingeR) : (hingeL + hingeR) / 2;
+    const roll = THREE.MathUtils.clamp((hingeL - hingeR) * 0.15, -15, 15);
+    const yaw = THREE.MathUtils.clamp((hingeL - hingeR) * 0.1, -10, 10);
+    rotateBone(pelvisBone, -sign * pitch);
+    rotateBone(pelvisBone, sign * roll, _axisZ);
+    rotateBone(pelvisBone, sign * yaw, _axisY);
+    // Keep the support femoral head seated: translate the pelvis so
+    // the head centre (pelvis-local, measured in the build) returns
+    // to its pre-rotation position; the socket then rotates about
+    // the head instead of dragging it out of the acetabulum.
+    const supportSx = hingeR >= hingeL ? 1 : -1;
+    const headOffset = new THREE.Vector3(supportSx * 0.088, 0.001, -0.023);
+    const rot = new THREE.Quaternion().setFromEuler(new THREE.Euler(
+      THREE.MathUtils.degToRad(-pitch), THREE.MathUtils.degToRad(yaw),
+      THREE.MathUtils.degToRad(roll), 'XYZ'));
+    const delta = headOffset.clone().sub(headOffset.clone().applyQuaternion(rot));
+    pelvisBone.position.addScaledVector(delta, sign);
+    // Buttocks shift posteriorly (+z local) to counterbalance the
+    // trunk mass moving forward: geometric auto amount plus the
+    // manual extra-adjust slider. Slight drop as the hinge deepens.
+    const autoShiftCm = 18 * Math.sin(THREE.MathUtils.degToRad(Math.max(0, pitch)));
+    pelvisBone.position.z += sign * (autoShiftCm + (tw.hingeShiftCm || 0)) / 100;
+    pelvisBone.position.y -= sign * 0.05 * (1 - Math.cos(THREE.MathUtils.degToRad(pitch)));
+  }
+  if (pelvisBone && tw.hipCm) pelvisBone.position.y += sign * tw.hipCm / 100;
   if (tw.neckDeg && t.neck.length)
     t.neck.forEach(bone => rotateBone(bone, -sign * tw.neckDeg / t.neck.length)); // + = look down/forward
   // Independent left/right limb offsets. Hip abduction rotates the
@@ -484,6 +529,16 @@ function applyTweakValues(tw, sign) {
     const thigh = bonesByName[`Thigh_${side}`], shin = bonesByName[`Shin_${side}`],
       foot = bonesByName[`Foot_${side}`], upper = bonesByName[`UpperArm_${side}`],
       forearm = bonesByName[`Forearm_${side}`];
+    // Closed-chain counter-rotation: premultiply in pelvis space so
+    // it exactly cancels the pelvis pitch at this hip (local-axis
+    // multiplication would not commute with the thigh orientation
+    // and the planted leg would drift). Applied before the
+    // open-chain offset so the sign=-1 undo unwinds in reverse.
+    if (tw[`hingeDeg${side}`] && thigh) {
+      _q.setFromAxisAngle(_axisX, THREE.MathUtils.degToRad(sign * tw[`hingeDeg${side}`]));
+      thigh.quaternion.premultiply(_q);
+    }
+    // Open-chain hip flexion: femur toward body, trunk untouched.
     if (tw[`hipFlexDeg${side}`]) rotateBone(thigh, sign * tw[`hipFlexDeg${side}`]);
     const abd = tw[`hipAbdDeg${side}`] || 0;
     if (abd) {
@@ -620,11 +675,11 @@ function lerpPropAdjust(a, b, u) {
 }
 
 // --- DesignDoll-style bone rotation editor ---
-const BONE_LABELS = { Pelvis:'骨盆', Head:'頭部',
+const BONE_LABELS = { Pelvis:'骨盆（軀幹髖鉸鏈）', Head:'頭部',
   UpperArm_L:'左上臂（肩）', UpperArm_R:'右上臂（肩）',
   Forearm_L:'左前臂（肘）', Forearm_R:'右前臂（肘）',
   Hand_L:'左手（腕）', Hand_R:'右手（腕）',
-  Thigh_L:'左大腿（髖）', Thigh_R:'右大腿（髖）',
+  Thigh_L:'左大腿（股骨上抬）', Thigh_R:'右大腿（股骨上抬）',
   Shin_L:'左小腿（膝）', Shin_R:'右小腿（膝）',
   Foot_L:'左腳（踝）', Foot_R:'右腳（踝）' };
 function boneLabel(name) {
@@ -650,7 +705,7 @@ function boneLimits(name) {
   if (/^Foot_/.test(name)) return [-50, 20, -30, 30, -20, 20];  // ankle: -X plantarflexion 50 / +X dorsiflexion 20, inversion/eversion
   if (/^[LTC]\d+$/.test(name)) return [-15, 15, -15, 15, -15, 15];
   if (name === 'Head') return [-60, 60, -70, 70, -45, 45];
-  if (name === 'Pelvis') return [-45, 45, -45, 45, -45, 45];
+  if (name === 'Pelvis') return [-100, 30, -45, 45, -45, 45]; // X- = trunk hinge forward
   return [-90, 90, -90, 90, -90, 90];
 }
 const boneOffsets = new Map(); // name -> THREE.Quaternion (local offset)
@@ -664,6 +719,7 @@ transformControls.setSpace('local');
 transformControls.size = 0.7; // large touch handles for iPad
 scene.add(transformControls);
 let tcDragging = false, proxyStartQuat = new THREE.Quaternion(), offsetStart = new THREE.Quaternion();
+let hingeStart = { L: 0, R: 0 }; // hinge slider values when a pelvis drag begins
 transformControls.addEventListener('dragging-changed', e => {
   tcDragging = e.value;
   controls.enabled = !e.value; // dragging the ring never orbits the camera
@@ -672,6 +728,7 @@ transformControls.addEventListener('dragging-changed', e => {
       insertKeyframeAtCurrentTime();
     proxyStartQuat.copy(boneProxy.quaternion);
     offsetStart.copy(boneOffsets.get(selectedBoneName) || new THREE.Quaternion());
+    hingeStart = { L: tweaks.hingeDegL, R: tweaks.hingeDegR };
   }
 });
 transformControls.addEventListener('objectChange', () => {
@@ -684,7 +741,24 @@ transformControls.addEventListener('objectChange', () => {
   bone.parent.getWorldQuaternion(parentWorld);
   const deltaLocal = parentWorld.clone().invert().multiply(deltaWorld).multiply(parentWorld);
   const offset = deltaLocal.multiply(offsetStart);
-  boneOffsets.set(selectedBoneName, clampBoneOffset(selectedBoneName, offset));
+  if (selectedBoneName === 'Pelvis') {
+    // Dragging the pelvis ring forward/back is the trunk hinge
+    // (body toward femur), not a whole-body pelvis tilt: route the
+    // X component into the hinge sliders (legs counter-rotate and
+    // stay planted), keep only Y/Z as a bone offset.
+    const e = new THREE.Euler().setFromQuaternion(offset, 'XYZ');
+    const hinge = THREE.MathUtils.clamp(
+      (hingeStart.L + hingeStart.R) / 2 - THREE.MathUtils.radToDeg(e.x), -30, 100);
+    const diff = hingeStart.L - hingeStart.R;
+    tweaks.hingeDegL = Math.round(THREE.MathUtils.clamp(hinge + diff / 2, -30, 100) * 10) / 10;
+    tweaks.hingeDegR = Math.round(THREE.MathUtils.clamp(hinge - diff / 2, -30, 100) * 10) / 10;
+    syncTweakInputs();
+    e.x = 0;
+    boneOffsets.set(selectedBoneName, clampBoneOffset(selectedBoneName,
+      new THREE.Quaternion().setFromEuler(e)));
+  } else {
+    boneOffsets.set(selectedBoneName, clampBoneOffset(selectedBoneName, offset));
+  }
   if (isEditingAtKeyframe()) editDirty = true;
   updateBoneInfo();
 });
@@ -917,7 +991,8 @@ function anatomicalAngles(name) {
     const pron = -side * y;
     return `肘屈曲 ${r(x)}°・前臂${pron >= 0 ? '旋前 Pronation' : '旋後 Supination'} ${r(Math.abs(pron))}°`;
   }
-  if (/^Thigh_/.test(name)) return `髖${x >= 0 ? '屈曲' : '伸展'} ${r(Math.abs(x))}°・外展 ${r(-side * z)}°・旋轉 ${r(y)}°`;
+  if (/^Thigh_/.test(name)) return `股骨上抬髖${x >= 0 ? '屈曲' : '伸展'} ${r(Math.abs(x))}°（open chain）・外展 ${r(-side * z)}°・旋轉 ${r(y)}°`;
+  if (name === 'Pelvis') return `軀幹髖鉸鏈（身體往股骨，closed chain）左 ${r(tweaks.hingeDegL)}°・右 ${r(tweaks.hingeDegR)}°，脊椎中立跟隨骨盆；臀部後移自動＋額外 ${r(tweaks.hingeShiftCm)} cm`;
   if (/^UpperArm_/.test(name)) return `肩${x >= 0 ? '前舉' : '後伸'} ${r(Math.abs(x))}°・外展 ${r(-side * z)}°・旋轉 ${r(y)}°`;
   if (/^Hand_/.test(name)) return `腕${x >= 0 ? '屈曲' : '伸展'} ${r(Math.abs(x))}°・橈尺偏 ${r(z)}°`;
   if (/^Foot_/.test(name)) return `踝${x >= 0 ? '背屈' : '蹠屈'} ${r(Math.abs(x))}°`;
@@ -956,6 +1031,17 @@ function deselectBone() {
 }
 function rotateSelectedBone(degX = 0, degY = 0, degZ = 0) {
   if (!selectedBoneName) return false;
+  if (selectedBoneName === 'Pelvis' && degX) {
+    // Programmatic pelvis X rotation = trunk hinge (see drag path).
+    const hinge = THREE.MathUtils.clamp(
+      (tweaks.hingeDegL + tweaks.hingeDegR) / 2 - degX, -30, 100);
+    const diff = tweaks.hingeDegL - tweaks.hingeDegR;
+    tweaks.hingeDegL = Math.round(THREE.MathUtils.clamp(hinge + diff / 2, -30, 100) * 10) / 10;
+    tweaks.hingeDegR = Math.round(THREE.MathUtils.clamp(hinge - diff / 2, -30, 100) * 10) / 10;
+    syncTweakInputs();
+    degX = 0;
+    if (!degY && !degZ) { updateBoneInfo(); return true; }
+  }
   if (activeCustom && activeCustom === editingCustom && !isEditingAtKeyframe())
     insertKeyframeAtCurrentTime();
   const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(
@@ -1046,7 +1132,36 @@ function hipCheck() {
   out.tweaks = { ...tweaks };
   return out;
 }
-window.__poseEditor = { selectBone, rotateSelectedBone, tweakJsonText, hipCheck,
+function hingeCheck() {
+  // Femoral head (Thigh origin) vs acetabulum centre (pelvis-local
+  // point transformed to world): distance must stay ~0 in both hip
+  // flexion forms. Trunk/thigh pitch measured from vertical.
+  if (!model) return null;
+  model.updateMatrixWorld(true);
+  const out = { tweaks: { hingeDegL: tweaks.hingeDegL, hingeDegR: tweaks.hingeDegR,
+    hipFlexDegL: tweaks.hipFlexDegL, hipFlexDegR: tweaks.hipFlexDegR,
+    hingeShiftCm: tweaks.hingeShiftCm } };
+  for (const side of ['L', 'R']) {
+    const sx = side === 'R' ? 1 : -1;
+    const head = bonesByName[`Thigh_${side}`].getWorldPosition(new THREE.Vector3());
+    const socket = pelvisBone.localToWorld(new THREE.Vector3(sx * 0.088, 0.001, -0.023));
+    const knee = bonesByName[`Shin_${side}`].getWorldPosition(new THREE.Vector3());
+    const thighDir = knee.clone().sub(head).normalize();
+    out[side] = {
+      headSocketMm: Math.round(head.distanceTo(socket) * 10000) / 10,
+      femoralHead: head.toArray().map(v => Math.round(v * 1000) / 1000),
+      thighFromVerticalDeg: Math.round(THREE.MathUtils.radToDeg(
+        Math.acos(THREE.MathUtils.clamp(thighDir.dot(new THREE.Vector3(0, -1, 0)), -1, 1))) * 10) / 10 };
+  }
+  const pelvisPos = pelvisBone.getWorldPosition(new THREE.Vector3());
+  const t1Pos = bonesByName['T1'].getWorldPosition(new THREE.Vector3());
+  const trunkDir = t1Pos.sub(pelvisPos).normalize();
+  out.trunkFromVerticalDeg = Math.round(THREE.MathUtils.radToDeg(
+    Math.acos(THREE.MathUtils.clamp(trunkDir.dot(new THREE.Vector3(0, 1, 0)), -1, 1))) * 10) / 10;
+  out.pelvisPos = pelvisPos.toArray().map(v => Math.round(v * 1000) / 1000);
+  return out;
+}
+window.__poseEditor = { selectBone, rotateSelectedBone, tweakJsonText, hipCheck, hingeCheck,
   highlightBones, armElevationDeg, upperLimbCheck,
   get selectedBoneName() { return selectedBoneName; },
   get scapAngles() { return scapAngles; } };
@@ -2203,6 +2318,27 @@ new GLTFLoader().load('exports/spine_lifting_3d.glb', gltf => {
     document.getElementById('customJson').value = JSON.stringify(result, null, 2);
     console.log('PHASE_TEST', JSON.stringify(result));
   }
+  if (params.get('testHinge') === '1') {
+    // Headless: both hip-flexion forms at 60 deg from standing.
+    const snap = () => { window.__recordSetTime(4.9); return hingeCheck(); };
+    document.getElementById('tweakReset').click();
+    const neutral = snap();
+    tweaks.hingeDegL = tweaks.hingeDegR = 60; syncTweakInputs();
+    const hinge = snap();
+    document.getElementById('tweakReset').click();
+    tweaks.hipFlexDegL = tweaks.hipFlexDegR = 60; syncTweakInputs();
+    const femurRaise = snap();
+    document.getElementById('tweakReset').click();
+    tweaks.hingeDegR = 60; tweaks.hingeDegL = -20; syncTweakInputs();
+    const singleLeg = snap();
+    selectBone('Pelvis'); rotateSelectedBone(-30);
+    const pelvisDrag = { hingeDegL: tweaks.hingeDegL, hingeDegR: tweaks.hingeDegR };
+    document.getElementById('tweakReset').click();
+    const result = { neutral, hinge, femurRaise, singleLeg, pelvisDrag,
+      exported: JSON.parse(tweakJsonText()).tweaks };
+    document.getElementById('customJson').value = JSON.stringify(result, null, 2);
+    console.log('HINGE_TEST', JSON.stringify(result));
+  }
   status.textContent = activeCustom ? status.textContent
     : '模型已載入：五組動作可切換（深蹲、硬舉、錯誤彎腰、坐姿起身、高爾夫式拾取），神經層預設關閉。';
 }, undefined, error => {
@@ -2260,9 +2396,10 @@ document.getElementById('speed').addEventListener('input', e => {
 const TWEAK_HIGHLIGHT = {
   trunkDeg: () => spineBones.map(b => b.name), curveDeg: () => spineBones.map(b => b.name),
   pelvisDeg: () => ['Pelvis'], neckDeg: () => ['C7','C6','C5','C4','C3','C2','C1','Head'],
-  hipCm: () => ['Pelvis', 'Thigh_L', 'Thigh_R'], loadCm: () => [], loadHeightCm: () => [] };
+  hipCm: () => ['Pelvis', 'Thigh_L', 'Thigh_R'], hingeShiftCm: () => ['Pelvis'], loadCm: () => [], loadHeightCm: () => [] };
 for (const side of ['L','R']) {
   TWEAK_HIGHLIGHT[`hipFlexDeg${side}`] = () => [`Thigh_${side}`];
+  TWEAK_HIGHLIGHT[`hingeDeg${side}`] = () => ['Pelvis', ...spineBones.map(b => b.name), `Thigh_${side}`];
   TWEAK_HIGHLIGHT[`hipAbdDeg${side}`] = () => [`Thigh_${side}`, `Shin_${side}`, `Foot_${side}`];
   TWEAK_HIGHLIGHT[`kneeDeg${side}`] = () => [`Shin_${side}`];
   TWEAK_HIGHLIGHT[`ankleDeg${side}`] = () => [`Foot_${side}`];

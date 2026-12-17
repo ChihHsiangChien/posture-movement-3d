@@ -76,7 +76,9 @@ Repo 只放網頁需要的檔案（`index.html`、`exports/`、`vendor/`、
 | 軀幹 | 骨盆傾角偏移 | ±15° | 旋轉骨盆骨骼 |
 | 軀幹 | 頸部角度偏移 | ±20° | 分配到頸椎與頭骨骼 |
 | 下肢 | 髖部高度偏移 | ±8 cm | 平移骨盆（腳會離地／入地，屬示意） |
-| 下肢 | 左／右髖屈曲 | -30°～+90° | 左右獨立，繞股骨頭中心 |
+| 下肢 | 左／右股骨上抬（髖屈曲） | -30°～+90° | **open chain**：大腿繞股骨頭往身體上抬，軀幹不動；左右獨立 |
+| 下肢 | 左／右軀幹髖鉸鏈（身體往股骨） | -30°～+100° | **closed chain**：雙腳與大腿固定，骨盆＋軀幹繞股骨頭中心向前旋轉，脊椎中立跟隨骨盆，臀部自動後移（18·sin 鉸鏈角 cm）補償重心；左右可不同（單側鉸鏈：支撐側調大、後伸側小或負值，骨盆近水平） |
+| 下肢 | 臀部後移額外調整 | -10～+20 cm | 在自動後移之外再增減 |
 | 下肢 | 左／右髖外展/內收（站距） | 內收 -20°～外展 +35° | **繞股骨頭中心旋轉大腿**，股骨頭留在髖臼內（不再平移整腿）；踝自動補償使腳掌平貼，骨盆依幾何縮短下降保持接地 |
 | 下肢 | 左／右膝屈曲 | -10°～+90° | +屈曲（小腿向後，腳跟朝臀部）／-伸直；左右獨立 |
 | 下肢 | 左／右踝背屈／蹠屈 | 背屈 +20°／蹠屈 -50° | +背屈 Dorsiflexion（腳尖上勾）／-蹠屈 Plantarflexion（腳尖下壓）；左右獨立、同號 |
@@ -87,9 +89,9 @@ Repo 只放網頁需要的檔案（`index.html`、`exports/`、`vendor/`、
 **左右同步**：滑桿區上方勾選框預設勾選，拉一側另一側跟隨（對稱動作方便）；
 取消勾選後左右完全獨立。匯出 JSON、URL、localStorage 與關鍵點都存
 左右分開欄位（`kneeDegL/R`、`hipAbdDegL/R`、`ankleDegL/R`、
-`shoulderDegL/R`、`elbowDegL/R`、`pronationDegL/R`、`hipFlexDegL/R`）；
-舊版同步值（`kneeDeg`、`stanceCm` 等）載入時自動展開左右
-（`stanceCm` 換算為髖外展角度）。URL 例：`?kneeL=45&hipAbdR=20&pronationR=60`，
+`shoulderDegL/R`、`elbowDegL/R`、`pronationDegL/R`、`hipFlexDegL/R`、`hingeDegL/R`、`hingeShiftCm`）；
+舊版同步值（`kneeDeg`、`hipFlexDeg`、`stanceCm` 等，舊髖屈曲欄位對應股骨上抬）載入時自動展開左右
+（`stanceCm` 換算為髖外展角度）。URL 例：`?kneeL=45&hipAbdR=20&pronationR=60&hingeL=60&hingeR=60`，
 舊參數 `?knee=30&stance=10` 仍可用。
 | 負重 | 負重距離偏移 | ±15 cm | 平移箱子／壺鈴／椅子（手不跟隨，屬示意） |
 | 負重 | 負重高度偏移 | ±15 cm | 同上，上下平移 |
@@ -107,6 +109,10 @@ Repo 只放網頁需要的檔案（`index.html`、`exports/`、`vendor/`、
 `?mode=SquatLift&t=2&playing=0&trunk=5&curve=3&hipFlexL=10&hipAbdR=15&kneeL=45&elbowR=20&pronationR=45&ankleL=-30&load=5`
 
 ## 4. 姿勢調整方法二：DesignDoll 式點選肢體旋轉
+
+髖屈曲兩種形式在點選時分工：**點選大腿＝股骨上抬**（open chain），
+**點選骨盆前後拖曳＝軀幹髖鉸鏈**（closed chain，寫入 `hingeDegL/R`
+滑桿，雙腿反向補償保持踩地、臀部自動後移）；面板會標明目前形式與角度。
 
 - 點選上臂／前臂／手、大腿／小腿／腳、頭、骨盆或任一脊椎節段
   （肋骨、鎖骨、肩胛、頭骨、髖骨會對應到所屬骨骼），出現旋轉環，
