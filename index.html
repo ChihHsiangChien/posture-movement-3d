@@ -11,9 +11,6 @@
   #app { display: grid; grid-template-columns: minmax(0, 1fr) 352px; height: 100dvh; }
   #stage { position: relative; min-width: 0; min-height: 0; }
   canvas { display: block; width: 100%; height: 100%; touch-action: none; }
-  #title { position: absolute; left: 18px; top: 16px; pointer-events: none; text-shadow: 0 2px 12px #000; }
-  #title h1 { margin: 0; font-size: clamp(22px, 3vw, 36px); letter-spacing: .02em; }
-  #title p { margin: 5px 0 0; color: var(--muted); font-size: 15px; }
   #status { position: absolute; left: 18px; bottom: 16px; max-width: min(560px, calc(100% - 36px)); padding: 10px 13px; border: 1px solid var(--line); border-radius: 12px; background: rgba(20,18,15,.82); color: var(--muted); font-size: 14px; line-height: 1.45; }
   aside { overflow-y: auto; padding: 16px; background: var(--panel); border-left: 1px solid var(--line); }
   h2 { margin: 16px 0 9px; font-size: 16px; }
@@ -55,15 +52,17 @@
   #panelTabs { position: sticky; top: -16px; z-index: 4; display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; padding: 12px 0 10px; margin: -6px 0 8px; background: var(--panel); }
   #panelTabs button { min-height: 48px; padding: 0 2px; font-size: 14px; }
   .tab-panel[hidden] { display: none; }
+  #partBookmarks { position: sticky; top: 52px; z-index: 3; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 8px 0; margin: 0 0 6px; background: var(--panel); }
+  #partBookmarks button { min-height: 44px; padding: 0 2px; font-size: 14.5px; }
+  details.joint-group { scroll-margin-top: 232px; }
   .tab-panel > h2:first-child { margin-top: 2px; }
   html.clean #app { grid-template-columns: 1fr; grid-template-rows: 1fr; }
   html.clean #panelToggle { display: none !important; }
-  html.clean aside, html.clean #title, html.clean #status { display: none !important; }
+  html.clean aside, html.clean #status { display: none !important; }
   @media (max-width: 820px) {
     #app { grid-template-rows: minmax(0, 1fr) 46dvh; grid-template-columns: 1fr; }
     body.panel-collapsed #app { grid-template-rows: 1fr; }
     aside { border-left: 0; border-top: 1px solid var(--line); }
-    #title { left: 12px; top: 10px; }
     #status { display: none; }
   }
 </style>
@@ -78,7 +77,6 @@
 <body>
 <div id="app">
   <main id="stage">
-    <div id="title"><h1>姿勢與動作 3D 解剖模擬器</h1><p>Posture &amp; Movement 3D Anatomy Simulator</p><p>拖曳旋轉・雙指／滾輪縮放・點選脊椎逐節高亮</p></div>
     <button id="panelToggle" aria-label="收合或展開右側面板">面板</button>
     <div id="status">正在載入 Blender GLB 模型…</div>
   </main>
@@ -147,7 +145,7 @@
     <label for="jointSearch">搜尋關節滑桿</label>
     <input id="jointSearch" type="search" placeholder="例如：肩外展、髖內旋、頸旋轉…" style="width:100%;min-height:44px">
     <label class="sync-row" for="tweakSync"><input id="tweakSync" type="checkbox" checked><span>左右同步（取消勾選後左右肢體獨立調整）</span></label>
-<details class="joint-group" id="joint-neck" open><summary>頸椎 Cervical spine</summary><div class="joint-slider"><label for="tweakNeck">頸部角度偏移（屈曲+/伸展-） <span id="tweakNeckLabel">0°</span></label><input id="tweakNeck" type="range" min="-20" max="20" step="0.5" value="0"></div><div class="joint-slider"><label for="tweakNeckFlex">頸椎屈曲+／伸展- Flexion/Extension（逐節分配，極限 -30°～+50°） <span id="tweakNeckFlexLabel">0°</span></label><input id="tweakNeckFlex" type="range" min="-30" max="50" step="1" value="0"></div><div class="joint-slider"><label for="tweakNeckLat">頸椎側彎 Lateral flexion（右+/左-，逐節分配，極限 ±45°） <span id="tweakNeckLatLabel">0°</span></label><input id="tweakNeckLat" type="range" min="-45" max="45" step="1" value="0"></div><div class="joint-slider"><label for="tweakNeckRot">頸椎旋轉 Rotation（右轉+/左轉-，逐節分配，極限 ±80°） <span id="tweakNeckRotLabel">0°</span></label><input id="tweakNeckRot" type="range" min="-80" max="80" step="1" value="0"></div><div class="joint-slider"><label for="tweakHeadForward">頭部前移（頸椎曲度分配：下頸屈曲＋上頸伸展，頭不離頸） <span id="tweakHeadForwardLabel">0 cm</span></label><input id="tweakHeadForward" type="range" min="0" max="12" step="0.5" value="0"></div></details><details class="joint-group" id="joint-trunk" open><summary>軀幹（胸腰椎）Thoracolumbar spine</summary><div class="joint-slider"><label for="tweakTrunk">軀幹前傾偏移（屈曲+/伸展-） <span id="tweakTrunkLabel">0°</span></label><input id="tweakTrunk" type="range" min="-15" max="15" step="0.5" value="0"></div><div class="joint-slider"><label for="tweakCurve">脊椎彎曲偏移（屈曲+/伸展-） <span id="tweakCurveLabel">0°</span></label><input id="tweakCurve" type="range" min="-10" max="10" step="0.5" value="0"></div><div class="joint-slider"><label for="tweakTrunkLat">胸腰椎側彎 Lateral flexion（右+/左-，逐節分配，極限 ±35°） <span id="tweakTrunkLatLabel">0°</span></label><input id="tweakTrunkLat" type="range" min="-35" max="35" step="1" value="0"></div><div class="joint-slider"><label for="tweakTrunkRot">胸腰椎旋轉 Rotation（右轉+/左轉-，逐節分配，極限 ±45°） <span id="tweakTrunkRotLabel">0°</span></label><input id="tweakTrunkRot" type="range" min="-45" max="45" step="1" value="0"></div><div class="joint-slider"><label for="tweakKyphosis">胸椎後凸增加角（正常約 40°，駝背 70°+） <span id="tweakKyphosisLabel">0°</span></label><input id="tweakKyphosis" type="range" min="0" max="40" step="1" value="0"></div><div class="joint-slider"><label for="tweakPelvis">骨盆傾角偏移（前傾+/後傾-） <span id="tweakPelvisLabel">0°</span></label><input id="tweakPelvis" type="range" min="-30" max="30" step="0.5" value="0"></div></details><details class="joint-group" id="joint-lumbar" open><summary>腰椎 Lumbar spine（L1-L5）</summary><div class="joint-slider"><label for="tweakLordosis">腰椎前凸曲度 Lordosis（加大+/變平-/反弓，逐節 L1-L5，極限 -25°～+30°） <span id="tweakLordosisLabel">0°</span></label><input id="tweakLordosis" type="range" min="-25" max="30" step="1" value="0"></div><div class="joint-slider"><label for="tweakLumbarFlex">腰椎屈曲+／伸展- Flexion/Extension（逐節 L1-L5，極限 -25°～+50°） <span id="tweakLumbarFlexLabel">0°</span></label><input id="tweakLumbarFlex" type="range" min="-25" max="50" step="1" value="0"></div><div class="joint-slider"><label for="tweakLumbarLat">腰椎側彎 Lateral flexion（右+/左-，逐節 L1-L5，極限 ±20°） <span id="tweakLumbarLatLabel">0°</span></label><input id="tweakLumbarLat" type="range" min="-20" max="20" step="1" value="0"></div><div class="joint-slider"><label for="tweakLumbarRot">腰椎旋轉 Rotation（右轉+/左轉-，每節約 2°、總量極限 ±10°） <span id="tweakLumbarRotLabel">0°</span></label><input id="tweakLumbarRot" type="range" min="-10" max="10" step="0.5" value="0"></div><p class="note">腰椎與胸椎、骨盆傾角分開控制：曲度／屈伸／側彎／旋轉只逐節分配 L1-L5，不帶動骨盆與下肢。</p></details><details class="joint-group" id="joint-shoulder" open><summary>肩關節 Shoulder</summary><div class="limb-grid"><div class="joint-slider"><label for="tweakShoulderL">左肩前舉+／後伸- Flexion/Extension（總角度，極限 -60°～+180°） <span id="tweakShoulderLLabel">0°</span></label><input id="tweakShoulderL" type="range" min="-60" max="180" step="1" value="0"></div><div class="joint-slider"><label for="tweakShoulderR">右肩前舉+／後伸- Flexion/Extension（總角度，極限 -60°～+180°） <span id="tweakShoulderRLabel">0°</span></label><input id="tweakShoulderR" type="range" min="-60" max="180" step="1" value="0"></div><div class="joint-slider"><label for="tweakShoulderAbdL">左肩外展+／內收- Abduction/Adduction（極限 -30°～+180°） <span id="tweakShoulderAbdLLabel">0°</span></label><input id="tweakShoulderAbdL" type="range" min="-30" max="180" step="1" value="0"></div><div class="joint-slider"><label for="tweakShoulderAbdR">右肩外展+／內收- Abduction/Adduction（極限 -30°～+180°） <span id="tweakShoulderAbdRLabel">0°</span></label><input id="tweakShoulderAbdR" type="range" min="-30" max="180" step="1" value="0"></div><div class="joint-slider"><label for="tweakShoulderHorizL">左肩水平內收+／水平外展- Horizontal adduction/abduction（極限 -60°～+140°） <span id="tweakShoulderHorizLLabel">0°</span></label><input id="tweakShoulderHorizL" type="range" min="-60" max="140" step="1" value="0"></div><div class="joint-slider"><label for="tweakShoulderHorizR">右肩水平內收+／水平外展- Horizontal adduction/abduction（極限 -60°～+140°） <span id="tweakShoulderHorizRLabel">0°</span></label><input id="tweakShoulderHorizR" type="range" min="-60" max="140" step="1" value="0"></div><div class="joint-slider"><label for="tweakShoulderRotL">左肩內旋+／外旋- Internal/External rotation（極限 ±90°） <span id="tweakShoulderRotLLabel">0°</span></label><input id="tweakShoulderRotL" type="range" min="-90" max="90" step="1" value="0"></div><div class="joint-slider"><label for="tweakShoulderRotR">右肩內旋+／外旋- Internal/External rotation（極限 ±90°） <span id="tweakShoulderRotRLabel">0°</span></label><input id="tweakShoulderRotR" type="range" min="-90" max="90" step="1" value="0"></div></div><div id="shoulderStatus" class="note" style="margin:2px 0 6px"></div><p class="note">前舉／外展總角度由盂肱關節約 2/3（極限約 120°）＋肩胛骨上旋約 1/3（極限約 60°）組成（肩胛肱骨節律 2:1），鎖骨配合抬升，肱骨頭留在關節盂；節律只在前舉／外展參與。</p></details><details class="joint-group" id="joint-elbow"><summary>肘與前臂 Elbow &amp; forearm</summary><div class="limb-grid"><div class="joint-slider"><label for="tweakElbowL">左肘屈曲+／伸展- Flexion/Extension（極限 -10°～+145°） <span id="tweakElbowLLabel">0°</span></label><input id="tweakElbowL" type="range" min="-10" max="145" step="1" value="0"></div><div class="joint-slider"><label for="tweakElbowR">右肘屈曲+／伸展- Flexion/Extension（極限 -10°～+145°） <span id="tweakElbowRLabel">0°</span></label><input id="tweakElbowR" type="range" min="-10" max="145" step="1" value="0"></div><div class="joint-slider"><label for="tweakPronationL">左前臂旋前+／旋後- Pronation/Supination（橈骨繞尺骨，極限 ±80°） <span id="tweakPronationLLabel">0°</span></label><input id="tweakPronationL" type="range" min="-80" max="80" step="1" value="0"></div><div class="joint-slider"><label for="tweakPronationR">右前臂旋前+／旋後- Pronation/Supination（橈骨繞尺骨，極限 ±80°） <span id="tweakPronationRLabel">0°</span></label><input id="tweakPronationR" type="range" min="-80" max="80" step="1" value="0"></div></div></details><details class="joint-group" id="joint-wrist"><summary>腕關節 Wrist</summary><div class="limb-grid"><div class="joint-slider"><label for="tweakWristFlexL">左腕屈曲+（掌貼箱面調整）／伸展- Flexion/Extension（極限 -70°～+80°） <span id="tweakWristFlexLLabel">0°</span></label><input id="tweakWristFlexL" type="range" min="-70" max="80" step="1" value="0"></div><div class="joint-slider"><label for="tweakWristFlexR">右腕屈曲+（掌貼箱面調整）／伸展- Flexion/Extension（極限 -70°～+80°） <span id="tweakWristFlexRLabel">0°</span></label><input id="tweakWristFlexR" type="range" min="-70" max="80" step="1" value="0"></div><div class="joint-slider"><label for="tweakWristDevL">左腕橈偏+／尺偏- Radial/Ulnar deviation（極限 -40°～+20°） <span id="tweakWristDevLLabel">0°</span></label><input id="tweakWristDevL" type="range" min="-40" max="20" step="1" value="0"></div><div class="joint-slider"><label for="tweakWristDevR">右腕橈偏+／尺偏- Radial/Ulnar deviation（極限 -40°～+20°） <span id="tweakWristDevRLabel">0°</span></label><input id="tweakWristDevR" type="range" min="-40" max="20" step="1" value="0"></div></div><div class="limb-grid"><div class="joint-slider"><label for="tweakFingerL">左手指握拳程度 Finger flexion（0% 張開～100% 握拳，含模式預設） <span id="tweakFingerLLabel">0%</span></label><input id="tweakFingerL" type="range" min="-100" max="100" step="1" value="0"></div><div class="joint-slider"><label for="tweakFingerR">右手指握拳程度 Finger flexion（0% 張開～100% 握拳，含模式預設） <span id="tweakFingerRLabel">0%</span></label><input id="tweakFingerR" type="range" min="-100" max="100" step="1" value="0"></div></div><div class="grid"><button data-finger-preset="0">張開</button><button data-finger-preset="100">握拳</button><button data-finger-preset="80">握把</button><button data-finger-preset="45">托抱</button></div><div id="gripStatus" class="note" style="margin:2px 0 6px"></div><p class="note">腕旋轉中心在橈骨遠端關節面（舟狀骨／月狀骨處），旋前旋後時腕中心跟橈骨走。深蹲搬箱／錯誤彎腰握箱時，腕屈曲滑桿就是掌面貼合箱側的調整方向（左右獨立），配合旋前與橈尺偏微調；上方即時顯示掌-箱間隙。</p></details><details class="joint-group" id="joint-hip" open><summary>髖關節 Hip</summary><div class="joint-slider"><label for="tweakHip">髖部高度偏移 <span id="tweakHipLabel">0 cm</span></label><input id="tweakHip" type="range" min="-8" max="8" step="0.5" value="0"></div><div class="joint-slider"><label for="tweakSquatDepth"><strong>蹲低程度（深蹲協調：髖鉸鏈＋閉鏈膝屈曲＋踝背屈）</strong> <span id="tweakSquatDepthLabel">0°</span></label><input id="tweakSquatDepth" type="range" min="-20" max="40" step="1" value="0"></div><p class="note">一支滑桿同時協調：軀幹髖鉸鏈 0.55×、大腿靠近小腿（閉鏈膝屈曲）1×、小腿前傾／踝背屈 0.65×、骨盆下降後移由幾何自動計算，腳掌平貼、脊椎中立。往右蹲更低、往左站更高；之後可用個別滑桿細修。</p><p class="note">髖屈曲分兩種：<strong>股骨上抬</strong>（open chain，大腿往身體、軀幹不動）與<strong>軀幹髖鉸鏈</strong>（closed chain，雙腳與大腿固定、身體往股骨，脊椎中立、臀部自動後移）。中立 0°＝站立大腿垂直，旋轉中心在股骨頭中心（髖臼內）。股骨上抬屈曲極限 130°（膝伸直受腿後肌限制約 90°、膝屈曲可達 120-140°），後伸極限 25°。單側鉸鏈（高爾夫式）把支撐側調大、後伸側調小或負值。</p><div class="limb-grid"><div class="joint-slider"><label for="tweakHingeL">左軀幹髖鉸鏈（身體往股骨，極限 -25°～+120°） <span id="tweakHingeLLabel">0°</span></label><input id="tweakHingeL" type="range" min="-25" max="120" step="1" value="0"></div><div class="joint-slider"><label for="tweakHingeR">右軀幹髖鉸鏈（身體往股骨，極限 -25°～+120°） <span id="tweakHingeRLabel">0°</span></label><input id="tweakHingeR" type="range" min="-25" max="120" step="1" value="0"></div><div class="joint-slider"><label for="tweakHipFlexL">左股骨上抬（髖屈曲+／後伸-，極限 -25°～+130°） <span id="tweakHipFlexLLabel">0°</span></label><input id="tweakHipFlexL" type="range" min="-25" max="130" step="1" value="0"></div><div class="joint-slider"><label for="tweakHipFlexR">右股骨上抬（髖屈曲+／後伸-，極限 -25°～+130°） <span id="tweakHipFlexRLabel">0°</span></label><input id="tweakHipFlexR" type="range" min="-25" max="130" step="1" value="0"></div><div class="joint-slider"><label for="tweakHipAbdL">左髖外展+／內收- Abduction/Adduction（站距，極限 -20°～+45°） <span id="tweakHipAbdLLabel">0°</span></label><input id="tweakHipAbdL" type="range" min="-20" max="45" step="0.5" value="0"></div><div class="joint-slider"><label for="tweakHipAbdR">右髖外展+／內收- Abduction/Adduction（站距，極限 -20°～+45°） <span id="tweakHipAbdRLabel">0°</span></label><input id="tweakHipAbdR" type="range" min="-20" max="45" step="0.5" value="0"></div><div class="joint-slider"><label for="tweakHipRotL">左髖內旋+／外旋- Internal/External rotation（極限 ±45°） <span id="tweakHipRotLLabel">0°</span></label><input id="tweakHipRotL" type="range" min="-45" max="45" step="1" value="0"></div><div class="joint-slider"><label for="tweakHipRotR">右髖內旋+／外旋- Internal/External rotation（極限 ±45°） <span id="tweakHipRotRLabel">0°</span></label><input id="tweakHipRotR" type="range" min="-45" max="45" step="1" value="0"></div></div><div class="joint-slider"><label for="tweakHingeShift">臀部後移額外調整（自動後移之外） <span id="tweakHingeShiftLabel">0 cm</span></label><input id="tweakHingeShift" type="range" min="-10" max="20" step="0.5" value="0"></div><p class="note">髖外展/內收與內外旋皆繞股骨頭中心旋轉，股骨頭留在髖臼內；踝自動補償使腳掌平貼。</p></details><details class="joint-group" id="joint-knee"><summary>膝關節 Knee</summary><div class="limb-grid"><div class="joint-slider"><label for="tweakKneeL">左小腿靠近大腿（膝屈曲 open，極限 -10°～+140°） <span id="tweakKneeLLabel">0°</span></label><input id="tweakKneeL" type="range" min="-10" max="140" step="0.5" value="0"></div><div class="joint-slider"><label for="tweakKneeR">右小腿靠近大腿（膝屈曲 open，極限 -10°～+140°） <span id="tweakKneeRLabel">0°</span></label><input id="tweakKneeR" type="range" min="-10" max="140" step="0.5" value="0"></div><div class="joint-slider"><label for="tweakKneeClosedL">左大腿靠近小腿（膝屈曲 closed，極限 -20°～+120°） <span id="tweakKneeClosedLLabel">0°</span></label><input id="tweakKneeClosedL" type="range" min="-20" max="120" step="0.5" value="0"></div><div class="joint-slider"><label for="tweakKneeClosedR">右大腿靠近小腿（膝屈曲 closed，極限 -20°～+120°） <span id="tweakKneeClosedRLabel">0°</span></label><input id="tweakKneeClosedR" type="range" min="-20" max="120" step="0.5" value="0"></div></div></details><details class="joint-group" id="joint-ankle"><summary>踝與足 Ankle &amp; foot</summary><div class="limb-grid"><div class="joint-slider"><label for="tweakAnkleL">左踝背屈+／蹠屈- Dorsiflexion/Plantarflexion（極限 -50°～+20°） <span id="tweakAnkleLLabel">0°</span></label><input id="tweakAnkleL" type="range" min="-50" max="20" step="1" value="0"></div><div class="joint-slider"><label for="tweakAnkleR">右踝背屈+／蹠屈- Dorsiflexion/Plantarflexion（極限 -50°～+20°） <span id="tweakAnkleRLabel">0°</span></label><input id="tweakAnkleR" type="range" min="-50" max="20" step="1" value="0"></div><div class="joint-slider"><label for="tweakAnkleInvL">左踝內翻+／外翻- Inversion/Eversion（極限 -20°～+35°） <span id="tweakAnkleInvLLabel">0°</span></label><input id="tweakAnkleInvL" type="range" min="-20" max="35" step="1" value="0"></div><div class="joint-slider"><label for="tweakAnkleInvR">右踝內翻+／外翻- Inversion/Eversion（極限 -20°～+35°） <span id="tweakAnkleInvRLabel">0°</span></label><input id="tweakAnkleInvR" type="range" min="-20" max="35" step="1" value="0"></div></div><p class="note">腳趾屈伸：目前足部為單一剛體網格、無趾骨骼節段，暫不提供滑桿（需重建模型分出趾節段）。</p></details>
+<details class="joint-group" id="joint-neck" open><summary>頸椎 Cervical spine</summary><div class="joint-slider"><label for="tweakNeck">頸部角度偏移（屈曲+/伸展-） <span id="tweakNeckLabel">0°</span></label><input id="tweakNeck" type="range" min="-20" max="20" step="0.5" value="0"></div><div class="joint-slider"><label for="tweakNeckFlex">頸椎屈曲+／伸展- Flexion/Extension（逐節分配，極限 -30°～+50°） <span id="tweakNeckFlexLabel">0°</span></label><input id="tweakNeckFlex" type="range" min="-30" max="50" step="1" value="0"></div><div class="joint-slider"><label for="tweakNeckLat">頸椎側彎 Lateral flexion（右+/左-，逐節分配，極限 ±45°） <span id="tweakNeckLatLabel">0°</span></label><input id="tweakNeckLat" type="range" min="-45" max="45" step="1" value="0"></div><div class="joint-slider"><label for="tweakNeckRot">頸椎旋轉 Rotation（右轉+/左轉-，逐節分配，極限 ±80°） <span id="tweakNeckRotLabel">0°</span></label><input id="tweakNeckRot" type="range" min="-80" max="80" step="1" value="0"></div><div class="joint-slider"><label for="tweakHeadForward">頭部前移（頸椎曲度分配：下頸屈曲＋上頸伸展，頭不離頸） <span id="tweakHeadForwardLabel">0 cm</span></label><input id="tweakHeadForward" type="range" min="0" max="12" step="0.5" value="0"></div></details><details class="joint-group" id="joint-trunk" open><summary>軀幹（胸腰椎）Thoracolumbar spine</summary><div class="joint-slider"><label for="tweakTrunk">軀幹前傾偏移（屈曲+/伸展-） <span id="tweakTrunkLabel">0°</span></label><input id="tweakTrunk" type="range" min="-15" max="15" step="0.5" value="0"></div><div class="joint-slider"><label for="tweakCurve">脊椎彎曲偏移（屈曲+/伸展-） <span id="tweakCurveLabel">0°</span></label><input id="tweakCurve" type="range" min="-10" max="10" step="0.5" value="0"></div><div class="joint-slider"><label for="tweakTrunkLat">胸腰椎側彎 Lateral flexion（右+/左-，逐節分配，極限 ±35°） <span id="tweakTrunkLatLabel">0°</span></label><input id="tweakTrunkLat" type="range" min="-35" max="35" step="1" value="0"></div><div class="joint-slider"><label for="tweakTrunkRot">胸腰椎旋轉 Rotation（右轉+/左轉-，逐節分配，極限 ±45°） <span id="tweakTrunkRotLabel">0°</span></label><input id="tweakTrunkRot" type="range" min="-45" max="45" step="1" value="0"></div><div class="joint-slider"><label for="tweakKyphosis">胸椎後凸增加角（正常約 40°，駝背 70°+） <span id="tweakKyphosisLabel">0°</span></label><input id="tweakKyphosis" type="range" min="0" max="40" step="1" value="0"></div><div class="joint-slider"><label for="tweakPelvis">骨盆傾角偏移（前傾+/後傾-） <span id="tweakPelvisLabel">0°</span></label><input id="tweakPelvis" type="range" min="-30" max="30" step="0.5" value="0"></div></details><details class="joint-group" id="joint-lumbar" open><summary>腰椎 Lumbar spine（L1-L5）</summary><div class="joint-slider"><label for="tweakLordosis">腰椎前凸曲度 Lordosis（加大+/變平-/反弓，逐節 L1-L5，極限 -25°～+30°） <span id="tweakLordosisLabel">0°</span></label><input id="tweakLordosis" type="range" min="-25" max="30" step="1" value="0"></div><div class="joint-slider"><label for="tweakLumbarFlex">腰椎屈曲+／伸展- Flexion/Extension（逐節 L1-L5，極限 -25°～+50°） <span id="tweakLumbarFlexLabel">0°</span></label><input id="tweakLumbarFlex" type="range" min="-25" max="50" step="1" value="0"></div><div class="joint-slider"><label for="tweakLumbarLat">腰椎側彎 Lateral flexion（右+/左-，逐節 L1-L5，極限 ±20°） <span id="tweakLumbarLatLabel">0°</span></label><input id="tweakLumbarLat" type="range" min="-20" max="20" step="1" value="0"></div><div class="joint-slider"><label for="tweakLumbarRot">腰椎旋轉 Rotation（右轉+/左轉-，每節約 2°、總量極限 ±10°） <span id="tweakLumbarRotLabel">0°</span></label><input id="tweakLumbarRot" type="range" min="-10" max="10" step="0.5" value="0"></div><p class="note">腰椎與胸椎、骨盆傾角分開控制：曲度／屈伸／側彎／旋轉只逐節分配 L1-L5，不帶動骨盆與下肢。</p></details><details class="joint-group" id="joint-shoulder" open><summary>肩關節 Shoulder</summary><div class="limb-grid"><div class="joint-slider"><label for="tweakShoulderL">左肩前舉+／後伸- Flexion/Extension（總角度，極限 -60°～+180°） <span id="tweakShoulderLLabel">0°</span></label><input id="tweakShoulderL" type="range" min="-60" max="180" step="1" value="0"></div><div class="joint-slider"><label for="tweakShoulderR">右肩前舉+／後伸- Flexion/Extension（總角度，極限 -60°～+180°） <span id="tweakShoulderRLabel">0°</span></label><input id="tweakShoulderR" type="range" min="-60" max="180" step="1" value="0"></div><div class="joint-slider"><label for="tweakShoulderAbdL">左肩外展+／內收- Abduction/Adduction（極限 -30°～+180°） <span id="tweakShoulderAbdLLabel">0°</span></label><input id="tweakShoulderAbdL" type="range" min="-30" max="180" step="1" value="0"></div><div class="joint-slider"><label for="tweakShoulderAbdR">右肩外展+／內收- Abduction/Adduction（極限 -30°～+180°） <span id="tweakShoulderAbdRLabel">0°</span></label><input id="tweakShoulderAbdR" type="range" min="-30" max="180" step="1" value="0"></div><div class="joint-slider"><label for="tweakShoulderHorizL">左肩水平內收+／水平外展- Horizontal adduction/abduction（極限 -60°～+140°） <span id="tweakShoulderHorizLLabel">0°</span></label><input id="tweakShoulderHorizL" type="range" min="-60" max="140" step="1" value="0"></div><div class="joint-slider"><label for="tweakShoulderHorizR">右肩水平內收+／水平外展- Horizontal adduction/abduction（極限 -60°～+140°） <span id="tweakShoulderHorizRLabel">0°</span></label><input id="tweakShoulderHorizR" type="range" min="-60" max="140" step="1" value="0"></div><div class="joint-slider"><label for="tweakShoulderRotL">左肩內旋+／外旋- Internal/External rotation（極限 ±90°） <span id="tweakShoulderRotLLabel">0°</span></label><input id="tweakShoulderRotL" type="range" min="-90" max="90" step="1" value="0"></div><div class="joint-slider"><label for="tweakShoulderRotR">右肩內旋+／外旋- Internal/External rotation（極限 ±90°） <span id="tweakShoulderRotRLabel">0°</span></label><input id="tweakShoulderRotR" type="range" min="-90" max="90" step="1" value="0"></div></div><div id="shoulderStatus" class="note" style="margin:2px 0 6px"></div><p class="note">前舉／外展總角度由盂肱關節約 2/3（極限約 120°）＋肩胛骨上旋約 1/3（極限約 60°）組成（肩胛肱骨節律 2:1），鎖骨配合抬升，肱骨頭留在關節盂；節律只在前舉／外展參與。</p></details><details class="joint-group" id="joint-elbow"><summary>肘與前臂 Elbow &amp; forearm</summary><div class="limb-grid"><div class="joint-slider"><label for="tweakElbowL">左肘屈曲 Flexion（絕對角度，0° 伸直～145°，不過伸） <span id="tweakElbowLLabel">0°</span></label><input id="tweakElbowL" type="range" min="0" max="145" step="1" value="0"></div><div class="joint-slider"><label for="tweakElbowR">右肘屈曲 Flexion（絕對角度，0° 伸直～145°，不過伸） <span id="tweakElbowRLabel">0°</span></label><input id="tweakElbowR" type="range" min="0" max="145" step="1" value="0"></div><div class="joint-slider"><label for="tweakPronationL">左前臂旋前+／旋後- Pronation/Supination（橈骨繞尺骨，極限 ±80°） <span id="tweakPronationLLabel">0°</span></label><input id="tweakPronationL" type="range" min="-80" max="80" step="1" value="0"></div><div class="joint-slider"><label for="tweakPronationR">右前臂旋前+／旋後- Pronation/Supination（橈骨繞尺骨，極限 ±80°） <span id="tweakPronationRLabel">0°</span></label><input id="tweakPronationR" type="range" min="-80" max="80" step="1" value="0"></div></div><div id="elbowStatus" class="note" style="margin:2px 0 6px"></div><p class="note">肘滑桿是絕對屈曲角度：0° 手臂完全伸直、90° 前臂垂直上臂、145° 手近肩；未觸碰滑桿時維持動作原姿勢，觸碰後以滑桿值為準（左右同步可取消）。旋前／旋後是橈骨繞尺骨旋轉，尺骨不動。</p></details><details class="joint-group" id="joint-wrist"><summary>腕關節 Wrist</summary><div class="limb-grid"><div class="joint-slider"><label for="tweakWristFlexL">左腕屈曲+（掌貼箱面調整）／伸展- Flexion/Extension（極限 -70°～+80°） <span id="tweakWristFlexLLabel">0°</span></label><input id="tweakWristFlexL" type="range" min="-70" max="80" step="1" value="0"></div><div class="joint-slider"><label for="tweakWristFlexR">右腕屈曲+（掌貼箱面調整）／伸展- Flexion/Extension（極限 -70°～+80°） <span id="tweakWristFlexRLabel">0°</span></label><input id="tweakWristFlexR" type="range" min="-70" max="80" step="1" value="0"></div><div class="joint-slider"><label for="tweakWristDevL">左腕橈偏+／尺偏- Radial/Ulnar deviation（極限 -40°～+20°） <span id="tweakWristDevLLabel">0°</span></label><input id="tweakWristDevL" type="range" min="-40" max="20" step="1" value="0"></div><div class="joint-slider"><label for="tweakWristDevR">右腕橈偏+／尺偏- Radial/Ulnar deviation（極限 -40°～+20°） <span id="tweakWristDevRLabel">0°</span></label><input id="tweakWristDevR" type="range" min="-40" max="20" step="1" value="0"></div></div><div class="limb-grid"><div class="joint-slider"><label for="tweakFingerL">左手指握拳程度 Finger flexion（0% 張開～100% 握拳，含模式預設） <span id="tweakFingerLLabel">0%</span></label><input id="tweakFingerL" type="range" min="-100" max="100" step="1" value="0"></div><div class="joint-slider"><label for="tweakFingerR">右手指握拳程度 Finger flexion（0% 張開～100% 握拳，含模式預設） <span id="tweakFingerRLabel">0%</span></label><input id="tweakFingerR" type="range" min="-100" max="100" step="1" value="0"></div></div><div class="grid"><button data-finger-preset="0">張開</button><button data-finger-preset="100">握拳</button><button data-finger-preset="80">握把</button><button data-finger-preset="45">托抱</button></div><div id="gripStatus" class="note" style="margin:2px 0 6px"></div><p class="note">腕旋轉中心在橈骨遠端關節面（舟狀骨／月狀骨處），旋前旋後時腕中心跟橈骨走。深蹲搬箱／錯誤彎腰握箱時，腕屈曲滑桿就是掌面貼合箱側的調整方向（左右獨立），配合旋前與橈尺偏微調；上方即時顯示掌-箱間隙。</p></details><details class="joint-group" id="joint-hip" open><summary>髖關節 Hip</summary><div class="joint-slider"><label for="tweakHip">髖部高度偏移 <span id="tweakHipLabel">0 cm</span></label><input id="tweakHip" type="range" min="-8" max="8" step="0.5" value="0"></div><div class="joint-slider"><label for="tweakSquatDepth"><strong>蹲低程度（深蹲協調：髖鉸鏈＋閉鏈膝屈曲＋踝背屈）</strong> <span id="tweakSquatDepthLabel">0°</span></label><input id="tweakSquatDepth" type="range" min="-20" max="40" step="1" value="0"></div><p class="note">一支滑桿同時協調：軀幹髖鉸鏈 0.55×、大腿靠近小腿（閉鏈膝屈曲）1×、小腿前傾／踝背屈 0.65×、骨盆下降後移由幾何自動計算，腳掌平貼、脊椎中立。往右蹲更低、往左站更高；之後可用個別滑桿細修。</p><p class="note">髖屈曲分兩種：<strong>股骨上抬</strong>（open chain，大腿往身體、軀幹不動）與<strong>軀幹髖鉸鏈</strong>（closed chain，雙腳與大腿固定、身體往股骨，脊椎中立、臀部自動後移）。中立 0°＝站立大腿垂直，旋轉中心在股骨頭中心（髖臼內）。股骨上抬屈曲極限 130°（膝伸直受腿後肌限制約 90°、膝屈曲可達 120-140°），後伸極限 25°。單側鉸鏈（高爾夫式）把支撐側調大、後伸側調小或負值。</p><div class="limb-grid"><div class="joint-slider"><label for="tweakHingeL">左軀幹髖鉸鏈（身體往股骨，極限 -25°～+120°） <span id="tweakHingeLLabel">0°</span></label><input id="tweakHingeL" type="range" min="-25" max="120" step="1" value="0"></div><div class="joint-slider"><label for="tweakHingeR">右軀幹髖鉸鏈（身體往股骨，極限 -25°～+120°） <span id="tweakHingeRLabel">0°</span></label><input id="tweakHingeR" type="range" min="-25" max="120" step="1" value="0"></div><div class="joint-slider"><label for="tweakHipFlexL">左股骨上抬（髖屈曲+／後伸-，極限 -25°～+130°） <span id="tweakHipFlexLLabel">0°</span></label><input id="tweakHipFlexL" type="range" min="-25" max="130" step="1" value="0"></div><div class="joint-slider"><label for="tweakHipFlexR">右股骨上抬（髖屈曲+／後伸-，極限 -25°～+130°） <span id="tweakHipFlexRLabel">0°</span></label><input id="tweakHipFlexR" type="range" min="-25" max="130" step="1" value="0"></div><div class="joint-slider"><label for="tweakHipAbdL">左髖外展+／內收- Abduction/Adduction（站距，極限 -20°～+45°） <span id="tweakHipAbdLLabel">0°</span></label><input id="tweakHipAbdL" type="range" min="-20" max="45" step="0.5" value="0"></div><div class="joint-slider"><label for="tweakHipAbdR">右髖外展+／內收- Abduction/Adduction（站距，極限 -20°～+45°） <span id="tweakHipAbdRLabel">0°</span></label><input id="tweakHipAbdR" type="range" min="-20" max="45" step="0.5" value="0"></div><div class="joint-slider"><label for="tweakHipRotL">左髖內旋+／外旋- Internal/External rotation（極限 ±45°） <span id="tweakHipRotLLabel">0°</span></label><input id="tweakHipRotL" type="range" min="-45" max="45" step="1" value="0"></div><div class="joint-slider"><label for="tweakHipRotR">右髖內旋+／外旋- Internal/External rotation（極限 ±45°） <span id="tweakHipRotRLabel">0°</span></label><input id="tweakHipRotR" type="range" min="-45" max="45" step="1" value="0"></div></div><div class="joint-slider"><label for="tweakHingeShift">臀部後移額外調整（自動後移之外） <span id="tweakHingeShiftLabel">0 cm</span></label><input id="tweakHingeShift" type="range" min="-10" max="20" step="0.5" value="0"></div><p class="note">髖外展/內收與內外旋皆繞股骨頭中心旋轉，股骨頭留在髖臼內；踝自動補償使腳掌平貼。</p></details><details class="joint-group" id="joint-knee"><summary>膝關節 Knee</summary><div class="limb-grid"><div class="joint-slider"><label for="tweakKneeL">左小腿靠近大腿（膝屈曲 open，絕對角度 0° 伸直～140°，不過伸） <span id="tweakKneeLLabel">0°</span></label><input id="tweakKneeL" type="range" min="0" max="140" step="0.5" value="0"></div><div class="joint-slider"><label for="tweakKneeR">右小腿靠近大腿（膝屈曲 open，絕對角度 0° 伸直～140°，不過伸） <span id="tweakKneeRLabel">0°</span></label><input id="tweakKneeR" type="range" min="0" max="140" step="0.5" value="0"></div><div class="joint-slider"><label for="tweakKneeClosedL">左大腿靠近小腿（膝屈曲 closed，絕對角度 0° 伸直～140°，腳掌貼地） <span id="tweakKneeClosedLLabel">0°</span></label><input id="tweakKneeClosedL" type="range" min="0" max="140" step="0.5" value="0"></div><div class="joint-slider"><label for="tweakKneeClosedR">右大腿靠近小腿（膝屈曲 closed，絕對角度 0° 伸直～140°，腳掌貼地） <span id="tweakKneeClosedRLabel">0°</span></label><input id="tweakKneeClosedR" type="range" min="0" max="140" step="0.5" value="0"></div></div><div id="kneeStatus" class="note" style="margin:2px 0 6px"></div><p class="note">膝滑桿是絕對屈曲角度：0° 大腿小腿成一直線完全伸直、140° 屈曲上限，不過伸反折。open＝小腿靠近大腿、closed＝大腿靠近小腿（腳掌貼地、骨盆下降）；兩種形式最後觸碰者為準。「蹲低程度」協調滑桿會接管 closed 角度。</p></details><details class="joint-group" id="joint-ankle"><summary>踝與足 Ankle &amp; foot</summary><div class="limb-grid"><div class="joint-slider"><label for="tweakAnkleL">左踝背屈+／蹠屈- Dorsiflexion/Plantarflexion（極限 -50°～+20°） <span id="tweakAnkleLLabel">0°</span></label><input id="tweakAnkleL" type="range" min="-50" max="20" step="1" value="0"></div><div class="joint-slider"><label for="tweakAnkleR">右踝背屈+／蹠屈- Dorsiflexion/Plantarflexion（極限 -50°～+20°） <span id="tweakAnkleRLabel">0°</span></label><input id="tweakAnkleR" type="range" min="-50" max="20" step="1" value="0"></div><div class="joint-slider"><label for="tweakAnkleInvL">左踝內翻+／外翻- Inversion/Eversion（極限 -20°～+35°） <span id="tweakAnkleInvLLabel">0°</span></label><input id="tweakAnkleInvL" type="range" min="-20" max="35" step="1" value="0"></div><div class="joint-slider"><label for="tweakAnkleInvR">右踝內翻+／外翻- Inversion/Eversion（極限 -20°～+35°） <span id="tweakAnkleInvRLabel">0°</span></label><input id="tweakAnkleInvR" type="range" min="-20" max="35" step="1" value="0"></div></div><p class="note">腳趾屈伸：目前足部為單一剛體網格、無趾骨骼節段，暫不提供滑桿（需重建模型分出趾節段）。</p></details>
         <div class="tweak-group">負重</div>
     <label for="tweakLoad">負重距離偏移 <span id="tweakLoadLabel">0 cm</span></label>
     <input id="tweakLoad" type="range" min="-15" max="15" step="1" value="0">
@@ -450,6 +448,65 @@ scene.add(grid);
     const btn = e.target.closest('button[data-tab]');
     if (btn) showTab(btn.dataset.tab);
   });
+  // --- body-part bookmarks in the adjust tab: one tap expands the
+  // part's joint group(s), collapses the others and scrolls there.
+  // The bar sticks under the tab bar; the last part is remembered.
+  const BOOKMARKS = [
+    ['neck', '頸椎', ['joint-neck']],
+    ['trunk', '軀幹腰椎', ['joint-trunk', 'joint-lumbar']],
+    ['shoulder', '肩', ['joint-shoulder']],
+    ['elbow', '肘前臂', ['joint-elbow']],
+    ['wrist', '腕手', ['joint-wrist']],
+    ['hip', '髖', ['joint-hip']],
+    ['knee', '膝', ['joint-knee']],
+    ['ankle', '踝足', ['joint-ankle']],
+    ['whole', '全身協調', null] // null = expand every joint group
+  ];
+  const bmBar = document.createElement('nav');
+  bmBar.id = 'partBookmarks';
+  bmBar.setAttribute('aria-label', '部位書籤');
+  for (const [key, label] of BOOKMARKS) {
+    const b = document.createElement('button');
+    b.textContent = label; b.dataset.part = key;
+    b.setAttribute('aria-pressed', 'false');
+    bmBar.appendChild(b);
+  }
+  adjust.prepend(bmBar);
+  const BM_KEY = 'posturePartBookmarkV1';
+  function gotoPart(key, scroll = true) {
+    const entry = BOOKMARKS.find(([k]) => k === key) || BOOKMARKS[0];
+    const groups = entry[2];
+    const tweakDetails = document.getElementById('tweakDetails');
+    if (tweakDetails) tweakDetails.open = true;
+    const search = document.getElementById('jointSearch');
+    if (search && search.value) {
+      search.value = '';
+      search.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    adjust.querySelectorAll('details.joint-group').forEach(d => {
+      d.open = !groups || groups.includes(d.id);
+    });
+    bmBar.querySelectorAll('button').forEach(b =>
+      b.setAttribute('aria-pressed', String(b.dataset.part === entry[0])));
+    try { localStorage.setItem(BM_KEY, entry[0]); } catch (e) {}
+    if (scroll) {
+      const target = groups
+        ? document.getElementById(groups[0]) : tweakDetails;
+      if (target) requestAnimationFrame(() =>
+        target.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+    }
+    return entry[0];
+  }
+  bmBar.addEventListener('click', e => {
+    const btn = e.target.closest('button[data-part]');
+    if (btn) gotoPart(btn.dataset.part);
+  });
+  let savedPart = null;
+  try { savedPart = localStorage.getItem(BM_KEY); } catch (e) {}
+  if (savedPart) gotoPart(savedPart, false);
+  window.__partBookmarks = { gotoPart,
+    get current() {
+      return bmBar.querySelector('button[aria-pressed="true"]')?.dataset.part; } };
   let savedTab = 'actions';
   try { savedTab = localStorage.getItem(TAB_KEY) || 'actions'; } catch (e) {}
   showTab(savedTab);
@@ -499,46 +556,46 @@ const YOGA_MODES = new Set(['MountainPose','Warrior1Pose','Warrior2Pose','Triang
 const PARAMETRIC_MODES = new Set([...POSTURE_MODES, ...YOGA_MODES]);
 const YOGA_PRESETS = {
   MountainPose: { tweaks: { hipAbdDegL: 2, hipAbdDegR: 2,
-      elbowDegL: -57, elbowDegR: -57,
+      elbowDegL: -51, elbowDegR: -51, kneeDegL: -6, kneeDegR: -6,
       pronationDegL: -65, pronationDegR: -65 },
     bones: { UpperArm_L: [-4, 0, 4], UpperArm_R: [-4, 0, -4] } },
-  Warrior1Pose: { tweaks: { kneeClosedDegL: 42, hipFlexDegR: -25, ankleDegR: -8,
+  Warrior1Pose: { tweaks: { kneeClosedDegL: 56, kneeDegR: -3, hipFlexDegR: -25, ankleDegR: -8,
       hipAbdDegL: 6, hipAbdDegR: 6, shoulderDegL: 172, shoulderDegR: 184,
-      elbowDegL: -57, elbowDegR: -57,
+      elbowDegL: -55, elbowDegR: -55,
       pronationDegL: -40, pronationDegR: -40 },
     bones: { Head: [8, 0, 0] } },
-  Warrior2Pose: { tweaks: { hipAbdDegL: 30, hipAbdDegR: 30, kneeClosedDegL: 40,
+  Warrior2Pose: { tweaks: { hipAbdDegL: 30, hipAbdDegR: 30, kneeClosedDegL: 68, kneeDegR: -4,
       elbowDegL: -57, elbowDegR: -57 },
     bones: { UpperArm_L: [-18, 0, 88], UpperArm_R: [-18, 0, -74],
       Head: [0, 55, 0] } },
   TrianglePose: { tweaks: { hipAbdDegL: 30, hipAbdDegR: 30, hipCm: -2,
-      elbowDegL: -57, elbowDegR: -57 },
+      elbowDegL: -57, elbowDegR: -57, kneeDegL: -3, kneeDegR: -3 },
     spine: { z: 62 }, bones: { UpperArm_L: [-14, 0, -47], UpperArm_R: [-14, 0, -145],
       Head: [0, 0, -18] } },
   DownDogPose: { tweaks: { hingeDegL: 108, hingeDegR: 108, hingeShiftCm: 28,
-      shoulderDegL: 160, shoulderDegR: 160, elbowDegL: -57, elbowDegR: -57,
-      pronationDegL: 65, pronationDegR: 65,
-      ankleDegL: 14, ankleDegR: 14, kneeDegL: 28, kneeDegR: 28,
+      shoulderDegL: 160, shoulderDegR: 160, elbowDegL: -55, elbowDegR: -55,
+      pronationDegL: 0, pronationDegR: 0,
+      ankleDegL: 14, ankleDegR: 14, kneeDegL: 12, kneeDegR: 12,
       hipFlexDegL: -24, hipFlexDegR: -24,
       hipAbdDegL: 6, hipAbdDegR: 6, hipCm: -6 },
     wristFlex: -45, bones: { Head: [-24, 0, 0] } },
-  TreePose: { tweaks: { hipFlexDegR: 58, hipAbdDegR: 48, kneeDegR: 112, hipAbdDegL: -8,
-      shoulderDegL: 178, shoulderDegR: 178, elbowDegL: -50, elbowDegR: -50,
+  TreePose: { tweaks: { hipFlexDegR: 58, hipAbdDegR: 48, kneeDegR: 112, kneeDegL: -7, hipAbdDegL: -8,
+      shoulderDegL: 178, shoulderDegR: 178, elbowDegL: -55, elbowDegR: -55,
       pronationDegL: -50, pronationDegR: -50 },
     spine: { z: 34 },
     bones: { UpperArm_L: [0, 0, 14], UpperArm_R: [0, 0, -14] } },
-  CobraPose: { tweaks: { elbowDegL: -27, elbowDegR: -27,
+  CobraPose: { tweaks: { elbowDegL: -27, elbowDegR: -27, kneeDegL: -6, kneeDegR: -6,
       pronationDegL: 55, pronationDegR: 55 },
     spine: { x: 58 }, pelvis: [0, -52, 6], wristFlex: -40,
     bones: { Pelvis: [-86, 0, 0], UpperArm_L: [-6, 0, 10], UpperArm_R: [-6, 0, -10],
       Head: [26, 0, 0], Foot_L: [-38, 0, 0], Foot_R: [-38, 0, 0] } },
-  ChildPose: { tweaks: { kneeDegL: 135, kneeDegR: 135, hipFlexDegL: 18, hipFlexDegR: 18,
+  ChildPose: { tweaks: { kneeDegL: 128, kneeDegR: 128, hipFlexDegL: 18, hipFlexDegR: 18,
       hingeDegL: 72, hingeDegR: 72, shoulderDegL: 135, shoulderDegR: 135,
-      elbowDegL: -57, elbowDegR: -57, pronationDegL: 65, pronationDegR: 65,
+      elbowDegL: -54, elbowDegR: -54, pronationDegL: 0, pronationDegR: 0,
       ankleDegL: -46, ankleDegR: -46, hipAbdDegL: 10, hipAbdDegR: 10, hipCm: -62 },
     wristFlex: -45, bones: { Head: [-30, 0, 0] } },
   ChairPose: { tweaks: { squatDepthDeg: 42, shoulderDegL: 208, shoulderDegR: 208,
-      elbowDegL: -57, elbowDegR: -57,
+      elbowDegL: -55, elbowDegR: -55,
       pronationDegL: -45, pronationDegR: -45 },
     bones: { Head: [6, 0, 0] } }
 };
@@ -599,6 +656,15 @@ function normalizeTweaks(input = {}) {
   return out;
 }
 const tweaks = normalizeTweaks();
+// Elbow/knee sliders are ABSOLUTE anatomical flexion angles
+// (0 = straight) once the user touches them, like the shoulder
+// total-angle sliders. Untouched, the built-in/preset pose stands.
+// Keys: elbowDegL/R, kneeDegL/R (open), kneeClosedDegL/R (closed),
+// pronationDegL/R (total pronation/supination once touched, so the
+// slider never stacks on grip/yoga presets past the +-80 limit).
+const absoluteJointTargets = {};
+const ABSOLUTE_JOINT_KEYS = ['elbowDegL','elbowDegR','kneeDegL','kneeDegR',
+  'kneeClosedDegL','kneeClosedDegR','pronationDegL','pronationDegR'];
 const TWEAK_DEFS = [
   ['trunk', 'trunkDeg', 'tweakTrunk', 'tweakTrunkLabel', '°'],
   ['curve', 'curveDeg', 'tweakCurve', 'tweakCurveLabel', '°'],
@@ -798,7 +864,7 @@ function applyTweakValues(tw, sign, absoluteShoulder = false) {
       if (tw[`hingeDeg${side}`] > 102) tw[`hingeDeg${side}`] = 102;
       if (tw[`hipFlexDeg${side}`] > 126) tw[`hipFlexDeg${side}`] = 126;
       if (tw[`shoulderHorizDeg${side}`] > 125) tw[`shoulderHorizDeg${side}`] = 125;
-      if (tw[`kneeDeg${side}`] > 132) tw[`kneeDeg${side}`] = 132;
+      if (tw[`kneeDeg${side}`] > 140) tw[`kneeDeg${side}`] = 140;
     }
     if (tw.lumbarFlexDeg > 45) tw.lumbarFlexDeg = 45;
   }
@@ -806,8 +872,18 @@ function applyTweakValues(tw, sign, absoluteShoulder = false) {
   // closed-chain knee / squat-depth correction can keep the foot
   // planted (shin tilts about the ankle, pelvis follows the knee).
   const squatDepth = tw.squatDepthDeg || 0;
-  const closedKnee = { L: (tw.kneeClosedDegL || 0) + squatDepth,
-                       R: (tw.kneeClosedDegR || 0) + squatDepth };
+  // Absolute knee-closed slider: drive the closed-chain geometry
+  // (pelvis drop/shift, foot planted) by the delta from the current
+  // measured flexion to the target; the final correction layer
+  // then trims the exact angle after preset overlays.
+  const closedDelta = side => {
+    const target = absoluteShoulder
+      ? absoluteJointTargets[`kneeClosedDeg${side}`] : undefined;
+    if (target === undefined || !model) return tw[`kneeClosedDeg${side}`] || 0;
+    return THREE.MathUtils.clamp(target, 0, 140) - kneeFlexionDeg(side);
+  };
+  const closedKnee = { L: closedDelta('L') + squatDepth,
+                       R: closedDelta('R') + squatDepth };
   const ankleTilt = 0.65 * squatDepth; // shin forward tilt = ankle dorsiflexion
   let kneeTargets = null;
   if (model && (closedKnee.L || closedKnee.R)) {
@@ -962,7 +1038,13 @@ function applyTweakValues(tw, sign, absoluteShoulder = false) {
       rotateBone(thigh, -sign * sx * abd, _axisZ);       // + = abduction (outward)
       rotateBone(foot, sign * sx * abd, _axisZ);          // ankle compensation: sole flat
     }
-    if (tw[`kneeDeg${side}`]) rotateBone(shin, -sign * tw[`kneeDeg${side}`]); // open chain: shin toward thigh
+    // Absolute knee-open slider is trimmed by the final correction
+    // layer (exact measured angle); offset semantics only for
+    // preset overlays / edit deltas.
+    const kneeOpenAbs = absoluteShoulder
+      && absoluteJointTargets[`kneeDeg${side}`] !== undefined;
+    if (tw[`kneeDeg${side}`] && !kneeOpenAbs)
+      rotateBone(shin, -sign * tw[`kneeDeg${side}`]); // open chain: shin toward thigh
     // Closed chain: femur toward tibia. Thigh rotates forward,
     // shin counter-rotates (plus squat-depth shin tilt), foot
     // counter-rotates the tilt so the sole stays flat. The pelvis
@@ -982,7 +1064,8 @@ function applyTweakValues(tw, sign, absoluteShoulder = false) {
     if ((closedKnee[side] || ankleTilt) && kneeTargets?.[side + 'ShinQuat']) {
       model.updateMatrixWorld(true);
       const shinDesired = new THREE.Quaternion().setFromAxisAngle(
-        _axisX, THREE.MathUtils.degToRad(sign * (ankleTilt + (tw[`kneeDeg${side}`] || 0))))
+        _axisX, THREE.MathUtils.degToRad(sign * (ankleTilt
+          + (kneeOpenAbs ? 0 : (tw[`kneeDeg${side}`] || 0)))))
         .multiply(kneeTargets[side + 'ShinQuat']);
       const thighQ = thigh.getWorldQuaternion(new THREE.Quaternion());
       shin.quaternion.copy(thighQ.invert().multiply(shinDesired));
@@ -1019,7 +1102,9 @@ function applyTweakValues(tw, sign, absoluteShoulder = false) {
     if (tw[`shoulderRotDeg${side}`]) rotateBone(upper, sign * sx * tw[`shoulderRotDeg${side}`], _axisY); // + = internal rotation (long axis)
     if (tw[`hipRotDeg${side}`]) rotateBone(thigh, -sign * sx * tw[`hipRotDeg${side}`], _axisY); // + = internal rotation
     if (tw[`ankleInvDeg${side}`]) rotateBone(foot, sign * sx * tw[`ankleInvDeg${side}`], _axisZ); // + = inversion
-    if (tw[`elbowDeg${side}`] && model) {
+    const elbowAbs = absoluteShoulder
+      && absoluteJointTargets[`elbowDeg${side}`] !== undefined;
+    if (tw[`elbowDeg${side}`] && model && !elbowAbs) {
       // Elbow hinge axis = trunk mediolateral (world right) through
       // the elbow; forearm local X is tilted off the hinge axis and
       // could never fully straighten the arm (interior capped ~165).
@@ -1163,6 +1248,79 @@ function postureParams() {
     armDown: preset ? (preset.armDown || 0) * u : 0
   };
 }
+function absoluteJointActive() {
+  return ABSOLUTE_JOINT_KEYS.some(k => absoluteJointTargets[k] !== undefined);
+}
+function trunkRightAxis() {
+  model.updateMatrixWorld(true);
+  return bonesByName['UpperArm_R'].getWorldPosition(new THREE.Vector3())
+    .sub(bonesByName['UpperArm_L'].getWorldPosition(new THREE.Vector3())).normalize();
+}
+// Final absolute-angle correction for elbow/knee sliders: measure
+// the actual segment flexion and rotate by the remaining error,
+// iterating to convergence. Runs after preset overlays (which use
+// offset semantics) and again after ground contact, so the slider
+// value equals the measured anatomical angle in every mode:
+// elbow 0 = straight arm, knee 0 = thigh/shin collinear, flexion
+// capped at 145/140, never hyperextended.
+function applyAbsoluteJointCorrection() {
+  if (!model || !absoluteJointActive()) return;
+  if (activeCustom && !isEditingAtKeyframe()) return; // baked pose stands
+  for (let iter = 0; iter < 4; iter++) {
+    let maxErr = 0;
+    for (const side of ['L', 'R']) {
+      const right = trunkRightAxis();
+      const elbowTarget = absoluteJointTargets[`elbowDeg${side}`];
+      if (elbowTarget !== undefined) {
+        const target = THREE.MathUtils.clamp(elbowTarget, 0, 145);
+        const err = target - elbowFlexionDeg(side);
+        maxErr = Math.max(maxErr, Math.abs(err));
+        if (Math.abs(err) > 0.05) {
+          const forearm = bonesByName[`Forearm_${side}`];
+          rotateNodeAboutWorldPivot(forearm,
+            forearm.getWorldPosition(new THREE.Vector3()), right, err);
+        }
+      }
+      const kneeOpenTarget = absoluteJointTargets[`kneeDeg${side}`];
+      const kneeClosedTarget = absoluteJointTargets[`kneeClosedDeg${side}`];
+      const kneeTarget = kneeClosedTarget !== undefined
+        ? kneeClosedTarget : kneeOpenTarget;
+      if (kneeTarget !== undefined) {
+        const target = THREE.MathUtils.clamp(kneeTarget, 0, 140);
+        const err = target - kneeFlexionDeg(side);
+        maxErr = Math.max(maxErr, Math.abs(err));
+        if (Math.abs(err) > 0.05) {
+          const shin = bonesByName[`Shin_${side}`];
+          const kneePos = shin.getWorldPosition(new THREE.Vector3());
+          if (kneeClosedTarget !== undefined) {
+            // Closed chain: thigh rotates about the knee, shin/foot
+            // keep world orientation (foot planted), pelvis
+            // translates so the socket follows the femoral head.
+            const thigh = bonesByName[`Thigh_${side}`];
+            const headBefore = thigh.getWorldPosition(new THREE.Vector3());
+            const shinQuat = shin.getWorldQuaternion(new THREE.Quaternion());
+            rotateNodeAboutWorldPivot(thigh, kneePos, right, err);
+            model.updateMatrixWorld(true);
+            const thighQuat = thigh.getWorldQuaternion(new THREE.Quaternion());
+            shin.quaternion.copy(thighQuat.invert().multiply(shinQuat));
+            model.updateMatrixWorld(true);
+            const headAfter = thigh.getWorldPosition(new THREE.Vector3());
+            const deltaWorld = headAfter.sub(headBefore);
+            const parentQuat = pelvisBone.parent
+              .getWorldQuaternion(new THREE.Quaternion());
+            pelvisBone.position.add(
+              deltaWorld.applyQuaternion(parentQuat.invert()));
+          } else {
+            // Open chain: shin rotates about the knee (flexion
+            // swings the shin posteriorly: -err about trunk-right).
+            rotateNodeAboutWorldPivot(shin, kneePos, right, -err);
+          }
+        }
+      }
+    }
+    if (maxErr < 0.05) break;
+  }
+}
 function applyPosture() {
   undoPosture();
   if (!model) return;
@@ -1170,7 +1328,8 @@ function applyPosture() {
   const yogaActive = YOGA_MODES.has(currentMode) && postureIntensity > 0.001;
   const shoulderCorrection = ['L','R'].some(side =>
     tweaks[`shoulderDeg${side}`] || tweaks[`shoulderAbdDeg${side}`]);
-  if (!shoulderCorrection && !yogaActive && !Object.values(prm).some(v => Math.abs(v) > 0.001)) return;
+  if (!shoulderCorrection && !yogaActive && !absoluteJointActive()
+      && !Object.values(prm).some(v => Math.abs(v) > 0.001)) return;
   // Snapshot every node this layer can touch (incl. thighs, which
   // counter-rotate in pelvic tilt / yoga presets) for exact undo.
   const nodes = new Set([...tweakSnapshotNodes()]);
@@ -1300,6 +1459,16 @@ function applyPosture() {
   if (prm.armDown) for (const side of ['L', 'R']) {
     const upper = bonesByName[`UpperArm_${side}`];
     if (upper) rotateBone(upper, -prm.armDown); // arms hang naturally
+    // Base clip holds a box (elbow flexed ~51 deg); posture modes
+    // hang the arms straight: extend the elbow toward 5 deg
+    // flexion, scaled by the same progressive intensity.
+    const forearm = bonesByName[`Forearm_${side}`];
+    if (forearm && model) {
+      const u = Math.min(1, prm.armDown / 18);
+      const err = (5 - elbowFlexionDeg(side)) * u;
+      rotateNodeAboutWorldPivot(forearm,
+        forearm.getWorldPosition(new THREE.Vector3()), trunkRightAxis(), err);
+    }
   }
   // Absolute shoulder flexion/abduction final correction: preset
   // overlays above may have rotated the upper arm after the tweak
@@ -1344,6 +1513,8 @@ function applyPosture() {
   // Hip arrow is meaningless in posture modes.
   if (PARAMETRIC_MODES.has(currentMode) && bonesByName['Skeleton_HipForceArrow'])
     bonesByName['Skeleton_HipForceArrow'].visible = false;
+  // Absolute elbow/knee angles trim last, after preset overlays.
+  applyAbsoluteJointCorrection();
 }
 function postureCheck() {
   if (!model) return null;
@@ -1555,6 +1726,9 @@ function applyGroundContact() {
       support: handSupport, penetrating: minY < -0.005 };
     if (handSupport && Math.abs(minY - 0.002) > 0.012) groundReport.failed = true;
   }
+  // Absolute elbow/knee trim after ground solving (pelvis roll /
+  // hand solve can shift the measured angle by a few degrees).
+  applyAbsoluteJointCorrection();
   // Contact report + highlight feet off the ground / penetrating.
   for (const side of ['L', 'R']) {
     const info = footSoleInfo(side);
@@ -2381,17 +2555,18 @@ function boneLimits(name) {
   // knee flexion is local -X (shin swings posteriorly), elbow flexion
   // is +X, forearm pronation/supination is Y (mirrored L/R).
   const side = name.endsWith('_L') ? -1 : 1; // anatomical left = -1
-  if (/^Shin_/.test(name)) return [-135, 0, 0, 0, 0, 0];        // knee: flexion only, no hyperextension
-  if (/^Forearm_/.test(name)) return [-10, 145, -80, 80, 0, 0];  // elbow flexion + pronation/supination
+  if (/^Shin_/.test(name)) return [-140, 0, 0, 0, 0, 0];        // knee: flexion 0-140 only, no hyperextension (drag routes to absolute knee slider)
+  if (/^Forearm_/.test(name)) return [0, 145, -80, 80, 0, 0];    // elbow flexion 0-145 (0 straight, no hyperextension) + pronation/supination; drag routes to sliders
   if (/^Thigh_/.test(name)) return side > 0 ? [-25, 130, -45, 45, -45, 20]   // hip flex 130/ext 25, rotation, abd(-)/add(+)
                                              : [-25, 130, -45, 45, -20, 45];
   if (/^UpperArm_/.test(name)) return side > 0 ? [-60, 180, -90, 90, -180, 30] // shoulder flex 180/ext 60, rotation, abd(-)180/add(+)
                                                 : [-60, 180, -90, 90, -30, 180];
-  if (/^Hand_/.test(name)) // wrist editor offset limits (bone-local Euler);
-    // the wrist SLIDERS use the hand-mesh frame instead (flexion about
-    // mesh X, deviation about mesh Y, about the distal-radius centre)
-    // so the metacarpals swing toward/away from the forearm
-    return side > 0 ? [-20, 40, 0, 0, -70, 80] : [-40, 20, 0, 0, -80, 70];
+  if (/^Hand_/.test(name)) // wrist three axes in the hand-MESH frame:
+    // X flexion 80/extension 70, Y radial 20/ulnar 40 deviation,
+    // Z pronation/supination (long axis, radius about ulna).
+    // Dragging routes to the wrist/pronation sliders about the
+    // distal-radius centre; all three rings show.
+    return [-70, 80, -40, 20, -80, 80];
   if (/^Foot_/.test(name)) return [-50, 20, -30, 30, -35, 35];  // ankle: -X plantarflexion 50 / +X dorsiflexion 20, inversion/eversion
   if (/^[LTC]\d+$/.test(name)) return [-15, 15, -15, 15, -15, 15];
   if (name === 'Head') return [-60, 60, -70, 70, -45, 45];
@@ -2411,6 +2586,7 @@ scene.add(transformControls);
 let tcDragging = false, proxyStartQuat = new THREE.Quaternion(), offsetStart = new THREE.Quaternion();
 let propDragStart = null;
 let hingeStart = { L: 0, R: 0 }; // hinge slider values when a pelvis drag begins
+let routedStart = null; // anatomical slider values when a hand/forearm/shin drag begins
 transformControls.addEventListener('dragging-changed', e => {
   tcDragging = e.value;
   controls.enabled = !e.value; // dragging the ring never orbits the camera
@@ -2438,6 +2614,16 @@ transformControls.addEventListener('dragging-changed', e => {
     proxyStartQuat.copy(boneProxy.quaternion);
     offsetStart.copy(boneOffsets.get(selectedBoneName) || new THREE.Quaternion());
     hingeStart = { L: tweaks.hingeDegL, R: tweaks.hingeDegR };
+    // Routed joints (hand/forearm/shin) drag into slider values:
+    // capture the anatomical start values for this drag.
+    const sd = selectedBoneName.endsWith('_L') ? 'L' : 'R';
+    routedStart = {
+      elbow: absoluteJointTargets[`elbowDeg${sd}`] ?? elbowFlexionDeg(sd),
+      knee: absoluteJointTargets[`kneeDeg${sd}`]
+        ?? absoluteJointTargets[`kneeClosedDeg${sd}`] ?? kneeFlexionDeg(sd),
+      pronation: pronationDegFor(sd),
+      wristFlex: tweaks[`wristFlexDeg${sd}`] || 0,
+      wristDev: tweaks[`wristDevDeg${sd}`] || 0 };
   }
 });
 transformControls.addEventListener('objectChange', () => {
@@ -2471,6 +2657,51 @@ transformControls.addEventListener('objectChange', () => {
   if (!selectedBoneName || !tcDragging) return;
   const bone = bonesByName[selectedBoneName];
   if (!bone) return;
+  // Routed joints: hand (wrist flexion/extension + radial/ulnar
+  // deviation + pronation/supination, three rings in the hand-mesh
+  // frame about the distal-radius centre), forearm (elbow flexion
+  // + pronation/supination), shin (knee flexion). Dragging writes
+  // the slider values (absolute elbow/knee angles) and syncs the
+  // panel, instead of a bone-local offset that cannot reach
+  // straight or overshoots the anatomical range.
+  if (/^(Hand|Forearm|Shin)_/.test(selectedBoneName) && routedStart) {
+    const sd = selectedBoneName.endsWith('_L') ? 'L' : 'R';
+    const sx = sd === 'R' ? 1 : -1;
+    const deltaWorld = boneProxy.quaternion.clone()
+      .multiply(proxyStartQuat.clone().invert());
+    const deltaLocal = proxyStartQuat.clone().invert()
+      .multiply(deltaWorld).multiply(proxyStartQuat);
+    const e = new THREE.Euler().setFromQuaternion(deltaLocal, 'XYZ');
+    const deg = v => THREE.MathUtils.radToDeg(v);
+    const clamp = THREE.MathUtils.clamp;
+    if (/^Hand_/.test(selectedBoneName)) {
+      tweaks[`wristFlexDeg${sd}`] = Math.round(
+        clamp(routedStart.wristFlex + deg(e.x), -70, 80) * 10) / 10;
+      tweaks[`wristDevDeg${sd}`] = Math.round(
+        clamp(routedStart.wristDev - sx * deg(e.y), -40, 20) * 10) / 10;
+      tweaks[`pronationDeg${sd}`] = Math.round(
+        clamp(routedStart.pronation + sx * deg(e.z), -80, 80) * 10) / 10;
+      absoluteJointTargets[`pronationDeg${sd}`] = tweaks[`pronationDeg${sd}`];
+    } else if (/^Forearm_/.test(selectedBoneName)) {
+      const target = Math.round(
+        clamp(routedStart.elbow + deg(e.x), 0, 145) * 10) / 10;
+      tweaks[`elbowDeg${sd}`] = target;
+      absoluteJointTargets[`elbowDeg${sd}`] = target;
+      tweaks[`pronationDeg${sd}`] = Math.round(
+        clamp(routedStart.pronation - sx * deg(e.y), -80, 80) * 10) / 10;
+      absoluteJointTargets[`pronationDeg${sd}`] = tweaks[`pronationDeg${sd}`];
+    } else {
+      const target = Math.round(
+        clamp(routedStart.knee - deg(e.x), 0, 140) * 10) / 10;
+      tweaks[`kneeDeg${sd}`] = target;
+      absoluteJointTargets[`kneeDeg${sd}`] = target;
+      delete absoluteJointTargets[`kneeClosedDeg${sd}`];
+    }
+    syncTweakInputs();
+    if (isEditingAtKeyframe()) editDirty = true;
+    updateBoneInfo();
+    return;
+  }
   // World-space delta from the ring -> bone-local offset, then clamp.
   const deltaWorld = boneProxy.quaternion.clone().multiply(proxyStartQuat.clone().invert());
   const parentWorld = new THREE.Quaternion();
@@ -2599,10 +2830,22 @@ function gripWristDefault() {
     ? GRIP_WRIST_DEFAULT : { flex: 0, dev: 0, pronation: 0 };
 }
 function pronationDegFor(side) {
-  // Anatomical degrees, + = pronation. Slider value plus the
-  // DesignDoll forearm local-Y offset (right pronation = -Y).
+  // Anatomical degrees, + = pronation. Slider value plus grip
+  // default plus yoga-preset pronation (scaled by intensity; the
+  // preset tweak values alone never applied because
+  // applyTweakValues deliberately does not twist the forearm bone)
+  // plus the DesignDoll forearm local-Y offset (right pronation
+  // = -Y).
   const offsetY = boneOffsetEulerDeg(`Forearm_${side}`)[1];
-  let deg = (tweaks[`pronationDeg${side}`] || 0) + gripWristDefault().pronation + (side === 'R' ? -offsetY : offsetY);
+  const yogaPron = (!activeCustom && YOGA_MODES.has(currentMode))
+    ? (YOGA_PRESETS[currentMode].tweaks?.[`pronationDeg${side}`] || 0)
+      * postureIntensity : 0;
+  const absTarget = absoluteJointTargets[`pronationDeg${side}`];
+  let deg = absTarget !== undefined
+    ? THREE.MathUtils.clamp(absTarget, -80, 80)
+      + (side === 'R' ? -offsetY : offsetY)
+    : (tweaks[`pronationDeg${side}`] || 0) + gripWristDefault().pronation
+      + yogaPron + (side === 'R' ? -offsetY : offsetY);
   if (isEditingAtKeyframe() && editSession) {
     // Baked custom pose already contains the recorded slider value in
     // the radius/hand rest base; only the delta since recording and
@@ -2712,6 +2955,18 @@ function gripPalmCheck() {
       pronationDeg: Math.round(pronationDegFor(side)*10)/10 };
   }
   return out;
+}
+let jointStatusAt = 0;
+function updateJointStatus() {
+  const now = performance.now();
+  if (now - jointStatusAt < 200 || !model) return;
+  jointStatusAt = now;
+  const r = v => Math.round(v);
+  const el = document.getElementById('elbowStatus');
+  if (el) el.textContent = `量測肘屈曲：左 ${r(elbowFlexionDeg('L'))}°／右 ${r(elbowFlexionDeg('R'))}°（0° 伸直）`
+    + `；前臂旋前+／旋後-：左 ${r(pronationDegFor('L'))}°／右 ${r(pronationDegFor('R'))}°`;
+  const kn = document.getElementById('kneeStatus');
+  if (kn) kn.textContent = `量測膝屈曲：左 ${r(kneeFlexionDeg('L'))}°／右 ${r(kneeFlexionDeg('R'))}°（0° 伸直，內角左 ${r(180 - kneeFlexionDeg('L'))}°／右 ${r(180 - kneeFlexionDeg('R'))}°）`;
 }
 let gripStatusAt = 0;
 function updateGripStatus() {
@@ -2986,7 +3241,7 @@ function applyPronationMechanism() {
   appliedPronation = applied.length ? applied : null;
   applyFingerCurl();
   updateCollisionStatus();
-  updateGripStatus(); updateShoulderStatus();
+  updateGripStatus(); updateShoulderStatus(); updateJointStatus();
 }
 function applyScapularRhythm() {
   applyPronationMechanism();
@@ -3049,12 +3304,21 @@ function syncBoneProxy() {
   if (!bone) return;
   bone.updateWorldMatrix(true, false);
   // Hand ring sits at the wrist centre (distal radius), not the
-  // hand-bone origin inside the palm.
+  // hand-bone origin inside the palm, and its axes are the
+  // hand-MESH frame (X flexion/extension, Y radial/ulnar
+  // deviation, Z long-axis pronation/supination) so all three
+  // wrist degrees of freedom are draggable.
   if (/^Hand_/.test(selectedBoneName)) {
-    const c = wristCenterWorld(selectedBoneName.endsWith('_L') ? 'L' : 'R');
+    const side = selectedBoneName.endsWith('_L') ? 'L' : 'R';
+    const c = wristCenterWorld(side);
     if (c) boneProxy.position.copy(c); else bone.getWorldPosition(boneProxy.position);
-  } else bone.getWorldPosition(boneProxy.position);
-  bone.getWorldQuaternion(boneProxy.quaternion);
+    const handMesh = handMeshes[side]?.mesh;
+    if (handMesh) handMesh.getWorldQuaternion(boneProxy.quaternion);
+    else bone.getWorldQuaternion(boneProxy.quaternion);
+  } else {
+    bone.getWorldPosition(boneProxy.position);
+    bone.getWorldQuaternion(boneProxy.quaternion);
+  }
 }
 function boneOffsetEulerDeg(name) {
   const q = boneOffsets.get(name);
@@ -3089,16 +3353,20 @@ function anatomicalAngles(name) {
   const [x, y, z] = boneOffsetEulerDeg(name);
   const side = name.endsWith('_L') ? -1 : 1;
   const r = v => Math.round(v * 10) / 10;
-  if (/^Shin_/.test(name)) return `膝屈曲 ${r(-x)}°（伸直 0°，禁止過伸）`;
-  if (/^Forearm_/.test(name)) {
-    const pron = -side * y;
-    return `肘屈曲 ${r(x)}°・前臂${pron >= 0 ? '旋前 Pronation' : '旋後 Supination'} ${r(Math.abs(pron))}°`;
+  if (/^Shin_/.test(name)) { const sd = name.endsWith('_L') ? 'L' : 'R';
+    return `膝屈曲量測 ${r(kneeFlexionDeg(sd))}°（0° 伸直～140°，禁止過伸；拖曳寫回膝滑桿）`; }
+  if (/^Forearm_/.test(name)) { const sd = name.endsWith('_L') ? 'L' : 'R';
+    const pron = pronationDegFor(sd);
+    return `肘屈曲量測 ${r(elbowFlexionDeg(sd))}°（0° 伸直～145°）・前臂${pron >= 0 ? '旋前 Pronation' : '旋後 Supination'} ${r(Math.abs(pron))}°（橈骨繞尺骨，拖曳寫回滑桿）`;
   }
   if (/^Thigh_/.test(name)) return `股骨上抬髖${x >= 0 ? '屈曲' : '伸展'} ${r(Math.abs(x))}°（open chain）・外展 ${r(-side * z)}°・旋轉 ${r(y)}°`;
   if (name === 'Pelvis') return `軀幹髖鉸鏈（身體往股骨，closed chain）左 ${r(tweaks.hingeDegL)}°・右 ${r(tweaks.hingeDegR)}°，脊椎中立跟隨骨盆；臀部後移自動＋額外 ${r(tweaks.hingeShiftCm)} cm`;
   if (/^UpperArm_/.test(name)) return `肩${x >= 0 ? '前舉' : '後伸'} ${r(Math.abs(x))}°・外展 ${r(-side * z)}°・旋轉 ${r(y)}°`;
-  if (/^Hand_/.test(name)) { const radial = side * z;
-    return `腕${x <= 0 ? '屈曲' : '伸展'} ${r(Math.abs(x))}°・${radial >= 0 ? '橈偏' : '尺偏'} ${r(Math.abs(radial))}°（中心在橈骨遠端）`; }
+  if (/^Hand_/.test(name)) { const sd = name.endsWith('_L') ? 'L' : 'R';
+    const flex = (tweaks[`wristFlexDeg${sd}`] || 0) + gripWristDefault().flex;
+    const dev = tweaks[`wristDevDeg${sd}`] || 0;
+    const pron = pronationDegFor(sd);
+    return `腕${flex >= 0 ? '屈曲' : '伸展'} ${r(Math.abs(flex))}°（屈80/伸70）・${dev >= 0 ? '橈偏' : '尺偏'} ${r(Math.abs(dev))}°（橈20/尺40）・${pron >= 0 ? '旋前' : '旋後'} ${r(Math.abs(pron))}°（中心在橈骨遠端，三軸拖曳寫回滑桿）`; }
   if (/^Foot_/.test(name)) return `踝${x >= 0 ? '背屈' : '蹠屈'} ${r(Math.abs(x))}°`;
   return `偏移 X ${x}°・Y ${y}°・Z ${z}°`;
 }
@@ -3140,6 +3408,40 @@ function deselectBone() {
 }
 function rotateSelectedBone(degX = 0, degY = 0, degZ = 0) {
   if (!selectedBoneName) return false;
+  // Routed joints take anatomical deltas and write slider values:
+  // Hand X wrist flexion / Y radial deviation / Z pronation;
+  // Forearm X elbow flexion / Y pronation; Shin X knee flexion.
+  if (/^(Hand|Forearm|Shin)_/.test(selectedBoneName)) {
+    if (activeCustom && activeCustom === editingCustom && !isEditingAtKeyframe())
+      insertKeyframeAtCurrentTime();
+    const sd = selectedBoneName.endsWith('_L') ? 'L' : 'R';
+    const clamp = THREE.MathUtils.clamp;
+    const r1 = v => Math.round(v * 10) / 10;
+    if (/^Hand_/.test(selectedBoneName)) {
+      tweaks[`wristFlexDeg${sd}`] = r1(clamp((tweaks[`wristFlexDeg${sd}`] || 0) + degX, -70, 80));
+      tweaks[`wristDevDeg${sd}`] = r1(clamp((tweaks[`wristDevDeg${sd}`] || 0) + degY, -40, 20));
+      tweaks[`pronationDeg${sd}`] = r1(clamp(pronationDegFor(sd) + degZ, -80, 80));
+      absoluteJointTargets[`pronationDeg${sd}`] = tweaks[`pronationDeg${sd}`];
+    } else if (/^Forearm_/.test(selectedBoneName)) {
+      const cur = absoluteJointTargets[`elbowDeg${sd}`] ?? elbowFlexionDeg(sd);
+      const target = r1(clamp(cur + degX, 0, 145));
+      tweaks[`elbowDeg${sd}`] = target;
+      absoluteJointTargets[`elbowDeg${sd}`] = target;
+      tweaks[`pronationDeg${sd}`] = r1(clamp(pronationDegFor(sd) + degY, -80, 80));
+      absoluteJointTargets[`pronationDeg${sd}`] = tweaks[`pronationDeg${sd}`];
+    } else {
+      const cur = absoluteJointTargets[`kneeDeg${sd}`]
+        ?? absoluteJointTargets[`kneeClosedDeg${sd}`] ?? kneeFlexionDeg(sd);
+      const target = r1(clamp(cur + degX, 0, 140));
+      tweaks[`kneeDeg${sd}`] = target;
+      absoluteJointTargets[`kneeDeg${sd}`] = target;
+      delete absoluteJointTargets[`kneeClosedDeg${sd}`];
+    }
+    syncTweakInputs();
+    if (isEditingAtKeyframe()) editDirty = true;
+    updateBoneInfo();
+    return true;
+  }
   if (selectedBoneName === 'Pelvis' && degX) {
     // Programmatic pelvis X rotation = trunk hinge (see drag path).
     const hinge = THREE.MathUtils.clamp(
@@ -3208,6 +3510,92 @@ function shoulderCheck() {
       flexDeg: ang(arm.dot(anterior)), abdDeg: ang(arm.dot(right.clone().multiplyScalar(sx))),
       elevationDeg: Math.round(armElevationDeg(side)*10)/10,
       elbowInteriorDeg: upperLimbCheck()[side].elbowInteriorDeg, scapDeg: scapAngles[side] };
+  }
+  return out;
+}
+// Anatomical flexion angles from segment directions (0 = straight,
+// segments collinear). Bone-origin interior angles cap below 180
+// (hand origin sits in the palm, knee origins are offset), so the
+// segment-direction angle is the calibration reference for the
+// elbow/knee sliders: slider value = measured flexion.
+function elbowFlexionDeg(side) {
+  if (!model) return null;
+  model.updateMatrixWorld(true);
+  const sh = bonesByName[`UpperArm_${side}`].getWorldPosition(new THREE.Vector3());
+  const el = bonesByName[`Forearm_${side}`].getWorldPosition(new THREE.Vector3());
+  const upper = el.clone().sub(sh).normalize();
+  // Forearm segment direction = forearm bone long axis (Y,
+  // elbow->wrist). The wrist centre travels with the radius during
+  // pronation, so elbow->wrist-centre would swing the measured
+  // elbow angle by ~10 deg with pronation alone.
+  const fore = new THREE.Vector3(0, 1, 0).applyQuaternion(
+    bonesByName[`Forearm_${side}`].getWorldQuaternion(new THREE.Quaternion())).normalize();
+  // Signed flexion about the trunk-right hinge axis (hyperextension
+  // reads negative); an unsigned acos angle cannot tell the
+  // correction layer which way to rotate toward straight and the
+  // iteration overshoots past 0.
+  const right = trunkRightAxis();
+  return THREE.MathUtils.radToDeg(Math.atan2(
+    new THREE.Vector3().crossVectors(upper, fore).dot(right),
+    upper.dot(fore)));
+}
+function kneeFlexionDeg(side) {
+  if (!model) return null;
+  model.updateMatrixWorld(true);
+  const hip = bonesByName[`Thigh_${side}`].getWorldPosition(new THREE.Vector3());
+  const knee = bonesByName[`Shin_${side}`].getWorldPosition(new THREE.Vector3());
+  const ankle = bonesByName[`Foot_${side}`].getWorldPosition(new THREE.Vector3());
+  const thigh = knee.clone().sub(hip).normalize();
+  const shin = ankle.clone().sub(knee).normalize();
+  // Signed flexion: shin swings posteriorly, i.e. negative rotation
+  // about trunk-right; hyperextension (shin forward) reads negative.
+  const right = trunkRightAxis();
+  return -THREE.MathUtils.radToDeg(Math.atan2(
+    new THREE.Vector3().crossVectors(thigh, shin).dot(right),
+    thigh.dot(shin)));
+}
+function elbowCheck() {
+  if (!model) return null;
+  const out = { mode: currentMode };
+  for (const side of ['L', 'R'])
+    out[side] = { flexionDeg: Math.round(elbowFlexionDeg(side) * 10) / 10,
+      sliderDeg: tweaks[`elbowDeg${side}`] || 0,
+      absoluteTargetDeg: absoluteJointTargets[`elbowDeg${side}`] ?? null };
+  return out;
+}
+function kneeCheck() {
+  if (!model) return null;
+  const out = { mode: currentMode };
+  for (const side of ['L', 'R'])
+    out[side] = { flexionDeg: Math.round(kneeFlexionDeg(side) * 10) / 10,
+      interiorDeg: Math.round((180 - kneeFlexionDeg(side)) * 10) / 10,
+      openSliderDeg: tweaks[`kneeDeg${side}`] || 0,
+      closedSliderDeg: tweaks[`kneeClosedDeg${side}`] || 0,
+      absoluteTargetDeg: absoluteJointTargets[`kneeDeg${side}`]
+        ?? absoluteJointTargets[`kneeClosedDeg${side}`] ?? null };
+  return out;
+}
+function pronationCheck() {
+  // Palm normal = hand-mesh local +Y in world; ulna/radius centroids
+  // prove the ulna stays put while the radius orbits it.
+  if (!model) return null;
+  model.updateMatrixWorld(true);
+  const r3 = v => v.toArray().map(x => Math.round(x * 1000) / 1000);
+  const centroid = pts => pts.reduce((a, p) => a.add(p), new THREE.Vector3())
+    .divideScalar(Math.max(1, pts.length));
+  const out = { mode: currentMode };
+  for (const side of ['L', 'R']) {
+    const handMesh = handMeshes[side]?.mesh;
+    const basis = new THREE.Matrix4().extractRotation(handMesh.matrixWorld);
+    const palmNormal = new THREE.Vector3(0, 1, 0).applyMatrix4(basis).normalize();
+    const fingerDir = new THREE.Vector3(0, 0, -1).applyMatrix4(basis).normalize();
+    const ulna = centroid(meshWorldPoints(`Skeleton_Forearm_${side}_ulna`, 2));
+    const radius = centroid(meshWorldPoints(`Skeleton_Forearm_${side}_radius`, 2));
+    out[side] = { pronationDeg: Math.round(pronationDegFor(side) * 10) / 10,
+      sliderDeg: tweaks[`pronationDeg${side}`] || 0,
+      palmNormal: r3(palmNormal), fingerDir: r3(fingerDir),
+      ulnaCentroid: r3(ulna), radiusCentroid: r3(radius),
+      elbowFlexionDeg: Math.round(elbowFlexionDeg(side) * 10) / 10 };
   }
   return out;
 }
@@ -3383,6 +3771,7 @@ function hingeCheck() {
 }
 window.__poseEditor = { selectBone, rotateSelectedBone, tweakJsonText, hipCheck, hingeCheck, squatCheck, wristCheck, gripPalmCheck, fingerCheck, handCheck, collisionCheck, postureCheck, groundCheck, propGroundCheck, loadGripCheck, testIdempotent,
   highlightBones, armElevationDeg, upperLimbCheck, shoulderCheck, neutralRodCheck,
+  elbowCheck, kneeCheck, pronationCheck, elbowFlexionDeg, kneeFlexionDeg,
   get selectedBoneName() { return selectedBoneName; },
   get scapAngles() { return scapAngles; }, standAtAttention, captureStandingPose };
 
@@ -3891,6 +4280,7 @@ function applyEditDelta() {
 }
 function writebackEditSession() {
   if (!editSession) return;
+  applyAbsoluteJointCorrection(); // baked pose must include absolute angles
   undoPropAdjust();
   normalizeCustomAction(editingCustom);
   const kf = editSession.kf;
@@ -4143,6 +4533,7 @@ function copyExistingAction(sourceValue) {
   const prevTweaks = { ...tweaks };
   const prevOffsets = new Map(boneOffsets);
   for (const k of TWEAK_KEYS) tweaks[k] = 0;
+  for (const k of ABSOLUTE_JOINT_KEYS) delete absoluteJointTargets[k];
   boneOffsets.clear(); syncTweakInputs();
   const wasPlaying = playing;
   playing = false;
@@ -4293,6 +4684,7 @@ function standAtAttention() {
   // natural stance, arms hanging palms forward, spine neutral on
   // the red rod, head facing forward), paused.
   for (const k of TWEAK_KEYS) tweaks[k] = 0;
+  for (const k of ABSOLUTE_JOINT_KEYS) delete absoluteJointTargets[k];
   boneOffsets.clear();
   for (const key of Object.keys(propAdjust)) propAdjust[key] = PROP_ADJUST_DEFAULT();
   syncTweakInputs(); syncPropAdjustUI();
@@ -4405,6 +4797,7 @@ new GLTFLoader().load('exports/spine_lifting_3d.glb', gltf => {
     const v = Number(params.get(param));
     if (params.has(param) && Number.isFinite(v)) {
       tweaks[key] = v;
+      if (ABSOLUTE_JOINT_KEYS.includes(key)) absoluteJointTargets[key] = v;
       document.getElementById(inputId).value = v;
       document.getElementById(labelId).textContent = `${v}${unit}`;
     }
@@ -4413,8 +4806,11 @@ new GLTFLoader().load('exports/spine_lifting_3d.glb', gltf => {
     const legacyParams = { knee:'kneeDeg', ankle:'ankleDeg', elbow:'elbowDeg', pronation:'pronationDeg' };
     for (const [param, base] of Object.entries(legacyParams)) {
       const v = Number(params.get(param));
-      if (params.has(param) && Number.isFinite(v) && !params.has(param+'L') && !params.has(param+'R'))
+      if (params.has(param) && Number.isFinite(v) && !params.has(param+'L') && !params.has(param+'R')) {
         tweaks[base+'L'] = tweaks[base+'R'] = v;
+        if (ABSOLUTE_JOINT_KEYS.includes(base + 'L'))
+          absoluteJointTargets[base+'L'] = absoluteJointTargets[base+'R'] = v;
+      }
     }
     const stance = Number(params.get('stance'));
     if (params.has('stance') && Number.isFinite(stance) && !params.has('hipAbdL') && !params.has('hipAbdR')) {
@@ -4733,6 +5129,55 @@ new GLTFLoader().load('exports/spine_lifting_3d.glb', gltf => {
     document.getElementById('customJson').value = JSON.stringify(result, null, 2);
     console.log('NEUTRAL_ROD_TEST', JSON.stringify(result));
   }
+  if (params.get('testElbowKneePronation') === '1') {
+    // Absolute elbow/knee sliders, pronation mechanism + preset,
+    // DesignDoll routed hand/forearm/shin, part bookmarks.
+    const setSlider = (id, v) => { const el = document.getElementById(id);
+      el.value = v; el.dispatchEvent(new Event('input')); setTime(4.9); };
+    const out = {};
+    standAtAttention(); setTime(4.9);
+    out.stand = { elbow: elbowCheck(), knee: kneeCheck(), pron: pronationCheck() };
+    for (const v of [0, 90, 145]) { setSlider('tweakElbowL', v);
+      out[`elbow${v}`] = elbowFlexionDeg('L'); }
+    document.getElementById('tweakReset').click(); standAtAttention(); setTime(4.9);
+    for (const v of [0, 90, 140]) { setSlider('tweakKneeL', v);
+      out[`kneeOpen${v}`] = kneeFlexionDeg('L'); }
+    document.getElementById('tweakReset').click(); standAtAttention(); setTime(4.9);
+    for (const v of [0, 90, 140]) { setSlider('tweakKneeClosedL', v);
+      out[`kneeClosed${v}`] = { flex: kneeFlexionDeg('L'),
+        soleMm: groundCheck().feet.L.soleMinYMm }; }
+    document.getElementById('tweakReset').click(); standAtAttention(); setTime(4.9);
+    setSlider('tweakElbowL', 90);
+    for (const v of [-80, 0, 80]) { setSlider('tweakPronationL', v);
+      out[`pron${v}`] = pronationCheck().L; }
+    document.getElementById('tweakReset').click();
+    setMode('MountainPose', false); setTime(4.9);
+    out.mountain = { elbow: elbowCheck(), knee: kneeCheck(), pron: pronationCheck() };
+    setMode('DownDogPose', false); setTime(4.9);
+    out.downDogPron = pronationDegFor('L');
+    // DesignDoll routed deltas write slider values.
+    standAtAttention(); setTime(4.9);
+    selectBone('Hand_L');
+    rotateSelectedBone(50, 0, 0); setTime(4.9);
+    out.handFlex = { slider: tweaks.wristFlexDegL, rings: boneLimits('Hand_L') };
+    rotateSelectedBone(0, -30, 40); setTime(4.9);
+    out.handDevPron = { dev: tweaks.wristDevDegL, pron: tweaks.pronationDegL };
+    selectBone('Forearm_L');
+    rotateSelectedBone(90, 0, 0); setTime(4.9);
+    out.forearmElbow = { slider: tweaks.elbowDegL, measured: elbowFlexionDeg('L') };
+    selectBone('Shin_L');
+    rotateSelectedBone(90, 0, 0); setTime(4.9);
+    out.shinKnee = { slider: tweaks.kneeDegL, measured: kneeFlexionDeg('L') };
+    rotateSelectedBone(200, 0, 0); setTime(4.9);
+    out.shinKneeMax = { slider: tweaks.kneeDegL, measured: kneeFlexionDeg('L') };
+    deselectBone();
+    out.bookmark = window.__partBookmarks?.gotoPart('knee', false);
+    out.kneeGroupOpen = document.getElementById('joint-knee').open;
+    out.elbowGroupOpen = document.getElementById('joint-elbow').open;
+    out.titleOverlay = !!document.getElementById('title');
+    document.getElementById('customJson').value = JSON.stringify(out, null, 2);
+    console.log('ELBOW_KNEE_PRONATION_TEST', JSON.stringify(out));
+  }
   if (params.get('testProps') === '1') {
     const pm = window.__propManager;
     const before = pm.list().map(pr => pr.name + ':' + pr.source);
@@ -4909,7 +5354,7 @@ for (const [, key, inputId, labelId, unit] of TWEAK_DEFS) {
     const synced = pair && document.getElementById('tweakSync').checked;
     const names = [...(TWEAK_HIGHLIGHT[key] || (() => []))(),
       ...(synced ? (TWEAK_HIGHLIGHT[pair] || (() => []))() : [])];
-    if (value) highlightBones(names);
+    if (value || ABSOLUTE_JOINT_KEYS.includes(key)) highlightBones(names);
     else clearLimbHighlight();  // slider back to zero: highlight off
     if (activeCustom && activeCustom === editingCustom && !isEditingAtKeyframe())
       insertKeyframeAtCurrentTime(); // adjust here -> keyframe here
@@ -4923,12 +5368,32 @@ for (const [, key, inputId, labelId, unit] of TWEAK_DEFS) {
         document.getElementById(pairDef[3]).textContent = `${value}${pairDef[4]}`;
       }
     }
+    // Elbow/knee sliders are absolute flexion angles once touched
+    // (0 = straight). Knee open/closed: last touched form wins.
+    // Squat-depth coordination takes over the closed-knee angle.
+    if (ABSOLUTE_JOINT_KEYS.includes(key)) {
+      absoluteJointTargets[key] = value;
+      if (synced && pair) absoluteJointTargets[pair] = value;
+      const side = key.endsWith('L') ? 'L' : 'R';
+      const sides = synced ? ['L', 'R'] : [side];
+      for (const sd of sides) {
+        if (key.startsWith('kneeDeg'))
+          delete absoluteJointTargets[`kneeClosedDeg${sd}`];
+        if (key.startsWith('kneeClosedDeg'))
+          delete absoluteJointTargets[`kneeDeg${sd}`];
+      }
+    }
+    if (key === 'squatDepthDeg') {
+      delete absoluteJointTargets.kneeClosedDegL;
+      delete absoluteJointTargets.kneeClosedDegR;
+    }
     if (isEditingAtKeyframe()) editDirty = true;
   });
 }
 document.getElementById('tweakReset').addEventListener('click', () => {
   clearLimbHighlight();
   for (const key of Object.keys(tweaks)) tweaks[key] = 0;
+  for (const key of ABSOLUTE_JOINT_KEYS) delete absoluteJointTargets[key];
   for (const [, , inputId, labelId, unit] of TWEAK_DEFS) {
     document.getElementById(inputId).value = 0;
     document.getElementById(labelId).textContent = `0${unit}`;
@@ -4976,6 +5441,15 @@ document.getElementById('boneMirror').addEventListener('click', () => {
   const q = boneOffsets.get(selectedBoneName);
   if (q) boneOffsets.set(other, clampBoneOffset(other,
     new THREE.Quaternion(q.x, -q.y, -q.z, q.w))); // sagittal mirror
+  // Routed joints mirror their slider values to the other side.
+  const sd = m[2], od = sd === 'L' ? 'R' : 'L';
+  for (const base of ['elbowDeg','kneeDeg','kneeClosedDeg','pronationDeg',
+      'wristFlexDeg','wristDevDeg']) {
+    tweaks[base + od] = tweaks[base + sd];
+    if (absoluteJointTargets[base + sd] !== undefined)
+      absoluteJointTargets[base + od] = absoluteJointTargets[base + sd];
+  }
+  syncTweakInputs();
   selectBone(other);
 });
 document.getElementById('boneDeselect').addEventListener('click', deselectBone);
