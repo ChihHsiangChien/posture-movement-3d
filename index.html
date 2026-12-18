@@ -660,8 +660,83 @@ for (const base of ['hipFlexDeg','hingeDeg','hipAbdDeg','kneeDeg','kneeClosedDeg
 }
 let spineBones = [], pelvisBone = null, propNodes = [], bonesByName = {};
 let girdleNodes = []; // scapula/clavicle meshes + rest transforms (scapular rhythm)
-let handMeshes = {}; // side -> {mesh, original positions} for finger curl
+let handMeshes = {}; // side -> {mesh, original positions, segments} for finger curl
 let pronationNodes = []; // radius+hand meshes (rotate about ulna axis); ulna stays stable
+function classifyHandSegments(handMesh, side) {
+  // The hand is one merged geometry of separate bones (8 carpals,
+  // 5 metacarpals, 14 phalanges) plus tiny fragment components.
+  // Split by connectivity so finger curl can rotate each phalanx
+  // rigidly about its joint (MCP/PIP/DIP) instead of bending
+  // vertices, which stretched triangles into blade artifacts.
+  // Hand-local frame: -Z distal (fingertips z=-0.171), +Y palmar,
+  // X mediolateral (thumb at sx*x > 0.034, sx = +1 R / -1 L).
+  const sx = side === 'R' ? 1 : -1;
+  const pos = handMesh.geometry.attributes.position;
+  const idx = handMesh.geometry.index?.array || [];
+  const adj = Array.from({ length: pos.count }, () => []);
+  for (let t = 0; t + 2 < idx.length; t += 3)
+    for (const [a, b] of [[idx[t], idx[t+1]], [idx[t+1], idx[t+2]], [idx[t+2], idx[t]]]) {
+      adj[a].push(b); adj[b].push(a);
+    }
+  const compOf = new Int32Array(pos.count).fill(-1);
+  const comps = [];
+  for (let i = 0; i < pos.count; i++) {
+    if (compOf[i] >= 0) continue;
+    const id = comps.length, stack = [i], verts = [];
+    compOf[i] = id;
+    while (stack.length) {
+      const v = stack.pop(); verts.push(v);
+      for (const w of adj[v]) if (compOf[w] < 0) { compOf[w] = id; stack.push(w); }
+    }
+    const ctr = new THREE.Vector3();
+    let zMax = -Infinity;
+    for (const v of verts) {
+      ctr.x += pos.getX(v); ctr.y += pos.getY(v); ctr.z += pos.getZ(v);
+      zMax = Math.max(zMax, pos.getZ(v));
+    }
+    ctr.divideScalar(verts.length);
+    // Joint pivot = centroid of the proximal slice of the bone.
+    const pivot = new THREE.Vector3(); let pn = 0;
+    for (const v of verts) if (pos.getZ(v) > zMax - 0.006) {
+      pivot.x += pos.getX(v); pivot.y += pos.getY(v); pivot.z += pos.getZ(v); pn++;
+    }
+    if (pn) pivot.divideScalar(pn);
+    comps.push({ verts, ctr, pivot, digit: -1, level: 0 });
+  }
+  const digitOf = u => u > 0.034 ? 0 : u > 0.008 ? 1 : u > -0.008 ? 2 : u > -0.03 ? 3 : 4;
+  for (const c of comps) {
+    if (c.verts.length < 30) continue; // fragment: assigned below
+    const u = sx * c.ctr.x;
+    c.digit = digitOf(u);
+    if (c.ctr.z > -0.062) c.level = 0;                    // carpals/metacarpals
+    else if (c.digit === 0) c.level = c.ctr.z > -0.085 ? 1 : 2; // thumb prox/distal
+    else c.level = c.ctr.z > -0.12 ? 1 : c.ctr.z > -0.148 ? 2 : 3;
+    if (c.level === 0) c.digit = -1;
+  }
+  // Fragments rigidly follow the nearest real bone component.
+  const bones = comps.filter(c => c.verts.length >= 30);
+  for (const c of comps) {
+    if (c.verts.length >= 30) continue;
+    let best = null, bd = Infinity;
+    for (const b of bones) {
+      const d = c.ctr.distanceToSquared(b.ctr);
+      if (d < bd) { bd = d; best = b; }
+    }
+    if (best) { c.digit = best.digit; c.level = best.level; }
+  }
+  // Per-digit joint pivots from the classified phalanges.
+  const pivots = {};
+  for (const c of bones) {
+    if (c.level === 0) continue;
+    const key = `${c.digit}:${c.level}`;
+    if (!pivots[key]) pivots[key] = c.pivot;
+  }
+  const vertexSeg = new Array(pos.count);
+  for (const c of comps)
+    for (const v of c.verts) vertexSeg[v] = { digit: c.digit, level: c.level };
+  return { vertexSeg, pivots,
+    componentCount: comps.length, boneCount: bones.length };
+}
 const _q = new THREE.Quaternion(), _axisX = new THREE.Vector3(1, 0, 0);
 function collectBones() {
   spineBones = []; pelvisBone = null; propNodes = [];
@@ -689,7 +764,8 @@ function collectBones() {
     if (handMesh?.isMesh) {
       handMesh.geometry = handMesh.geometry.clone();
       handMeshes[side] = { mesh: handMesh,
-        original: handMesh.geometry.attributes.position.array.slice() };
+        original: handMesh.geometry.attributes.position.array.slice(),
+        segments: classifyHandSegments(handMesh, side) };
     }
     for (const kind of ['Scapula', 'Clavicle']) {
       const node = byName[`Skeleton_${kind}_${side}`];
@@ -2311,9 +2387,10 @@ function boneLimits(name) {
                                              : [-25, 130, -45, 45, -20, 45];
   if (/^UpperArm_/.test(name)) return side > 0 ? [-60, 180, -90, 90, -180, 30] // shoulder flex 180/ext 60, rotation, abd(-)180/add(+)
                                                 : [-60, 180, -90, 90, -30, 180];
-  if (/^Hand_/.test(name)) // wrist: flexion axis is local Z (side*flexDeg:
-    // flexion 80 / extension 70), deviation axis local X (-side*radialDeg:
-    // radial 20 / ulnar 30), mirrored L/R -- measured, see wrist mechanism
+  if (/^Hand_/.test(name)) // wrist editor offset limits (bone-local Euler);
+    // the wrist SLIDERS use the hand-mesh frame instead (flexion about
+    // mesh X, deviation about mesh Y, about the distal-radius centre)
+    // so the metacarpals swing toward/away from the forearm
     return side > 0 ? [-20, 40, 0, 0, -70, 80] : [-40, 20, 0, 0, -80, 70];
   if (/^Foot_/.test(name)) return [-50, 20, -30, 30, -35, 35];  // ankle: -X plantarflexion 50 / +X dorsiflexion 20, inversion/eversion
   if (/^[LTC]\d+$/.test(name)) return [-15, 15, -15, 15, -15, 15];
@@ -2660,14 +2737,20 @@ function fingerCurlDefault() {
   return 10;
 }
 function applyFingerCurl() {
-  // Hand mesh is one rigid geometry (no finger bones): curl is a
-  // progressive vertex bend distal to the MCP line (local z=-0.072,
-  // fingertips z=-0.171), angle growing toward fingertips
-  // (MCP+PIP+DIP distribution), thumb curls less + opposition shift.
-  // Idempotent from stored original positions.
+  // Rigid per-phalanx curl: each finger bone component rotates
+  // about its own joint pivot (MCP -> PIP -> DIP hierarchy) in
+  // hand-local space, so bone shapes never stretch. (The previous
+  // progressive vertex bend elongated triangles up to 8x and made
+  // blade-like artifacts on the distal phalanges.) Carpals and
+  // metacarpals stay with the palm. Idempotent from originals.
+  const rotAbout = (pivot, axis, deg) => new THREE.Matrix4()
+    .makeTranslation(pivot.x, pivot.y, pivot.z)
+    .multiply(new THREE.Matrix4().makeRotationAxis(axis,
+      THREE.MathUtils.degToRad(deg)))
+    .multiply(new THREE.Matrix4().makeTranslation(-pivot.x, -pivot.y, -pivot.z));
   for (const side of ['L', 'R']) {
     const entry = handMeshes[side];
-    if (!entry) continue;
+    if (!entry?.segments) continue;
     const pct = THREE.MathUtils.clamp(
       (tweaks[`fingerDeg${side}`] || 0) + fingerCurlDefault(), 0, 100);
     if (entry.lastPct === pct) continue;
@@ -2675,20 +2758,33 @@ function applyFingerCurl() {
     const pos = entry.mesh.geometry.attributes.position;
     const orig = entry.original;
     const curl = pct / 100;
-    for (let i = 0; i < pos.count; i++) {
-      let x = orig[i*3], y = orig[i*3+1], z = orig[i*3+2];
-      if (curl > 0 && z < -0.072) {
-        const u = Math.min(1, (-0.072 - z) / 0.099);
-        const thumbSide = side === 'L' ? x < -0.032 : x > 0.032;
-        const ang = curl * (thumbSide ? 1.5 : 2.45) * Math.pow(u, 1.15);
-        const y0 = 0.040, z0 = -0.072;
-        const dy = y - y0, dz = z - z0;
-        const c = Math.cos(ang), sn = Math.sin(ang);
-        y = y0 + dy * c - dz * sn;
-        z = z0 + dy * sn + dz * c;
-        if (thumbSide) x += (side === 'L' ? 1 : -1) * curl * u * 0.012;
+    const sx = side === 'R' ? 1 : -1;
+    // Cumulative matrix per digit/level. Flexion is +rotation about
+    // the mediolateral local X axis (distal -Z swings palmar +Y).
+    // Thumb flexion plane is tilted toward opposition.
+    const mats = {};
+    for (let digit = 0; digit < 5; digit++) {
+      const axis = digit === 0
+        ? new THREE.Vector3(1, 0, sx * 0.55).normalize()
+        : new THREE.Vector3(1, 0, 0);
+      const angles = digit === 0
+        ? [0, curl * 50, curl * 70, 0]        // thumb MCP / IP
+        : [0, curl * 80, curl * 100, curl * 70]; // MCP / PIP / DIP
+      let cumulative = new THREE.Matrix4();
+      for (let level = 1; level <= 3; level++) {
+        const pivot = entry.segments.pivots[`${digit}:${level}`];
+        if (pivot && angles[level])
+          cumulative = cumulative.clone().multiply(rotAbout(pivot, axis, angles[level]));
+        mats[`${digit}:${level}`] = cumulative;
       }
-      pos.setXYZ(i, x, y, z);
+    }
+    const v = new THREE.Vector3();
+    for (let i = 0; i < pos.count; i++) {
+      v.set(orig[i*3], orig[i*3+1], orig[i*3+2]);
+      const seg = entry.segments.vertexSeg[i];
+      if (curl > 0 && seg.level > 0 && seg.digit >= 0)
+        v.applyMatrix4(mats[`${seg.digit}:${seg.level}`]);
+      pos.setXYZ(i, v.x, v.y, v.z);
     }
     pos.needsUpdate = true;
     entry.mesh.geometry.computeVertexNormals();
@@ -2751,6 +2847,77 @@ function fingerCheck() {
         (tweaks[`fingerDeg${side}`] || 0) + fingerCurlDefault(), 0, 100) };
   return out;
 }
+function handCheck() {
+  // Wrist/hand numeric audit: metacarpal direction vs forearm axis
+  // (wrist flexion must swing the metacarpals toward/away from the
+  // forearm, not just twist the hand), carpal contact with the
+  // distal radius, and finger-mesh edge stretch (rigid phalanges
+  // must keep edge lengths; >1.05 means deformation artifacts).
+  if (!model) return null;
+  model.updateMatrixWorld(true);
+  const r3 = v => Math.round(v * 1000) / 1000;
+  const out = {};
+  for (const side of ['L', 'R']) {
+    const entry = handMeshes[side];
+    if (!entry) continue;
+    const center = wristCenterWorld(side);
+    const elbow = bonesByName[`Forearm_${side}`].getWorldPosition(new THREE.Vector3());
+    const forearmDir = center.clone().sub(elbow).normalize();
+    const pos = entry.mesh.geometry.attributes.position;
+    const orig = entry.original;
+    const groups = { carpal: [], metacarpal: [], fingertip: [] };
+    for (let i = 0; i < pos.count; i++) {
+      const z = orig[i * 3 + 2];
+      const p = new THREE.Vector3().fromBufferAttribute(pos, i)
+        .applyMatrix4(entry.mesh.matrixWorld);
+      if (z > -0.035) groups.carpal.push(p);
+      else if (z > -0.078) groups.metacarpal.push(p);
+      else if (z < -0.15) groups.fingertip.push(p);
+    }
+    const centroid = pts => pts.reduce((a, p) => a.add(p), new THREE.Vector3())
+      .divideScalar(Math.max(1, pts.length));
+    const carpal = centroid(groups.carpal), meta = centroid(groups.metacarpal);
+    const metaDir = meta.clone().sub(carpal).normalize();
+    const radiusPts = meshWorldPoints(`Skeleton_Forearm_${side}_radius`, 2);
+    let carpalRadiusMm = Infinity;
+    for (const p of groups.carpal.filter((_, i) => i % 7 === 0))
+      for (const q of radiusPts)
+        carpalRadiusMm = Math.min(carpalRadiusMm, p.distanceTo(q));
+    // Edge stretch over sampled triangles (local space, rigid = 1).
+    const idx = entry.mesh.geometry.index?.array;
+    let maxStretch = 1, p99 = [];
+    if (idx) {
+      const cur = pos.array;
+      const edge = (arr, a, b) => Math.hypot(arr[a*3]-arr[b*3],
+        arr[a*3+1]-arr[b*3+1], arr[a*3+2]-arr[b*3+2]);
+      for (let t = 0; t + 2 < idx.length; t += 3) {
+        for (const [a, b] of [[idx[t], idx[t+1]], [idx[t+1], idx[t+2]], [idx[t+2], idx[t]]]) {
+          const o = edge(orig, a, b);
+          if (o > 1e-6) { const s = edge(cur, a, b) / o;
+            if (s > maxStretch) maxStretch = s; p99.push(s); }
+        }
+      }
+      p99.sort((a, b) => a - b);
+    }
+    out[side] = {
+      wristCenter: center.toArray().map(r3),
+      carpalCentroid: carpal.toArray().map(r3),
+      metacarpalCentroid: meta.toArray().map(r3),
+      fingertipCentroid: centroid(groups.fingertip).toArray().map(r3),
+      metacarpalVsForearmDeg: Math.round(THREE.MathUtils.radToDeg(
+        Math.acos(THREE.MathUtils.clamp(metaDir.dot(forearmDir), -1, 1))) * 10) / 10,
+      carpalToWristCenterMm: Math.round(carpal.distanceTo(center) * 10000) / 10,
+      carpalToRadiusMm: Math.round(carpalRadiusMm * 10000) / 10,
+      fingerMaxEdgeStretch: Math.round(maxStretch * 100) / 100,
+      fingerP99EdgeStretch: p99.length
+        ? Math.round(p99[Math.floor(p99.length * 0.99)] * 100) / 100 : null,
+      flexDeg: tweaks[`wristFlexDeg${side}`] || 0,
+      devDeg: tweaks[`wristDevDeg${side}`] || 0,
+      fingerPct: THREE.MathUtils.clamp(
+        (tweaks[`fingerDeg${side}`] || 0) + fingerCurlDefault(), 0, 100) };
+  }
+  return out;
+}
 function applyPronationMechanism() {
   // True pronation/supination: radius + hand rotate about the ulna
   // axis (capitellum/radial-head centre -> ulnar head); the ulna mesh
@@ -2781,14 +2948,20 @@ function applyPronationMechanism() {
     }
   }
   // Wrist flexion/extension + radial/ulnar deviation, applied
-  // after pronation so the centre follows the radius. Measured on
-  // the model: hand-bone local Z is the mediolateral flexion axis
-  // and local X is the palmar-dorsal deviation axis (the reverse
-  // of the original assumption -- with X/Z swapped the flexion
-  // slider only deviated the hand sideways and could never lay
-  // the palm on the box side). Signs mirrored so +flexion bends
-  // the palm toward the forearm / onto the box side and
-  // +deviation is radial on both sides.
+  // after pronation so the centre follows the radius. Axes come
+  // from the hand MESH local frame (geometry-measured: -Z distal
+  // to the fingertips, +Y palmar, X mediolateral), not the hand
+  // bone frame: the bone local Z is roughly longitudinal, so
+  // rotating about it only twisted the hand and the metacarpals
+  // never swung toward/away from the forearm (80 deg slider moved
+  // the metacarpal-forearm angle by only ~13 deg). Flexion is
+  // +rotation about mesh X (metacarpals swing palmar, toward the
+  // forearm); deviation is about mesh Y, sign mirrored so
+  // +deviation is radial (toward the thumb) on both sides. The
+  // whole hand (carpals + metacarpals + fingers, one mesh under
+  // the Hand bone) rotates rigidly about the distal-radius centre,
+  // so the metacarpals visibly approach/leave the forearm while
+  // the carpals stay in contact with the radius.
   for (const side of ['L', 'R']) {
     const yogaFlex = (!activeCustom && YOGA_MODES.has(currentMode))
       ? (YOGA_PRESETS[currentMode].wristFlex || 0) * postureIntensity : 0;
@@ -2801,12 +2974,14 @@ function applyPronationMechanism() {
       pos: handBone.position.clone(), quat: handBone.quaternion.clone() });
     const center = wristCenterWorld(side);
     model.updateMatrixWorld(true);
-    const basis = new THREE.Matrix4().extractRotation(handBone.matrixWorld);
+    const handMesh = handMeshes[side]?.mesh;
+    if (!handMesh) continue;
+    const basis = new THREE.Matrix4().extractRotation(handMesh.matrixWorld);
     const axisX = new THREE.Vector3(1, 0, 0).applyMatrix4(basis).normalize();
-    const axisZ = new THREE.Vector3(0, 0, 1).applyMatrix4(basis).normalize();
+    const axisY = new THREE.Vector3(0, 1, 0).applyMatrix4(basis).normalize();
     const sx = side === 'R' ? 1 : -1;
-    if (flex) rotateNodeAboutWorldPivot(handBone, center, axisZ, sx * flex); // +flexion: palm toward forearm/box side
-    if (dev) rotateNodeAboutWorldPivot(handBone, center, axisX, -sx * dev); // +deviation: radial
+    if (flex) rotateNodeAboutWorldPivot(handBone, center, axisX, flex); // +flexion: metacarpals toward forearm (palmar)
+    if (dev) rotateNodeAboutWorldPivot(handBone, center, axisY, -sx * dev); // +deviation: radial (toward thumb)
   }
   appliedPronation = applied.length ? applied : null;
   applyFingerCurl();
@@ -3206,7 +3381,7 @@ function hingeCheck() {
   out.pelvisPos = pelvisPos.toArray().map(v => Math.round(v * 1000) / 1000);
   return out;
 }
-window.__poseEditor = { selectBone, rotateSelectedBone, tweakJsonText, hipCheck, hingeCheck, squatCheck, wristCheck, gripPalmCheck, fingerCheck, collisionCheck, postureCheck, groundCheck, propGroundCheck, loadGripCheck, testIdempotent,
+window.__poseEditor = { selectBone, rotateSelectedBone, tweakJsonText, hipCheck, hingeCheck, squatCheck, wristCheck, gripPalmCheck, fingerCheck, handCheck, collisionCheck, postureCheck, groundCheck, propGroundCheck, loadGripCheck, testIdempotent,
   highlightBones, armElevationDeg, upperLimbCheck, shoulderCheck, neutralRodCheck,
   get selectedBoneName() { return selectedBoneName; },
   get scapAngles() { return scapAngles; }, standAtAttention, captureStandingPose };
