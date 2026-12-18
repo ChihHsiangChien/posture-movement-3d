@@ -49,6 +49,13 @@
   #panelToggle { position: absolute; right: 14px; top: 14px; z-index: 5; min-width: 64px; min-height: 48px; padding: 0 14px; background: rgba(24,22,19,.88); }
   body.panel-collapsed #app { grid-template-columns: 1fr; }
   body.panel-collapsed aside { display: none; }
+  #fileBar { position: sticky; top: -16px; z-index: 5; padding: 10px 0 8px; margin: -6px 0 4px; background: var(--panel); border-bottom: 1px solid var(--line); }
+  #fileBar .file-title { display: flex; align-items: center; gap: 8px; min-height: 32px; font-size: 15px; }
+  #fileName { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #fileDirtyDot { color: #ffb340; font-size: 13px; }
+  #fileBar .file-buttons { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 6px; }
+  #fileBar .file-buttons button { min-height: 46px; padding: 0 2px; font-size: 14px; }
+  #fileRecent { width: 100%; min-height: 44px; margin-top: 6px; }
   #panelTabs { position: sticky; top: -16px; z-index: 4; display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; padding: 12px 0 10px; margin: -6px 0 8px; background: var(--panel); }
   #panelTabs button { min-height: 48px; padding: 0 2px; font-size: 14px; }
   .tab-panel[hidden] { display: none; }
@@ -81,6 +88,18 @@
     <div id="status">正在載入 Blender GLB 模型…</div>
   </main>
   <aside>
+    <div id="fileBar" aria-label="檔案選單">
+      <div class="file-title"><strong>檔案</strong><span id="fileName">未命名</span><span id="fileDirtyDot" hidden title="有未儲存變更">● 未儲存</span></div>
+      <div class="file-buttons">
+        <button id="fileNew" title="開新檔（Ctrl+N）：立正新動作">開新檔</button>
+        <button id="fileOpen" title="開啟舊檔（Ctrl+O）：選 JSON 檔">開啟舊檔</button>
+        <button id="fileSave" title="存檔（Ctrl+S）">存檔</button>
+        <button id="fileSaveAs" title="另存新檔：輸入檔名">另存新檔</button>
+      </div>
+      <select id="fileRecent" aria-label="最近檔案"><option value="">最近檔案…</option></select>
+      <input id="fileOpenInput" type="file" accept="application/json,.json" hidden>
+      <div id="fileStatus" class="note" style="margin-top:4px"></div>
+    </div>
     <h2>動作</h2>
     <div class="grid" id="modes">
       <div class="tweak-group" style="grid-column:1/-1;margin:0">搬重物動作</div>
@@ -105,7 +124,7 @@
       <button data-mode="ChildPose" aria-pressed="false">嬰兒式</button>
       <button data-mode="ChairPose" aria-pressed="false">椅子式</button>
     </div>
-    <p class="note">姿勢／瑜伽模式：播放時由中立站姿漸進到目標姿勢（到底倒回可反覆），再用下方滑桿調整程度；腳掌貼地與重心投影同樣適用。</p>
+    <p class="note">姿勢評估模式：播放時由中立站姿漸進到目標姿勢（到底倒回可反覆）。瑜伽九組為單個關鍵點定版姿勢：點選直接呈現，不漸進播放，再用下方滑桿微調；腳掌／手掌／身體部位貼地與重心投影同樣適用。</p>
     <label for="scrub">動作進度 <span id="timeLabel">2.0 秒</span></label>
     <input id="scrub" type="range" min="0" max="5" step="0.01" value="2">
     <div class="grid">
@@ -129,6 +148,11 @@
       <input id="handGroundLock" type="checkbox" checked style="width:26px;height:26px;flex:none">
       <span>手掌貼地（下犬／眼鏡蛇／嬰兒式等手支撐姿勢，掌面平貼地面不入地不懸空）</span>
     </label>
+    <label for="bodyGroundLock" style="display:flex;align-items:center;gap:10px;min-height:46px;cursor:pointer">
+      <input id="bodyGroundLock" type="checkbox" checked style="width:26px;height:26px;flex:none">
+      <span>身體部位貼地（膝蓋／臀部／肘／前臂／背部／頭部等著地部位不沉入地面，全身骨骼最低點不低於地面）</span>
+    </label>
+    <div id="contactStatus" class="note" style="margin:2px 0 6px"></div>
     <label for="avoidCollision" style="display:flex;align-items:center;gap:10px;min-height:46px;cursor:pointer">
       <input id="avoidCollision" type="checkbox" checked style="width:26px;height:26px;flex:none">
       <span>避免骨頭碰撞（軟性限制極限角度＋接近警告；關閉時允許但顯示穿模警告）</span>
@@ -173,6 +197,7 @@
       <summary>道具管理</summary>
       <p class="note" style="margin:0 0 4px">唯一入口：內建動作與自訂編輯器共用。①選類型按「新增道具」②點清單或直接點 3D 道具選取（高亮＋gizmo）③拖 gizmo 或拉滑桿調整④可改名、複製、隱藏、刪除。內建動作新增的道具可按「存為自訂副本」保存。</p>
       <div id="propContextNote" class="note"></div>
+      <div id="propSaveStatus" class="note" style="margin:2px 0 6px"></div>
       <label for="propGroundLock" style="display:flex;align-items:center;gap:10px;min-height:46px;cursor:pointer">
         <input id="propGroundLock" type="checkbox" checked style="width:26px;height:26px;flex:none">
         <span>道具貼地（未握持道具自動落到地面；握持時解除、跟手）</span>
@@ -380,7 +405,7 @@ scene.add(grid);
   const iCustom = idxOf(el => el.id === 'customEditor');
   const iViews = idxOf(el => el.tagName === 'H2' && el.textContent.trim() === '視角');
   const segments = {
-    actions: kids.slice(0, iPing + 1),
+    actions: kids.slice(kids.findIndex(el => el.id === 'fileBar') + 1, iPing + 1),
     adjust: kids.slice(iPing + 1, iProp),
     props: kids.slice(iProp, iCustom),
     custom: kids.slice(iCustom, iViews),
@@ -390,7 +415,8 @@ scene.add(grid);
                 ['props', '道具管理'], ['display', '顯示設定']];
   const bar = document.createElement('div');
   bar.id = 'panelTabs'; bar.setAttribute('role', 'tablist');
-  aside.replaceChildren(bar);
+  const fileBar = document.getElementById('fileBar');
+  aside.replaceChildren(fileBar, bar);
   const panels = {};
   for (const [key, label] of tabs) {
     const btn = document.createElement('button');
@@ -555,7 +581,7 @@ const YOGA_MODES = new Set(['MountainPose','Warrior1Pose','Warrior2Pose','Triang
 // distribution + pelvis offset (cm, pelvis-local; +z = posterior).
 const PARAMETRIC_MODES = new Set([...POSTURE_MODES, ...YOGA_MODES]);
 const YOGA_PRESETS = {
-  MountainPose: { tweaks: { hipAbdDegL: 2, hipAbdDegR: 2,
+  MountainPose: { tweaks: { hipAbdDegL: 0, hipAbdDegR: 0,
       elbowDegL: -51, elbowDegR: -51, kneeDegL: -6, kneeDegR: -6,
       pronationDegL: -65, pronationDegR: -65 },
     bones: { UpperArm_L: [-4, 0, 4], UpperArm_R: [-4, 0, -4] } },
@@ -563,37 +589,37 @@ const YOGA_PRESETS = {
       hipAbdDegL: 6, hipAbdDegR: 6, shoulderDegL: 172, shoulderDegR: 184,
       elbowDegL: -55, elbowDegR: -55,
       pronationDegL: -40, pronationDegR: -40 },
-    bones: { Head: [8, 0, 0] } },
+    bones: { Head: [8, 0, 0], UpperArm_L: [0, 0, 10], UpperArm_R: [0, 0, -10] } },
   Warrior2Pose: { tweaks: { hipAbdDegL: 30, hipAbdDegR: 30, kneeClosedDegL: 68, kneeDegR: -4,
-      elbowDegL: -57, elbowDegR: -57 },
-    bones: { UpperArm_L: [-18, 0, 88], UpperArm_R: [-18, 0, -74],
+      elbowDegL: -64, elbowDegR: -64 },
+    bones: { UpperArm_L: [-10, 0, 92], UpperArm_R: [-10, 0, -88],
       Head: [0, 55, 0] } },
   TrianglePose: { tweaks: { hipAbdDegL: 30, hipAbdDegR: 30, hipCm: -2,
       elbowDegL: -57, elbowDegR: -57, kneeDegL: -3, kneeDegR: -3 },
-    spine: { z: 62 }, bones: { UpperArm_L: [-14, 0, -47], UpperArm_R: [-14, 0, -145],
+    spine: { z: 62 }, bones: { UpperArm_L: [-14, 0, -38], UpperArm_R: [-14, 0, -152],
       Head: [0, 0, -18] } },
-  DownDogPose: { tweaks: { hingeDegL: 108, hingeDegR: 108, hingeShiftCm: 28,
-      shoulderDegL: 160, shoulderDegR: 160, elbowDegL: -55, elbowDegR: -55,
+  DownDogPose: { tweaks: { hingeDegL: 104, hingeDegR: 104, hingeShiftCm: 24,
+      shoulderDegL: 172, shoulderDegR: 172, elbowDegL: -55, elbowDegR: -55,
       pronationDegL: 0, pronationDegR: 0,
-      ankleDegL: 14, ankleDegR: 14, kneeDegL: 12, kneeDegR: 12,
+      ankleDegL: 18, ankleDegR: 18, kneeDegL: 38, kneeDegR: 38,
       hipFlexDegL: -24, hipFlexDegR: -24,
-      hipAbdDegL: 6, hipAbdDegR: 6, hipCm: -6 },
+      hipAbdDegL: 6, hipAbdDegR: 6, hipCm: -18 },
     wristFlex: -45, bones: { Head: [-24, 0, 0] } },
-  TreePose: { tweaks: { hipFlexDegR: 58, hipAbdDegR: 48, kneeDegR: 112, kneeDegL: -7, hipAbdDegL: -8,
+  TreePose: { tweaks: { hipFlexDegR: 72, hipAbdDegR: 52, kneeDegR: 122, kneeDegL: -7, hipAbdDegL: -8,
       shoulderDegL: 178, shoulderDegR: 178, elbowDegL: -55, elbowDegR: -55,
       pronationDegL: -50, pronationDegR: -50 },
     spine: { z: 34 },
-    bones: { UpperArm_L: [0, 0, 14], UpperArm_R: [0, 0, -14] } },
-  CobraPose: { tweaks: { elbowDegL: -27, elbowDegR: -27, kneeDegL: -6, kneeDegR: -6,
+    bones: { UpperArm_L: [0, 0, 22], UpperArm_R: [0, 0, -22] } },
+  CobraPose: { tweaks: { elbowDegL: 34, elbowDegR: 34, kneeDegL: -6, kneeDegR: -6,
       pronationDegL: 55, pronationDegR: 55 },
-    spine: { x: 58 }, pelvis: [0, -52, 6], wristFlex: -40,
+    spine: { x: 66 }, pelvis: [0, -74, 6], wristFlex: -40,
     bones: { Pelvis: [-86, 0, 0], UpperArm_L: [-6, 0, 10], UpperArm_R: [-6, 0, -10],
       Head: [26, 0, 0], Foot_L: [-38, 0, 0], Foot_R: [-38, 0, 0] } },
-  ChildPose: { tweaks: { kneeDegL: 128, kneeDegR: 128, hipFlexDegL: 18, hipFlexDegR: 18,
-      hingeDegL: 72, hingeDegR: 72, shoulderDegL: 135, shoulderDegR: 135,
+  ChildPose: { tweaks: { kneeDegL: 140, kneeDegR: 140, hipFlexDegL: 18, hipFlexDegR: 18,
+      hingeDegL: 100, hingeDegR: 100, shoulderDegL: 142, shoulderDegR: 142,
       elbowDegL: -54, elbowDegR: -54, pronationDegL: 0, pronationDegR: 0,
-      ankleDegL: -46, ankleDegR: -46, hipAbdDegL: 10, hipAbdDegR: 10, hipCm: -62 },
-    wristFlex: -45, bones: { Head: [-30, 0, 0] } },
+      ankleDegL: -50, ankleDegR: -50, hipAbdDegL: 10, hipAbdDegR: 10, hipCm: -66 },
+    spine: { x: -16 }, wristFlex: -45, bones: { Head: [-8, 0, 0] } },
   ChairPose: { tweaks: { squatDepthDeg: 42, shoulderDegL: 208, shoulderDegR: 208,
       elbowDegL: -55, elbowDegR: -55,
       pronationDegL: -45, pronationDegR: -45 },
@@ -607,6 +633,10 @@ const POSTURE_PRESETS = {
   PosteriorPelvicTilt: { neckFlex: 8, upperExt: 4, headForwardCm: 2, kyphosis: 12, pelvisTilt: -18, lumbar: 16, shoulderProtract: 6, armDown: 18 }
 };
 let postureTime = 2, postureIntensity = 0;
+// Yoga poses are a single keyframe (定版姿勢): selecting one shows
+// the final pose immediately at full intensity, no progressive
+// entry. Posture-assessment modes keep the progressive intensity.
+function yogaIntensity() { return YOGA_MODES.has(currentMode) ? 1 : postureIntensity; }
 const propModes = {
   LoadBox: ['SquatLift', 'WrongLift'],
   Kettlebell: ['Deadlift', 'GolfersLift'],
@@ -1211,7 +1241,7 @@ function tweakJsonText() {
     mode: currentMode,
     timeSeconds: Number((actions[0]?.time || 0).toFixed(2)),
     tweaks: { ...tweaks, loadDistanceCm: tweaks.loadCm },
-    groundLock, comShow, handGroundLock, propGroundLock,
+    groundLock, comShow, handGroundLock, bodyGroundLock, propGroundLock,
     propAdjust: JSON.parse(JSON.stringify(propAdjust)),
     extraProps: JSON.parse(JSON.stringify(extraProps)),
     boneOffsets: Object.fromEntries([...boneOffsets].map(([name, q]) => [name, {
@@ -1325,7 +1355,7 @@ function applyPosture() {
   undoPosture();
   if (!model) return;
   const prm = postureParams();
-  const yogaActive = YOGA_MODES.has(currentMode) && postureIntensity > 0.001;
+  const yogaActive = YOGA_MODES.has(currentMode);
   const shoulderCorrection = ['L','R'].some(side =>
     tweaks[`shoulderDeg${side}`] || tweaks[`shoulderAbdDeg${side}`]);
   if (!shoulderCorrection && !yogaActive && !absoluteJointActive()
@@ -1343,8 +1373,8 @@ function applyPosture() {
   // spine distribution, bone offsets, pelvis offset. Snapshot
   // above covers every node touched, so undo stays exact.
   const yoga = YOGA_MODES.has(currentMode) ? YOGA_PRESETS[currentMode] : null;
-  if (yoga && postureIntensity > 0.001) {
-    const u = postureIntensity;
+  if (yoga) {
+    const u = 1; // single keyframe: always the final pose
     if (yoga.tweaks) {
       const tw = Object.fromEntries(TWEAK_KEYS.map(k => [k, (yoga.tweaks[k] || 0) * u]));
       applyTweakValues(tw, 1);
@@ -1541,7 +1571,7 @@ function postureCheck() {
 
 
 // --- ground contact solver + centre-of-mass projection ---
-let groundLock = true, comShow = true, handGroundLock = true;
+let groundLock = true, comShow = true, handGroundLock = true, bodyGroundLock = true;
 let avoidCollision = true;
 let appliedGroundSnapshot = null;
 let groundReport = { feet: {}, com: null, inside: true, failed: false };
@@ -1624,6 +1654,102 @@ function supportSides() {
   if (currentMode === 'CobraPose' || currentMode === 'ChildPose') return [];
   return ['L', 'R'];
 }
+
+// --- body-part ground contact （膝蓋／臀部／肘／前臂／背部／頭部） ---
+// Feet and palms had solvers, but kneeling/prone poses sank through
+// the floor at the knees and buttocks because nothing measured
+// them. Every body part now reports its lowest point; the clamp
+// lifts the pelvis just enough that no bone goes below the floor,
+// and floor poses （嬰兒式膝＋臀、眼鏡蛇骨盆） settle onto their
+// contact parts the same way feet settle onto soles.
+const BODY_PARTS = [
+  ['左腳掌', /^Skeleton_Foot_L$/], ['右腳掌', /^Skeleton_Foot_R$/],
+  ['左膝蓋／小腿前側', /^Skeleton_(Patella_L|Shin_L_)/],
+  ['右膝蓋／小腿前側', /^Skeleton_(Patella_R|Shin_R_)/],
+  ['左大腿', /^Skeleton_Thigh_L$/], ['右大腿', /^Skeleton_Thigh_R$/],
+  ['左臀部', /^Skeleton_HipBone_L$/], ['右臀部', /^Skeleton_HipBone_R$/],
+  ['薦椎', /^Skeleton_Sacrum$/],
+  ['左手掌', /^Skeleton_Hand_L$/], ['右手掌', /^Skeleton_Hand_R$/],
+  ['左前臂', /^Skeleton_Forearm_L_/], ['右前臂', /^Skeleton_Forearm_R_/],
+  ['左上臂／肘', /^Skeleton_UpperArm_L$/], ['右上臂／肘', /^Skeleton_UpperArm_R$/],
+  ['背部', /^Skeleton_([LTC]\d+_(Vertebra|Rib_[LR]|Disc)|Scapula_[LR])$/],
+  ['胸部', /^Skeleton_(Sternum|Clavicle_[LR])$/],
+  ['頭部', /^Skeleton_(Skull|Mandible)$/]
+];
+let bodyMeshCache = null;
+function bodyMeshes() {
+  if (bodyMeshCache) return bodyMeshCache;
+  const list = [];
+  model.traverse(obj => {
+    if (!obj.isMesh || !obj.geometry) return;
+    let p = obj.parent, main = false;
+    while (p) { if (p.name === 'Skeleton_Armature') main = true; p = p.parent; }
+    if (!main) return;
+    const part = BODY_PARTS.find(([, re]) => re.test(obj.name));
+    if (part) list.push({ node: obj, part: part[0] });
+  });
+  bodyMeshCache = list;
+  return list;
+}
+function bodyContactInfo() {
+  model.updateMatrixWorld(true);
+  const parts = {}, lowPoints = [];
+  let minY = Infinity, minPart = null;
+  const v = new THREE.Vector3();
+  for (const { node, part } of bodyMeshes()) {
+    const pos = node.geometry.attributes.position;
+    let partMin = parts[part] ?? Infinity;
+    // Bounding-box prefilter: most parts are far above the floor;
+    // only sample vertices when the box comes near it (exact
+    // lowest point matters only for contact / penetration).
+    if (!node.geometry.boundingBox) node.geometry.computeBoundingBox();
+    const bb = node.geometry.boundingBox;
+    let boxMinY = Infinity;
+    for (const x of [bb.min.x, bb.max.x]) for (const y of [bb.min.y, bb.max.y])
+      for (const z of [bb.min.z, bb.max.z]) {
+        v.set(x, y, z).applyMatrix4(node.matrixWorld);
+        if (v.y < boxMinY) boxMinY = v.y;
+      }
+    if (boxMinY > 0.03) { parts[part] = Math.min(partMin, boxMinY); continue; }
+    const stride = Math.max(1, Math.floor(pos.count / 1500));
+    for (let i = 0; i < pos.count; i += stride) {
+      v.fromBufferAttribute(pos, i).applyMatrix4(node.matrixWorld);
+      if (v.y < partMin) partMin = v.y;
+      if (v.y <= 0.06 && lowPoints.length < 600)
+        lowPoints.push(new THREE.Vector3(v.x, 0, v.z));
+    }
+    parts[part] = partMin;
+    if (partMin < minY) { minY = partMin; minPart = part; }
+  }
+  const contact = Object.entries(parts)
+    .filter(([, y]) => y <= 0.015)
+    .sort((a, b) => a[1] - b[1])
+    .map(([name, y]) => ({ name, minYMm: Math.round(y * 1000) }));
+  return { parts: Object.fromEntries(Object.entries(parts)
+      .map(([k, y]) => [k, Math.round(y * 1000)])),
+    contact, lowPoints, minYMm: Math.round(minY * 1000), minPart };
+}
+function applyBodyGroundClamp() {
+  // Lift the pelvis until the lowest bone rests on the floor.
+  // Returns the lift in metres (0 when nothing penetrates).
+  if (!bodyGroundLock) return 0;
+  let lift = 0;
+  for (let iter = 0; iter < 3; iter++) {
+    const info = bodyContactInfo();
+    const dy = 0.002 - info.minYMm / 1000;
+    if (dy <= 0.0005) break;
+    if (lift + dy > 0.40) { groundReport.failed = true; break; }
+    pelvisBone.position.y += dy;
+    lift += dy;
+    model.updateMatrixWorld(true);
+  }
+  return lift;
+}
+function bodyContactCheck() {
+  const info = bodyContactInfo();
+  return { contact: info.contact, minYMm: info.minYMm, minPart: info.minPart,
+    parts: info.parts, bodyGroundLock };
+}
 function applyGroundContact() {
   undoGround();
   if (!model) return;
@@ -1691,6 +1817,10 @@ function applyGroundContact() {
   // flat on the floor -- neither penetrating nor hovering. Solve
   // with pelvis height (prone/kneeling) plus shoulder rotation
   // about the humeral head; clamped, residual reported honestly.
+  // Body-part clamp first: kneeling/prone contact parts settle on
+  // the floor before hands are solved, so the hand solver never
+  // pushes knees/buttocks through the ground.
+  groundReport.bodyLiftMm = Math.round(applyBodyGroundClamp() * 1000);
   groundReport.hands = {};
   const handMinY = side => Math.min(...meshWorldPoints(`Skeleton_Hand_${side}`, 3).map(pt => pt.y));
   const handSupport = ['DownDogPose','CobraPose','ChildPose'].includes(currentMode) && !activeCustom;
@@ -1702,7 +1832,9 @@ function applyGroundContact() {
       const err = avg - 0.002; // + hovering, - penetrating
       if (Math.abs(err) < 0.003) break;
       const pelvisShare = currentMode === 'DownDogPose' ? 0.06 : 0.8;
-      const dy = THREE.MathUtils.clamp(-err * pelvisShare, -0.04, 0.04);
+      let dy = THREE.MathUtils.clamp(-err * pelvisShare, -0.04, 0.04);
+      // Never lower the pelvis into a body part already on the floor.
+      if (dy < 0 && bodyGroundLock && bodyContactInfo().minYMm < 12) dy = 0;
       const pelvisCap = currentMode === 'DownDogPose' ? 0.008 : 0.22;
       if (Math.abs(pelvisAdj + dy) <= pelvisCap) { pelvisBone.position.y += dy; pelvisAdj += dy; }
       const dDeg = THREE.MathUtils.clamp(-err * 90, -6, 6);
@@ -1726,6 +1858,9 @@ function applyGroundContact() {
       support: handSupport, penetrating: minY < -0.005 };
     if (handSupport && Math.abs(minY - 0.002) > 0.012) groundReport.failed = true;
   }
+  // Body-part floor clamp: knees/buttocks/elbows/back/head must
+  // not sink below the floor in kneeling/prone poses.
+  groundReport.bodyLiftMm += Math.round(applyBodyGroundClamp() * 1000);
   // Absolute elbow/knee trim after ground solving (pelvis roll /
   // hand solve can shift the measured angle by a few degrees).
   applyAbsoluteJointCorrection();
@@ -1747,6 +1882,22 @@ function applyGroundContact() {
         node.material = mat;
       }
     }
+  }
+  const contactInfo = bodyContactInfo();
+  groundReport.contact = contactInfo.contact;
+  groundReport.bodyMinYMm = contactInfo.minYMm;
+  groundReport.bodyMinPart = contactInfo.minPart;
+  groundReport.contactPoints = contactInfo.lowPoints;
+  if (contactInfo.minYMm < -2) groundReport.failed = true;
+  const contactEl = document.getElementById('contactStatus');
+  if (contactEl) {
+    contactEl.textContent = `身體部位貼地${bodyGroundLock ? '開' : '關'}：接觸部位 ` +
+      (contactInfo.contact.length
+        ? contactInfo.contact.map(c => `${c.name} ${c.minYMm}mm`).join('、')
+        : '無') +
+      `；全身骨骼最低點 ${contactInfo.minYMm}mm（${contactInfo.minPart}）` +
+      (groundReport.bodyLiftMm ? `；防沉入抬升骨盆 ${groundReport.bodyLiftMm}mm` : '');
+    contactEl.style.color = contactInfo.minYMm < -2 ? '#ff7a5c' : '';
   }
   updateComProjection(sides);
   const el = document.getElementById('groundStatus');
@@ -1812,9 +1963,13 @@ function updateComProjection(sides) {
   // Prone/kneeling poses have no sole support: show the projection
   // only, without a misleading box or out-of-bounds warning.
   const pts = sides.flatMap(side => footSoleInfo(side)?.low || solePoints(side));
+  // Kneeling/prone poses: knees, buttocks, hands, pelvis on the
+  // floor form the support polygon.
+  if (!sides.length && groundReport.contactPoints?.length)
+    pts.push(...groundReport.contactPoints);
   for (const side of ['L', 'R']) {
     const hand = bonesByName[`Hand_${side}`]?.getWorldPosition(new THREE.Vector3());
-    if (sides.length && hand && hand.y < 0.40)
+    if (hand && hand.y < 0.40 && (sides.length || groundReport.hands?.[side]?.support))
       for (const dx of [-0.06, 0.06]) for (const dz of [-0.06, 0.06])
         pts.push(new THREE.Vector3(hand.x + dx, 0, hand.z + dz));
   }
@@ -1850,7 +2005,8 @@ function updateComProjection(sides) {
 }
 function groundCheck() {
   const chain = node => { const c = []; let p = node; while (p) { c.push(p.name); p = p.parent; } return c.join('<'); };
-  return { ...JSON.parse(JSON.stringify(groundReport)),
+  const { contactPoints, ...report } = groundReport;
+  return { ...JSON.parse(JSON.stringify(report)),
     pelvisChain: chain(pelvisBone), footChain: chain(bonesByName['Foot_L']),
     footMeshChain: chain(mainMeshNode('Skeleton_Foot_L')),
     pelvisPos: pelvisBone.position.toArray(), pelvisWorld: pelvisBone.getWorldPosition(new THREE.Vector3()).toArray() };
@@ -1873,6 +2029,42 @@ const builtinPropNames = {};
 const builtinAttach = {}; // type -> attach state (user override on built-in prop)
 function persistExtraProps() {
   try { localStorage.setItem('spineExtraPropsV1', JSON.stringify(extraProps)); } catch (e) {}
+}
+// Built-in mode prop adjustments auto-save per mode in localStorage,
+// so moving the Golfer's Lift chair survives reopening the page.
+// Export/file-save also carries propAdjust (see tweakJsonText and
+// the file menu), and 「存為自訂副本」 bakes it into a custom action.
+const BUILTIN_PROP_KEY = 'postureBuiltinPropsV1';
+function builtinPropStore() {
+  try { return JSON.parse(localStorage.getItem(BUILTIN_PROP_KEY) || '{}'); }
+  catch (e) { return {}; }
+}
+function persistBuiltinPropState() {
+  if (propContext !== 'builtin' || activeCustom) return;
+  const store = builtinPropStore();
+  const adjust = {};
+  for (const desc of currentPropDescriptors())
+    if (propAdjust[desc.id]) adjust[desc.id] = JSON.parse(JSON.stringify(propAdjust[desc.id]));
+  store[currentMode] = { adjust, hidden: [...hiddenBuiltinProps],
+    names: { ...builtinPropNames }, attach: JSON.parse(JSON.stringify(builtinAttach)),
+    savedAt: new Date().toISOString() };
+  try { localStorage.setItem(BUILTIN_PROP_KEY, JSON.stringify(store)); } catch (e) {}
+  persistExtraProps();
+  const el = document.getElementById('propSaveStatus');
+  if (el) el.textContent = `道具位置已自動儲存到此瀏覽器（${modeInfo[currentMode][0]}，${new Date().toLocaleTimeString()}）；匯出 JSON／檔案存檔也會包含道具調整。`;
+}
+function loadBuiltinPropState(mode) {
+  const saved = builtinPropStore()[mode];
+  hiddenBuiltinProps.clear();
+  if (!saved) return;
+  for (const [id, adj] of Object.entries(saved.adjust || {}))
+    propAdjust[id] = { ...PROP_ADJUST_DEFAULT(), ...adj };
+  for (const type of saved.hidden || []) hiddenBuiltinProps.add(type);
+  Object.assign(builtinPropNames, saved.names || {});
+  Object.assign(builtinAttach, saved.attach || {});
+  const el = document.getElementById('propSaveStatus');
+  if (el && saved.savedAt)
+    el.textContent = `已載入此瀏覽器儲存的道具位置（${modeInfo[mode][0]}，${new Date(saved.savedAt).toLocaleString()}）。`;
 }
 function currentPropDescriptors() {
   if (propContext === 'custom')
@@ -2511,6 +2703,7 @@ function moveSelectedPropBy(dxCm, dyCm, dzCm) {
   propAdjust[desc.id].z = Math.round((propAdjust[desc.id].z + dyCm) * 10) / 10;
   syncPropAdjustUI();
   if (isEditingAtKeyframe()) editDirty = true;
+  persistBuiltinPropState(); markFileDirty();
   return true;
 }
 window.__propManager = {
@@ -2604,6 +2797,7 @@ transformControls.addEventListener('dragging-changed', e => {
       propDragStart = null;
       if (isEditingAtKeyframe()) editDirty = true;
       autosaveCustomIfSaved();
+      persistBuiltinPropState(); markFileDirty();
       renderPropManager();
     }
     return;
@@ -2839,7 +3033,7 @@ function pronationDegFor(side) {
   const offsetY = boneOffsetEulerDeg(`Forearm_${side}`)[1];
   const yogaPron = (!activeCustom && YOGA_MODES.has(currentMode))
     ? (YOGA_PRESETS[currentMode].tweaks?.[`pronationDeg${side}`] || 0)
-      * postureIntensity : 0;
+      * yogaIntensity() : 0;
   const absTarget = absoluteJointTargets[`pronationDeg${side}`];
   let deg = absTarget !== undefined
     ? THREE.MathUtils.clamp(absTarget, -80, 80)
@@ -3219,7 +3413,7 @@ function applyPronationMechanism() {
   // the carpals stay in contact with the radius.
   for (const side of ['L', 'R']) {
     const yogaFlex = (!activeCustom && YOGA_MODES.has(currentMode))
-      ? (YOGA_PRESETS[currentMode].wristFlex || 0) * postureIntensity : 0;
+      ? (YOGA_PRESETS[currentMode].wristFlex || 0) * yogaIntensity() : 0;
     const flex = (tweaks[`wristFlexDeg${side}`] || 0) + gripWristDefault().flex + yogaFlex;
     const dev = (tweaks[`wristDevDeg${side}`] || 0) + gripWristDefault().dev;
     if (!flex && !dev) continue;
@@ -3769,7 +3963,7 @@ function hingeCheck() {
   out.pelvisPos = pelvisPos.toArray().map(v => Math.round(v * 1000) / 1000);
   return out;
 }
-window.__poseEditor = { selectBone, rotateSelectedBone, tweakJsonText, hipCheck, hingeCheck, squatCheck, wristCheck, gripPalmCheck, fingerCheck, handCheck, collisionCheck, postureCheck, groundCheck, propGroundCheck, loadGripCheck, testIdempotent,
+window.__poseEditor = { selectBone, rotateSelectedBone, tweakJsonText, hipCheck, hingeCheck, squatCheck, wristCheck, gripPalmCheck, fingerCheck, handCheck, collisionCheck, postureCheck, groundCheck, bodyContactCheck, propGroundCheck, loadGripCheck, testIdempotent,
   highlightBones, armElevationDeg, upperLimbCheck, shoulderCheck, neutralRodCheck,
   elbowCheck, kneeCheck, pronationCheck, elbowFlexionDeg, kneeFlexionDeg,
   get selectedBoneName() { return selectedBoneName; },
@@ -4559,7 +4753,7 @@ function copyExistingAction(sourceValue) {
         transform: node ? { p: node.position.toArray(), q: node.quaternion.toArray(),
                             s: node.scale.toArray() } : null,
         offset: { x:0, y:0, z:0 },
-        adjust: JSON.parse(JSON.stringify(propAdjust[prop.id] || PROP_ADJUST_DEFAULT())),
+        adjust: JSON.parse(JSON.stringify(propAdjust[prop.id] || propAdjust[prop.type] || PROP_ADJUST_DEFAULT())),
         attach: extra?.attach ? JSON.parse(JSON.stringify(extra.attach)) : defaultAttach() };
     }
     draft.keyframes.push({ time: Math.round(t * 100) / 100, pose: {
@@ -4567,7 +4761,8 @@ function copyExistingAction(sourceValue) {
       boneOffsets: {}, bones: snapshotBones(),
       meshTransforms: snapshotPronationMeshes(),
       groundLock, comShow, propGroundLock,
-    propAdjust: JSON.parse(JSON.stringify(propAdjust)),
+    propAdjust: Object.fromEntries(props.map(pr => [pr.id,
+        JSON.parse(JSON.stringify(propAdjust[pr.id] || propAdjust[pr.type] || PROP_ADJUST_DEFAULT()))])),
       prop: props[0]?.type || 'none', propsState,
       propOffset: { x:0, y:0, z:0 }, attach: defaultAttach(),
       propTransform: props[0] ? propsState[props[0].id].transform : null } });
@@ -4648,19 +4843,27 @@ function applyLayers() {
     }
   });
 }
-function setMode(mode, keepTime = true) {
+function setMode(mode, keepTime = true, opts = {}) {
   propContext = 'builtin';
   playDirection = 1;
   activeCustom = null;
   editSession = null;
   document.getElementById('scrub').max = 5;
   currentMode = mode;
+  if (!opts.skipPropLoad) loadBuiltinPropState(mode);
   document.querySelectorAll('#modes button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
   const oldTime = actions[0]?.time || 2;
   undoAllLayers();
   actions.forEach(a => a.stop());
   const clipMode = PARAMETRIC_MODES.has(mode) ? 'SquatLift' : mode;
-  if (PARAMETRIC_MODES.has(mode)) { postureTime = keepTime ? Math.min(oldTime, 5) : 0; }
+  if (YOGA_MODES.has(mode)) {
+    // Single keyframe: present the final pose at once, paused.
+    postureTime = 4.9; postureIntensity = 1;
+    playing = false;
+    document.getElementById('play').textContent = '播放';
+    document.getElementById('scrub').value = 4.9;
+    document.getElementById('timeLabel').textContent = '定版姿勢（單關鍵點）';
+  } else if (PARAMETRIC_MODES.has(mode)) { postureTime = keepTime ? Math.min(oldTime, 5) : 0; }
   actions = (clipsByMode[clipMode] || []).map(clip => {
     const action = mixer.clipAction(clip);
     action.reset();
@@ -4691,7 +4894,7 @@ function standAtAttention() {
   deselectBone(); deselectProp();
   playing = false;
   document.getElementById('play').textContent = '播放';
-  setMode('MountainPose', false);
+  setMode('MountainPose', false, { skipPropLoad: true });
   postureTime = 4.9;
   document.getElementById('scrub').value = 4.9;
   setTime(4.9);
@@ -4713,7 +4916,7 @@ function setTime(seconds) {
   if (PARAMETRIC_MODES.has(currentMode)) {
     postureTime = seconds;
     const u = THREE.MathUtils.clamp(seconds / 4, 0, 1);
-    postureIntensity = u * u * (3 - 2 * u);
+    postureIntensity = YOGA_MODES.has(currentMode) ? 1 : u * u * (3 - 2 * u);
     actions.forEach(a => { a.time = Math.min(4.9, a.getClip().duration); });
   } else actions.forEach(a => { a.time = Math.min(seconds, a.getClip().duration); });
   undoAllLayers();
@@ -4778,6 +4981,7 @@ new GLTFLoader().load('exports/spine_lifting_3d.glb', gltf => {
   if (params.get('groundLock') === '0') { groundLock = false; document.getElementById('groundLock').checked = false; }
   if (params.get('comShow') === '0') { comShow = false; document.getElementById('comShow').checked = false; }
   if (params.get('handGroundLock') === '0') { handGroundLock = false; document.getElementById('handGroundLock').checked = false; }
+  if (params.get('bodyGroundLock') === '0') { bodyGroundLock = false; document.getElementById('bodyGroundLock').checked = false; }
   if (params.get('propGroundLock') === '0') { propGroundLock = false; document.getElementById('propGroundLock').checked = false; }
   if (params.get('pingpong') === '1') {
     pingpong = true;
@@ -5178,6 +5382,70 @@ new GLTFLoader().load('exports/spine_lifting_3d.glb', gltf => {
     document.getElementById('customJson').value = JSON.stringify(out, null, 2);
     console.log('ELBOW_KNEE_PRONATION_TEST', JSON.stringify(out));
   }
+  if (params.get('testYogaContact') === '1') {
+    const rows = {};
+    for (const mode of ['MountainPose','Warrior1Pose','Warrior2Pose','TrianglePose',
+        'DownDogPose','TreePose','CobraPose','ChildPose','ChairPose']) {
+      setMode(mode, false);
+      // Single keyframe: any time shows the final pose.
+      setTime(0);
+      const atZero = bodyContactCheck();
+      setTime(4.9);
+      const c = bodyContactCheck(), g = groundCheck();
+      rows[mode] = { minYMm: c.minYMm, minPart: c.minPart, contact: c.contact,
+        sameAtZero: atZero.minYMm === c.minYMm, liftMm: g.bodyLiftMm,
+        comInside: g.inside, failed: g.failed, intensity: yogaIntensity() };
+    }
+    const all = {};
+    for (const mode of Object.keys(modeInfo)) {
+      setMode(mode, false);
+      let worst = Infinity;
+      for (const t of [0, 1.25, 2.5, 3.75, 4.9]) {
+        setTime(t);
+        worst = Math.min(worst, bodyContactCheck().minYMm);
+      }
+      all[mode] = worst;
+    }
+    const result = { yoga: rows, allModesWorstMinYMm: all,
+      worstOverallMm: Math.min(...Object.values(all)) };
+    document.getElementById('customJson').value = JSON.stringify(result, null, 2);
+    console.log('YOGA_CONTACT_TEST', JSON.stringify(result));
+  }
+  if (params.get('testFileProp') === '1') {
+    const pm = window.__propManager, fm = window.__fileManager;
+    setMode('GolfersLift', false);
+    setTime(2.5);
+    pm.select('chair');
+    const xEl = document.getElementById('propAdjX');
+    xEl.value = -25; xEl.dispatchEvent(new Event('input'));
+    const yEl = document.getElementById('propAdjY');
+    yEl.value = 18; yEl.dispatchEvent(new Event('input'));
+    setTime(2.5);
+    const adjustAfterMove = pm.adjust().chair;
+    const tweakExportChair = JSON.parse(tweakJsonText()).propAdjust.chair;
+    const localSaved = JSON.parse(localStorage.getItem('postureBuiltinPropsV1') || '{}')
+      .GolfersLift?.adjust?.chair;
+    const draft = pm.saveCopy();
+    const copyChairAdjust = draft.keyframes[0].pose.propsState['prop-chair-1']?.adjust;
+    setMode('GolfersLift', false);
+    setTime(2.5);
+    const data = JSON.parse(fm.fileContentString());
+    const fileChair = { ...data.builtin.propAdjust.chair };
+    data.builtin.propAdjust.chair.x = 33; // external edit
+    fm.applyFileData(data, 'edited.json');
+    setTime(2.5);
+    const afterEditOpen = pm.adjust().chair;
+    let parseError = null;
+    try { fm.parseFileContent('{bad json', 'x.json'); }
+    catch (e) { parseError = e.message; }
+    const result = { adjustAfterMove, tweakExportChair, localSaved,
+      saveStatus: document.getElementById('propSaveStatus').textContent,
+      copyChairAdjust, fileKind: data.kind, fileChair, afterEditOpen,
+      fileName: fm.currentFileName, dirtyAfterOpen: fm.dirty, parseError,
+      recentCount: JSON.parse(localStorage.getItem('postureRecentFilesV1') || '[]').length };
+    document.getElementById('customJson').value = JSON.stringify(result, null, 2);
+    console.log('FILE_PROP_TEST', JSON.stringify(result));
+  }
   if (params.get('testProps') === '1') {
     const pm = window.__propManager;
     const before = pm.list().map(pr => pr.name + ':' + pr.source);
@@ -5295,6 +5563,7 @@ document.getElementById('groundLock').addEventListener('change', e => {
 });
 document.getElementById('comShow').addEventListener('change', e => { comShow = e.target.checked; });
 document.getElementById('handGroundLock').addEventListener('change', e => { handGroundLock = e.target.checked; });
+document.getElementById('bodyGroundLock').addEventListener('change', e => { bodyGroundLock = e.target.checked; });
 document.getElementById('avoidCollision')?.addEventListener('change', e => {
   avoidCollision = e.target.checked;
   collisionStatusAt = 0;
@@ -5410,6 +5679,7 @@ for (const [key, inputId, labelId, unit] of PROP_ADJ_DEFS) {
     document.getElementById(labelId).textContent = `${e.target.value}${unit}`;
     highlightPropNode(selectedPropNode());
     if (isEditingAtKeyframe()) editDirty = true;
+    persistBuiltinPropState(); markFileDirty();
   });
 }
 document.getElementById('propAdjReset').addEventListener('click', () => {
@@ -5418,6 +5688,7 @@ document.getElementById('propAdjReset').addEventListener('click', () => {
   propAdjust[target] = PROP_ADJUST_DEFAULT();
   syncPropAdjustUI();
   if (isEditingAtKeyframe()) editDirty = true;
+  persistBuiltinPropState(); markFileDirty();
 });
 document.querySelectorAll('#propGizmoModes button').forEach(btn =>
   btn.addEventListener('click', () => {
@@ -5714,6 +5985,282 @@ document.getElementById('customImport').addEventListener('change', async e => {
   e.target.value = '';
 });
 
+
+// --- file menu: 開新檔／開啟舊檔／存檔／另存新檔／最近檔案 ---
+// One JSON file holds either a custom action (keyframes) or a
+// built-in pose snapshot (mode + tweaks + prop adjustments). The
+// format is human-editable: fixed field order, 2-space indent, and
+// a 「_說明」 block documenting every field in Chinese. Legacy
+// custom-action JSON and legacy tweak-export JSON also open.
+let currentFileName = null, currentFileHandle = null, fileBaseline = null;
+const RECENT_FILES_KEY = 'postureRecentFilesV1';
+function fileDataObject() {
+  const isCustom = propContext === 'custom' && editingCustom &&
+    editingCustom.keyframes?.some(k => k.pose);
+  const name = isCustom
+    ? (document.getElementById('customName').value.trim() || editingCustom.name || '未命名動作')
+    : modeInfo[currentMode][0];
+  const data = {
+    '_說明': {
+      '用途': '姿勢與動作 3D 解剖模擬器存檔，可用文字編輯器修改後再「開啟舊檔」還原',
+      'format': '固定值 posture-movement-3d，勿改',
+      'version': '格式版本，勿改',
+      'name': '動作／檔案名稱，可改',
+      'kind': 'custom-action＝自訂動作（關鍵點）；builtin-pose＝內建姿勢快照',
+      'action': '自訂動作：keyframes 每個關鍵點含 time（秒）與 pose（tweaks 滑桿、boneOffsets 點選旋轉、propsState 道具位置/大小/旋轉/握持）',
+      'builtin': '內建快照：mode 模式代號、time 時間秒、tweaks 滑桿、propAdjust 道具調整（x/y/z 公分、scale 百分比、rotX/rotY/rotZ 度）、extraProps 新增道具',
+      '注意': '數字欄位可改；欄位名稱與結構勿刪，格式錯誤會顯示行列位置'
+    },
+    format: 'posture-movement-3d',
+    version: 1,
+    name,
+    kind: isCustom ? 'custom-action' : 'builtin-pose'
+  };
+  if (isCustom) {
+    const draft = readEditorDraft();
+    draft.name = name;
+    data.action = JSON.parse(JSON.stringify(draft));
+  } else {
+    data.builtin = {
+      mode: currentMode,
+      time: Math.round((PARAMETRIC_MODES.has(currentMode) ? postureTime
+        : (actions[0]?.time || 0)) * 100) / 100,
+      tweaks: { ...tweaks },
+      propAdjust: JSON.parse(JSON.stringify(propAdjust)),
+      extraProps: JSON.parse(JSON.stringify(extraProps)),
+      hiddenBuiltinProps: [...hiddenBuiltinProps],
+      builtinPropNames: { ...builtinPropNames },
+      builtinAttach: JSON.parse(JSON.stringify(builtinAttach)),
+      boneOffsets: Object.fromEntries([...boneOffsets]
+        .map(([n, q]) => [n, [q.x, q.y, q.z, q.w]]))
+    };
+  }
+  return data;
+}
+function fileContentString() {
+  const data = fileDataObject();
+  data.savedAt = new Date().toISOString();
+  // savedAt after name/kind for stable, readable order.
+  const ordered = {};
+  for (const k of ['_說明','format','version','name','kind','savedAt','action','builtin'])
+    if (k in data) ordered[k] = data[k];
+  return JSON.stringify(ordered, null, 2);
+}
+function fileBaselineString() {
+  const data = fileDataObject();
+  return JSON.stringify(data);
+}
+function updateFileBar() {
+  const dirty = fileBaseline !== null && fileBaselineString() !== fileBaseline;
+  document.getElementById('fileName').textContent = currentFileName || '未命名';
+  document.getElementById('fileDirtyDot').hidden = !dirty;
+  document.title = `${dirty ? '● ' : ''}${currentFileName || '姿勢與動作 3D 解剖模擬器'}`;
+  return dirty;
+}
+function markFileDirty() { updateFileBar(); }
+setInterval(() => { if (model) updateFileBar(); }, 1200);
+function confirmDiscardIfDirty(actionLabel) {
+  if (!currentFileName) return true;
+  if (!updateFileBar()) return true;
+  return window.confirm(`目前檔案「${currentFileName}」有未儲存變更，${actionLabel}會遺失這些變更。確定繼續？`);
+}
+function recentFiles() {
+  try { return JSON.parse(localStorage.getItem(RECENT_FILES_KEY) || '[]'); }
+  catch (e) { return []; }
+}
+function rememberRecentFile(name, content) {
+  const list = recentFiles().filter(r => r.name !== name);
+  list.unshift({ name, savedAt: new Date().toISOString(), content });
+  try { localStorage.setItem(RECENT_FILES_KEY, JSON.stringify(list.slice(0, 8))); }
+  catch (e) { /* quota: keep fewer */
+    try { localStorage.setItem(RECENT_FILES_KEY, JSON.stringify(list.slice(0, 3))); } catch (e2) {} }
+  renderRecentFiles();
+}
+function renderRecentFiles() {
+  const sel = document.getElementById('fileRecent');
+  sel.innerHTML = '<option value="">最近檔案…</option>' + recentFiles()
+    .map((r, i) => `<option value="${i}">${r.name}（${new Date(r.savedAt).toLocaleString()}）</option>`)
+    .join('');
+}
+function downloadFile(name, content) {
+  const blob = new Blob([content], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+async function saveFile(saveAs = false) {
+  const content = fileContentString();
+  let name = currentFileName;
+  if (saveAs || !name) {
+    const suggested = (fileDataObject().name || '姿勢動作').replace(/[\\/:*?"<>|]/g, '_') + '.json';
+    if (window.showSaveFilePicker) {
+      try {
+        currentFileHandle = await window.showSaveFilePicker({
+          suggestedName: suggested,
+          types: [{ description: 'JSON 存檔', accept: { 'application/json': ['.json'] } }] });
+        name = currentFileHandle.name;
+      } catch (e) { if (e.name === 'AbortError') return false; }
+    }
+    if (!name) {
+      name = window.prompt('另存新檔：輸入檔名', suggested);
+      if (!name) return false;
+      if (!/\.json$/i.test(name)) name += '.json';
+      currentFileHandle = null;
+    }
+  }
+  if (currentFileHandle && !saveAs || currentFileHandle && name === currentFileHandle.name) {
+    try {
+      const writable = await currentFileHandle.createWritable();
+      await writable.write(content);
+      await writable.close();
+    } catch (e) { downloadFile(name, content); }
+  } else downloadFile(name, content);
+  currentFileName = name;
+  fileBaseline = fileBaselineString();
+  rememberRecentFile(name, content);
+  updateFileBar();
+  document.getElementById('fileStatus').textContent =
+    `已存檔「${name}」（含姿勢、道具位置與關鍵點），可用文字編輯器修改後再開啟。`;
+  status.textContent = `已存檔「${name}」。`;
+  return true;
+}
+function parseFileContent(text, name) {
+  let data;
+  try { data = JSON.parse(text); }
+  catch (e) {
+    const m = /position (\d+)/.exec(e.message);
+    let where = e.message;
+    if (m) {
+      const pos = Number(m[1]);
+      const before = text.slice(0, pos);
+      const line = before.split('\n').length;
+      const col = pos - before.lastIndexOf('\n');
+      where = `第 ${line} 行第 ${col} 欄附近：${e.message}`;
+    }
+    throw new Error(`JSON 格式錯誤（${name}）${where}`);
+  }
+  if (!data || typeof data !== 'object') throw new Error('檔案內容不是 JSON 物件');
+  return data;
+}
+function applyFileData(data, name) {
+  // Legacy custom action (bare keyframes) and legacy tweak export.
+  if (!data.format && Array.isArray(data.keyframes)) data = { kind: 'custom-action', action: data };
+  if (!data.format && data.mode && data.tweaks)
+    data = { kind: 'builtin-pose', builtin: { mode: data.mode, time: data.timeSeconds || 0,
+      tweaks: data.tweaks, propAdjust: data.propAdjust || {}, extraProps: data.extraProps || [] } };
+  if (data.kind === 'custom-action') {
+    const action = data.action;
+    if (!action || !Array.isArray(action.keyframes))
+      throw new Error('欄位錯誤：action.keyframes 必須是關鍵點陣列');
+    action.name = action.name || data.name || '未命名動作';
+    const err = validateCustomAction(action);
+    if (err) throw new Error(`自訂動作欄位錯誤：${err}`);
+    if (!action.id) action.id = 'custom-' + Date.now().toString(36);
+    upsertCustomAction(JSON.parse(JSON.stringify(action)));
+    setCustomMode(action);
+  } else if (data.kind === 'builtin-pose') {
+    const b = data.builtin || {};
+    if (!modeInfo[b.mode]) throw new Error(`欄位錯誤：builtin.mode「${b.mode}」不是已知模式`);
+    setMode(b.mode, false, { skipPropLoad: true });
+    Object.assign(tweaks, normalizeTweaks(b.tweaks || {}));
+    for (const k of ABSOLUTE_JOINT_KEYS)
+      if (tweaks[k]) absoluteJointTargets[k] = tweaks[k];
+    syncTweakInputs();
+    propAdjust = { box: PROP_ADJUST_DEFAULT(), kettlebell: PROP_ADJUST_DEFAULT(),
+      chair: PROP_ADJUST_DEFAULT(), ...(b.propAdjust || {}) };
+    extraProps = Array.isArray(b.extraProps) ? b.extraProps : [];
+    persistExtraProps();
+    for (const prop of extraProps) ensurePropClone(prop);
+    hiddenBuiltinProps.clear();
+    for (const type of b.hiddenBuiltinProps || []) hiddenBuiltinProps.add(type);
+    Object.assign(builtinPropNames, b.builtinPropNames || {});
+    Object.assign(builtinAttach, b.builtinAttach || {});
+    boneOffsets.clear();
+    for (const [n, q] of Object.entries(b.boneOffsets || {}))
+      if (Array.isArray(q) && q.length === 4)
+        boneOffsets.set(n, new THREE.Quaternion().fromArray(q));
+    applyLayers();
+    renderPropManager();
+    setTime(Number(b.time) || 0);
+    persistBuiltinPropState();
+  } else throw new Error(`欄位錯誤：kind「${data.kind}」必須是 custom-action 或 builtin-pose`);
+  currentFileName = name;
+  currentFileHandle = null;
+  fileBaseline = fileBaselineString();
+  updateFileBar();
+  document.getElementById('fileStatus').textContent = `已開啟「${name}」，姿勢、道具與關鍵點已還原。`;
+  status.textContent = `已開啟檔案「${name}」。`;
+}
+async function openFile() {
+  if (!confirmDiscardIfDirty('開啟舊檔')) return;
+  if (window.showOpenFilePicker) {
+    try {
+      const [handle] = await window.showOpenFilePicker({
+        types: [{ description: 'JSON 存檔', accept: { 'application/json': ['.json'] } }] });
+      const file = await handle.getFile();
+      const text = await file.text();
+      applyFileData(parseFileContent(text, file.name), file.name);
+      currentFileHandle = handle;
+      rememberRecentFile(file.name, text);
+      return;
+    } catch (e) {
+      if (e.name === 'AbortError') return;
+      document.getElementById('fileStatus').textContent = `開啟失敗：${e.message}`;
+      status.textContent = `開啟失敗：${e.message}`;
+      return;
+    }
+  }
+  document.getElementById('fileOpenInput').click();
+}
+function newFile() {
+  if (!confirmDiscardIfDirty('開新檔')) return;
+  currentFileName = null; currentFileHandle = null;
+  document.getElementById('customNew').click();
+  fileBaseline = fileBaselineString();
+  updateFileBar();
+  document.getElementById('fileStatus').textContent = '新檔：立正姿勢起始，命名後逐點記錄，Ctrl+S 存檔。';
+}
+document.getElementById('fileNew').addEventListener('click', newFile);
+document.getElementById('fileOpen').addEventListener('click', openFile);
+document.getElementById('fileSave').addEventListener('click', () => saveFile(false));
+document.getElementById('fileSaveAs').addEventListener('click', () => saveFile(true));
+document.getElementById('fileOpenInput').addEventListener('change', async e => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  try {
+    const text = await file.text();
+    applyFileData(parseFileContent(text, file.name), file.name);
+    rememberRecentFile(file.name, text);
+  } catch (err) {
+    document.getElementById('fileStatus').textContent = `開啟失敗：${err.message}`;
+    status.textContent = `開啟失敗：${err.message}`;
+  }
+});
+document.getElementById('fileRecent').addEventListener('change', e => {
+  const entry = recentFiles()[Number(e.target.value)];
+  e.target.value = '';
+  if (!entry || !confirmDiscardIfDirty('開啟最近檔案')) return;
+  try { applyFileData(parseFileContent(entry.content, entry.name), entry.name); }
+  catch (err) {
+    document.getElementById('fileStatus').textContent = `開啟失敗：${err.message}`;
+  }
+});
+window.addEventListener('keydown', e => {
+  if (!(e.ctrlKey || e.metaKey)) return;
+  const key = e.key.toLowerCase();
+  if (key === 's') { e.preventDefault(); saveFile(false); }
+  else if (key === 'o') { e.preventDefault(); openFile(); }
+  else if (key === 'n') { e.preventDefault(); newFile(); }
+});
+renderRecentFiles();
+window.__fileManager = { saveFile, openFile, newFile, applyFileData, parseFileContent,
+  fileContentString, fileDataObject,
+  get currentFileName() { return currentFileName; },
+  get dirty() { return updateFileBar(); } };
+
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
 let downAt = null;
@@ -5779,7 +6326,8 @@ function animate() {
           document.getElementById('timeLabel').textContent = `${postureTime.toFixed(1)} 秒`;
         } else postureTime = Number(scrub.value) || 0;
         const u = THREE.MathUtils.clamp(postureTime / 4, 0, 1);
-        postureIntensity = u * u * (3 - 2 * u); // smoothstep, hold at full
+        postureIntensity = YOGA_MODES.has(currentMode) ? 1
+          : u * u * (3 - 2 * u); // posture modes: smoothstep, hold at full; yoga: single keyframe
         actions.forEach(a => { a.time = Math.min(4.9, a.getClip().duration); a.paused = true; });
         mixer.update(0);
         applyTweaks();

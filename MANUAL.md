@@ -577,3 +577,79 @@ ffmpeg -y -framerate 24 -i frame_%04d.png \
   骨骼剛性跟隨骨段，無軟組織變形；自訂補間為直線插值；
   微調滑桿的髖高／負重偏移屬示意，手與腳不自動跟隨；
   教學模型，不是醫療或臨床解剖模型，角度與姿勢為教學簡化。
+
+## 11. 瑜伽單關鍵點、身體部位貼地、道具保存與檔案介面（2026-12-18）
+
+### 11.1 瑜伽九組＝單個關鍵點定版姿勢
+
+瑜伽九組不再由站姿漸進播放：點選任一式直接呈現定版姿勢
+（強度恆為 1，進度條不影響），再用滑桿微調。姿勢評估四組
+（科技頸／駝背／骨盆前後傾）維持漸進播放。重建時參考的
+標準姿勢圖片來源（僅作關節角度對照，不散布原圖）：
+
+- 山式 Tadasana：https://yogamedicine.com/18-best-yoga-poses-for-beginners/
+- 戰士一式：https://yogapractice.com/yoga/yoga-joint/
+- 戰士二式：https://fitnesscrest.com/author/manage56/
+- 三角式：https://www.yogaadi.com/yoga-asana-poses-for-beginners/
+- 下犬式：https://bodybyyoga.training/yoga-for-beginners/downward-dog-pose/
+- 樹式：https://www.yolo.style/yolo/article/637440/
+- 眼鏡蛇式：https://yogaadi.com/yoga-for-spine-health-5-best-poses-to-strengthen-your-back-and-improve-posture/
+- 嬰兒式：https://www.yogasimple.net/childs-pose-balasana
+- 椅子式：https://www.allathome.in/physical-fitness/yoga/asanas-yoga-poses/standing-and-balancing-poses
+
+對照截圖：`renders/yoga-nine-front-20261218.png`（正面）、
+`renders/yoga-nine-side-20261218.png`（側面）。已知殘差：
+嬰兒式臀部未完全坐到腳跟、手掌約離地 3 cm；眼鏡蛇骨盆與
+雙腿約離地 15–18 cm（手掌／前臂貼地）；樹式右腳掌未完全
+貼左大腿內側。骨骼比例與 FK 參數限制下先以接觸正確優先。
+
+### 11.2 身體部位貼地（膝蓋／臀部／肘／前臂／背部／頭部）
+
+「身體部位貼地」勾選（預設開，`?bodyGroundLock=0` 可關）：
+系統逐部位量測最低點（腳掌、膝蓋／小腿前側、大腿、臀部、
+薦椎、手掌、前臂、上臂／肘、背部、胸部、頭部），面板即時
+顯示接觸部位（最低點 ≤15 mm）與全身骨骼最低點。任一骨骼
+低於地面時自動抬升骨盆使最低點回到地面上 2 mm，跪姿／
+俯臥姿勢（嬰兒式膝＋大腿、眼鏡蛇手掌＋前臂、下犬手掌＋
+腳掌）因此不會沉入地面。跪／俯臥姿勢的重心支撐底面由
+接觸部位（膝、臀、手、骨盆）構成。全模式量測：18 個模式
+× 5 個時間點，全身最低點皆為 +2 mm，不入地。
+
+### 11.3 道具位置保存（內建模式）
+
+內建模式調整道具（位置／大小／旋轉，滑桿或 gizmo）後：
+1. **自動儲存**到此瀏覽器（依模式分別保存），面板顯示
+   「道具位置已自動儲存」與時間；重開頁面自動載入。
+2. **匯出參數 JSON** 含 `propAdjust` 欄位（每道具 x/y/z
+   公分、scale 百分比、rotX/rotY/rotZ 度）。
+3. **存為自訂副本**：把目前內建動作（含調整後的道具位置）
+   取樣成自訂動作，逐關鍵點記錄道具狀態，可繼續編輯。
+4. **檔案存檔**（見 11.4）同樣包含道具調整，開啟即還原。
+
+### 11.4 檔案介面（一般軟體操作）
+
+面板頂部「檔案」選單，快捷鍵 Ctrl+N／Ctrl+O／Ctrl+S
+（Mac 用 Cmd）：
+
+- **開新檔**：立正姿勢起始的新動作草稿。
+- **開啟舊檔**：選 JSON 檔還原姿勢／道具／關鍵點；瀏覽器
+  支援 File System Access API 時用系統檔案對話框。
+- **存檔**：覆寫目前檔名（支援時直接寫回原檔，否則下載
+  同名 JSON）。
+- **另存新檔**：輸入新檔名存檔。
+- **最近檔案**：下拉清單記錄最近 8 個檔案（名稱＋內容備份
+  存 localStorage），點選直接開啟。
+- 目前檔名顯示在檔案列，有未儲存變更時出現「● 未儲存」
+  圓點；開新檔／開啟舊檔前若有未儲存變更會先提示確認。
+
+JSON 格式人類可編輯：固定欄位順序、2 空格縮排，檔首
+`_說明` 區塊以中文說明每個欄位。結構：`format`／`version`
+（勿改）、`name`（可改）、`kind`（`custom-action` 自訂動作
+或 `builtin-pose` 內建快照）、`savedAt`、`action`（自訂：
+`keyframes[].time` 秒、`pose.tweaks` 滑桿、`pose.boneOffsets`
+點選旋轉、`pose.propsState` 道具位置／大小／旋轉／握持）或
+`builtin`（`mode` 模式、`time`、`tweaks`、`propAdjust` 道具
+調整、`extraProps` 新增道具）。用文字編輯器改數字（例如
+`builtin.propAdjust.chair.x` 改椅子左右位置公分）後再開啟
+即還原。格式錯誤會顯示「第 X 行第 Y 欄」位置，不崩潰；
+舊版自訂動作 JSON 與舊版參數匯出 JSON 也可直接開啟。
