@@ -113,18 +113,8 @@
       <button data-mode="Kyphosis" aria-pressed="false">駝背</button>
       <button data-mode="AnteriorPelvicTilt" aria-pressed="false">骨盆前傾</button>
       <button data-mode="PosteriorPelvicTilt" aria-pressed="false">骨盆後傾</button>
-      <div class="tweak-group" style="grid-column:1/-1;margin:6px 0 0">瑜伽動作</div>
-      <button data-mode="MountainPose" aria-pressed="false">山式</button>
-      <button data-mode="Warrior1Pose" aria-pressed="false">戰士一式</button>
-      <button data-mode="Warrior2Pose" aria-pressed="false">戰士二式</button>
-      <button data-mode="TrianglePose" aria-pressed="false">三角式</button>
-      <button data-mode="DownDogPose" aria-pressed="false">下犬式</button>
-      <button data-mode="TreePose" aria-pressed="false">樹式</button>
-      <button data-mode="CobraPose" aria-pressed="false">眼鏡蛇式</button>
-      <button data-mode="ChildPose" aria-pressed="false">嬰兒式</button>
-      <button data-mode="ChairPose" aria-pressed="false">椅子式</button>
     </div>
-    <p class="note">姿勢評估模式：播放時由中立站姿漸進到目標姿勢（到底倒回可反覆）。瑜伽九組為單個關鍵點定版姿勢：點選直接呈現，不漸進播放，再用下方滑桿微調；腳掌／手掌／身體部位貼地與重心投影同樣適用。</p>
+    <p class="note">姿勢評估模式：播放時由中立站姿漸進到目標姿勢（到底倒回可反覆）。「立正歸零」回到解剖立正，可用滑桿與點選肢體自製姿勢（例如弓箭步）；腳掌／手掌／身體部位貼地與重心投影同樣適用。</p>
     <label for="scrub">動作進度 <span id="timeLabel">2.0 秒</span></label>
     <input id="scrub" type="range" min="0" max="5" step="0.01" value="2">
     <div class="grid">
@@ -562,69 +552,23 @@ const modeInfo = {
   Kyphosis: ['駝背', '胸椎後凸加大（正常約 40°，駝背可達 70°+）、肩胛前引、頭前移；紅棒貼胸椎後凸頂點，兩端離開枕骨與薦椎顯示偏離。滑桿可調後凸增加角。'],
   AnteriorPelvicTilt: ['骨盆前傾', '骨盆前旋、腰椎前凸加大、腹部前凸；傾角可調約 0-30°，注意腰椎小面關節壓力。'],
   PosteriorPelvicTilt: ['骨盆後傾', '骨盆後旋、腰椎屈曲變平、胸椎代償後凸；久坐駝背常見，椎間盤後側壓力增加。'],
-  MountainPose: ['山式 Tadasana', '要點：雙腳併攏或與髖同寬、腳掌三點均勻承重、膝蓋朝前不鎖死、骨盆中立、脊椎向上延伸、肩膀下沉、掌心朝前。常見錯誤：重心偏腳跟／腳尖、骨盆前傾翹臀、聳肩、頭前移（對照紅棒枕骨與薦椎）。'],
-  Warrior1Pose: ['戰士一式 Virabhadrasana I', '要點：前腳屈膝約 90°、膝蓋對齊腳尖不內夾、後腳跟踩地、骨盆朝前、軀幹直立、雙臂上舉。常見錯誤：前膝超過腳尖太多或內夾、後腳跟離地、骨盆歪斜、腰椎過度後仰。'],
-  Warrior2Pose: ['戰士二式 Virabhadrasana II', '要點：雙腳寬站、前腳屈膝大腿近水平、膝蓋對齊第二腳趾、軀幹直立不前傾、雙臂水平伸展、視線看前手指。常見錯誤：前膝內夾、軀幹往前腳傾斜、後腳掌內側離地、聳肩。'],
-  TrianglePose: ['三角式 Trikonasana', '要點：雙腳寬站雙腿伸直、髖部側彎而非腰椎折彎、脊椎延長、上下手臂成一直線、胸口打開。常見錯誤：彎腰駝背用手硬撐地、上側肩膀往前捲、膝蓋過伸鎖死。'],
-  DownDogPose: ['下犬式 Adho Mukha Svanasana', '要點：手掌張開壓地、手臂與背部成一直線、髖部往上往後、脊椎延長、腳跟往地面方向踩、膝蓋可微彎。常見錯誤：聳肩夾頸、腰椎塌陷、重量全壓手腕、腳跟硬踩導致駝背。'],
-  TreePose: ['樹式 Vrksasana', '要點：支撐腳掌三點承重、另一腳掌貼大腿內側（避開膝關節）、骨盆水平、雙手合十或上舉、視線固定一點。常見錯誤：腳掌壓在膝蓋側面、骨盆歪斜、支撐膝鎖死、憋氣。重心投影應落在支撐腳掌內。'],
-  CobraPose: ['眼鏡蛇式 Bhujangasana', '要點：俯臥、雙手在胸側、靠背部力量抬胸、肘微彎、手肘貼身、恥骨與腳背貼地、頸椎延長不後折。常見錯誤：手臂完全撐直把腰折彎、聳肩、臀部過度夾緊、頭後仰過度。'],
-  ChildPose: ['嬰兒式 Balasana', '要點：跪坐、臀部往腳跟、軀幹前彎額頭往地面、雙臂前伸或放身體兩側、脊椎放鬆延長。常見錯誤：臀部懸空硬壓、頸部扭轉、膝蓋不適仍強迫全彎。'],
-  ChairPose: ['椅子式 Utkatasana', '要點：雙腳併攏、髖膝屈曲像坐椅子、膝蓋對齊腳尖、軀幹前傾但脊椎中立、雙臂上舉。常見錯誤：膝蓋內夾或超過腳尖太多、腰椎過度前凸、腳跟離地、聳肩夾頸。用「蹲低程度」滑桿可調整深度。']
+  StandPose: ['立正姿勢', '解剖立正：雙腳自然站距、雙臂下垂掌心向前、脊椎中立貼紅棒、頭正視前方。用滑桿或點選肢體由此自製姿勢。']
 };
 const POSTURE_MODES = new Set(['TechNeck','Kyphosis','AnteriorPelvicTilt','PosteriorPelvicTilt']);
-const YOGA_MODES = new Set(['MountainPose','Warrior1Pose','Warrior2Pose','TrianglePose',
-  'DownDogPose','TreePose','CobraPose','ChildPose','ChairPose']);
-// Parametric modes share the standing base pose + progressive
-// intensity; posture presets use postureParams(), yoga presets use
-// tweak values + bone Euler offsets (deg, bone-local XYZ) + spine
-// distribution + pelvis offset (cm, pelvis-local; +z = posterior).
-const PARAMETRIC_MODES = new Set([...POSTURE_MODES, ...YOGA_MODES]);
-const YOGA_PRESETS = {
-  MountainPose: { tweaks: { hipAbdDegL: 0, hipAbdDegR: 0,
-      elbowDegL: -51, elbowDegR: -51, kneeDegL: -6, kneeDegR: -6,
-      pronationDegL: -65, pronationDegR: -65 },
-    bones: { UpperArm_L: [-4, 0, 4], UpperArm_R: [-4, 0, -4] } },
-  Warrior1Pose: { tweaks: { kneeClosedDegL: 56, kneeDegR: -3, hipFlexDegR: -25, ankleDegR: -8,
-      hipAbdDegL: 6, hipAbdDegR: 6, shoulderDegL: 172, shoulderDegR: 184,
-      elbowDegL: -55, elbowDegR: -55,
-      pronationDegL: -40, pronationDegR: -40 },
-    bones: { Head: [8, 0, 0], UpperArm_L: [0, 0, 10], UpperArm_R: [0, 0, -10] } },
-  Warrior2Pose: { tweaks: { hipAbdDegL: 30, hipAbdDegR: 30, kneeClosedDegL: 68, kneeDegR: -4,
-      elbowDegL: -64, elbowDegR: -64 },
-    bones: { UpperArm_L: [-10, 0, 92], UpperArm_R: [-10, 0, -88],
-      Head: [0, 55, 0] } },
-  TrianglePose: { tweaks: { hipAbdDegL: 30, hipAbdDegR: 30, hipCm: -2,
-      elbowDegL: -57, elbowDegR: -57, kneeDegL: -3, kneeDegR: -3 },
-    spine: { z: 62 }, bones: { UpperArm_L: [-14, 0, -38], UpperArm_R: [-14, 0, -152],
-      Head: [0, 0, -18] } },
-  DownDogPose: { tweaks: { hingeDegL: 104, hingeDegR: 104, hingeShiftCm: 24,
-      shoulderDegL: 172, shoulderDegR: 172, elbowDegL: -55, elbowDegR: -55,
-      pronationDegL: 0, pronationDegR: 0,
-      ankleDegL: 18, ankleDegR: 18, kneeDegL: 38, kneeDegR: 38,
-      hipFlexDegL: -24, hipFlexDegR: -24,
-      hipAbdDegL: 6, hipAbdDegR: 6, hipCm: -18 },
-    wristFlex: -45, bones: { Head: [-24, 0, 0] } },
-  TreePose: { tweaks: { hipFlexDegR: 72, hipAbdDegR: 52, kneeDegR: 122, kneeDegL: -7, hipAbdDegL: -8,
-      shoulderDegL: 178, shoulderDegR: 178, elbowDegL: -55, elbowDegR: -55,
-      pronationDegL: -50, pronationDegR: -50 },
-    spine: { z: 34 },
-    bones: { UpperArm_L: [0, 0, 22], UpperArm_R: [0, 0, -22] } },
-  CobraPose: { tweaks: { elbowDegL: 34, elbowDegR: 34, kneeDegL: -6, kneeDegR: -6,
-      pronationDegL: 55, pronationDegR: 55 },
-    spine: { x: 66 }, pelvis: [0, -74, 6], wristFlex: -40,
-    bones: { Pelvis: [-86, 0, 0], UpperArm_L: [-6, 0, 10], UpperArm_R: [-6, 0, -10],
-      Head: [26, 0, 0], Foot_L: [-38, 0, 0], Foot_R: [-38, 0, 0] } },
-  ChildPose: { tweaks: { kneeDegL: 140, kneeDegR: 140, hipFlexDegL: 18, hipFlexDegR: 18,
-      hingeDegL: 100, hingeDegR: 100, shoulderDegL: 142, shoulderDegR: 142,
-      elbowDegL: -54, elbowDegR: -54, pronationDegL: 0, pronationDegR: 0,
-      ankleDegL: -50, ankleDegR: -50, hipAbdDegL: 10, hipAbdDegR: 10, hipCm: -66 },
-    spine: { x: -16 }, wristFlex: -45, bones: { Head: [-8, 0, 0] } },
-  ChairPose: { tweaks: { squatDepthDeg: 42, shoulderDegL: 208, shoulderDegR: 208,
-      elbowDegL: -55, elbowDegR: -55,
-      pronationDegL: -45, pronationDegR: -45 },
-    bones: { Head: [6, 0, 0] } }
-};
+// Yoga presets were removed at the teacher's request (2026-12-22);
+// he will rebuild poses himself from standing. Old files / URLs /
+// custom poses that reference a yoga mode degrade to StandPose
+// with their slider values preserved, never crash.
+const REMOVED_YOGA_MODES = new Set(['MountainPose','Warrior1Pose','Warrior2Pose',
+  'TrianglePose','DownDogPose','TreePose','CobraPose','ChildPose','ChairPose']);
+const PARAMETRIC_MODES = new Set([...POSTURE_MODES, 'StandPose']);
+// Anatomical standing overlay on the SquatLift standing hold:
+// arms hang palms-forward (elbow extended, pronation neutralised),
+// knees straight. Applied only in StandPose.
+const STAND_PRESET = { tweaks: { hipAbdDegL: 0, hipAbdDegR: 0,
+    elbowDegL: -51, elbowDegR: -51, kneeDegL: -6, kneeDegR: -6,
+    pronationDegL: -65, pronationDegR: -65 },
+  bones: { UpperArm_L: [-4, 0, 4], UpperArm_R: [-4, 0, -4] } };
 // Preset posture parameters at full intensity (progressive 0->1).
 const POSTURE_PRESETS = {
   TechNeck: { neckFlex: 30, upperExt: 14, headForwardCm: 8, kyphosis: 8, pelvisTilt: 0, lumbar: 0, shoulderProtract: 14, armDown: 18 },
@@ -633,10 +577,6 @@ const POSTURE_PRESETS = {
   PosteriorPelvicTilt: { neckFlex: 8, upperExt: 4, headForwardCm: 2, kyphosis: 12, pelvisTilt: -18, lumbar: 16, shoulderProtract: 6, armDown: 18 }
 };
 let postureTime = 2, postureIntensity = 0;
-// Yoga poses are a single keyframe (定版姿勢): selecting one shows
-// the final pose immediately at full intensity, no progressive
-// entry. Posture-assessment modes keep the progressive intensity.
-function yogaIntensity() { return YOGA_MODES.has(currentMode) ? 1 : postureIntensity; }
 const propModes = {
   LoadBox: ['SquatLift', 'WrongLift'],
   Kettlebell: ['Deadlift', 'GolfersLift'],
@@ -691,7 +631,7 @@ const tweaks = normalizeTweaks();
 // total-angle sliders. Untouched, the built-in/preset pose stands.
 // Keys: elbowDegL/R, kneeDegL/R (open), kneeClosedDegL/R (closed),
 // pronationDegL/R (total pronation/supination once touched, so the
-// slider never stacks on grip/yoga presets past the +-80 limit).
+// slider never stacks on grip presets past the +-80 limit).
 const absoluteJointTargets = {};
 const ABSOLUTE_JOINT_KEYS = ['elbowDegL','elbowDegR','kneeDegL','kneeDegR',
   'kneeClosedDegL','kneeClosedDegR','pronationDegL','pronationDegR'];
@@ -1108,7 +1048,7 @@ function applyTweakValues(tw, sign, absoluteShoulder = false) {
     // anatomical neutral (arm hanging by the trunk): measure the
     // current trunk-relative angle and rotate by the difference,
     // so 180 always reaches overhead beside the ear regardless of
-    // the base pose. Preset overlays (yoga) keep offset semantics.
+    // the base pose. Preset overlays keep offset semantics.
     const shoulderDelta = (target, plane) => {
       if (!absoluteShoulder || !model) return target;
       model.updateMatrixWorld(true);
@@ -1165,7 +1105,7 @@ function applyTweakValues(tw, sign, absoluteShoulder = false) {
     model.updateMatrixWorld(true);
     const deltas = [];
     for (const side of ['L', 'R']) {
-      if (!kneeTargets[side]) continue;
+      if (!kneeTargets[side] || !closedKnee[side]) continue;
       const kneeNow = bonesByName[`Shin_${side}`].getWorldPosition(new THREE.Vector3());
       deltas.push(kneeTargets[side].clone().sub(kneeNow));
     }
@@ -1335,11 +1275,19 @@ function applyAbsoluteJointCorrection() {
             shin.quaternion.copy(thighQuat.invert().multiply(shinQuat));
             model.updateMatrixWorld(true);
             const headAfter = thigh.getWorldPosition(new THREE.Vector3());
-            const deltaWorld = headAfter.sub(headBefore);
-            const parentQuat = pelvisBone.parent
-              .getWorldQuaternion(new THREE.Quaternion());
-            pelvisBone.position.add(
-              deltaWorld.applyQuaternion(parentQuat.invert()));
+            // Pelvis translates so the socket moves over the rotated
+            // femoral head, and the thigh counter-translates by the
+            // same world delta so its world pose does not move.
+            // Translating the pelvis alone double-counts: the thigh
+            // is a pelvis child, so the head would be dragged the
+            // same delta again and dislocate out of the acetabulum
+            // (hip extension + closed-chain knee, e.g. lunge setup).
+            const parentDelta = pelvisBone.parent.worldToLocal(headAfter.clone())
+              .sub(pelvisBone.parent.worldToLocal(headBefore.clone()));
+            const thighDelta = pelvisBone.worldToLocal(headAfter.clone())
+              .sub(pelvisBone.worldToLocal(headBefore.clone()));
+            pelvisBone.position.add(parentDelta);
+            thigh.position.sub(thighDelta);
           } else {
             // Open chain: shin rotates about the knee (flexion
             // swings the shin posteriorly: -err about trunk-right).
@@ -1355,13 +1303,13 @@ function applyPosture() {
   undoPosture();
   if (!model) return;
   const prm = postureParams();
-  const yogaActive = YOGA_MODES.has(currentMode);
+  const standActive = currentMode === 'StandPose';
   const shoulderCorrection = ['L','R'].some(side =>
     tweaks[`shoulderDeg${side}`] || tweaks[`shoulderAbdDeg${side}`]);
-  if (!shoulderCorrection && !yogaActive && !absoluteJointActive()
+  if (!shoulderCorrection && !standActive && !absoluteJointActive()
       && !Object.values(prm).some(v => Math.abs(v) > 0.001)) return;
   // Snapshot every node this layer can touch (incl. thighs, which
-  // counter-rotate in pelvic tilt / yoga presets) for exact undo.
+  // counter-rotate in pelvic tilt / stand preset) for exact undo.
   const nodes = new Set([...tweakSnapshotNodes()]);
   for (const name of ['Pelvis','Head','UpperArm_L','UpperArm_R',
       'Skeleton_Scapula_L','Skeleton_Scapula_R','Skeleton_Clavicle_L','Skeleton_Clavicle_R',
@@ -1369,36 +1317,18 @@ function applyPosture() {
     if (bonesByName[name]) nodes.add(bonesByName[name]);
   appliedPostureSnapshot = [...nodes].map(node => ({ node,
     pos: node.position.clone(), quat: node.quaternion.clone(), scale: node.scale.clone() }));
-  // Yoga preset (scaled by progressive intensity): tweak values,
-  // spine distribution, bone offsets, pelvis offset. Snapshot
-  // above covers every node touched, so undo stays exact.
-  const yoga = YOGA_MODES.has(currentMode) ? YOGA_PRESETS[currentMode] : null;
-  if (yoga) {
-    const u = 1; // single keyframe: always the final pose
-    if (yoga.tweaks) {
-      const tw = Object.fromEntries(TWEAK_KEYS.map(k => [k, (yoga.tweaks[k] || 0) * u]));
-      applyTweakValues(tw, 1);
-    }
-    if (yoga.spine) {
-      const w = spineBones.map((_, i) => Math.sin(Math.PI * (i + 0.5) / spineBones.length));
-      const ws = w.reduce((a, b) => a + b, 0);
-      spineBones.forEach((bone, i) => {
-        for (const [axis, total] of Object.entries(yoga.spine))
-          rotateBone(bone, total * u * w[i] / ws,
-            axis === 'x' ? _axisX : axis === 'y' ? _axisY : _axisZ);
-      });
-    }
-    if (yoga.bones) for (const [name, e] of Object.entries(yoga.bones)) {
+  // Standing overlay (arms hang palms-forward, knees straight).
+  if (standActive) {
+    const tw = Object.fromEntries(TWEAK_KEYS.map(k => [k, STAND_PRESET.tweaks[k] || 0]));
+    applyTweakValues(tw, 1);
+    for (const [name, e] of Object.entries(STAND_PRESET.bones)) {
       const bone = bonesByName[name];
       if (!bone) continue;
       const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(
-        THREE.MathUtils.degToRad(e[0] * u), THREE.MathUtils.degToRad(e[1] * u),
-        THREE.MathUtils.degToRad(e[2] * u), 'XYZ'));
+        THREE.MathUtils.degToRad(e[0]), THREE.MathUtils.degToRad(e[1]),
+        THREE.MathUtils.degToRad(e[2]), 'XYZ'));
       bone.quaternion.multiply(q);
     }
-    if (yoga.pelvis && pelvisBone)
-      pelvisBone.position.add(new THREE.Vector3(
-        yoga.pelvis[0] * u / 100, yoga.pelvis[1] * u / 100, yoga.pelvis[2] * u / 100));
   }
   // Pelvis tilt about femoral heads: rotate pelvis, thighs counter
   // so legs stay planted (same closed-chain logic as hinge).
@@ -1650,8 +1580,6 @@ function supportSides() {
   // Only true support feet are constrained; free/prone/kneeling
   // feet must not be flattened by the solver.
   if (currentMode === 'GolfersLift') return ['R'];   // left leg free
-  if (currentMode === 'TreePose') return ['L'];      // right foot on thigh
-  if (currentMode === 'CobraPose' || currentMode === 'ChildPose') return [];
   return ['L', 'R'];
 }
 
@@ -1758,6 +1686,7 @@ function applyGroundContact() {
     snapshot.push({ node, pos: node.position.clone(), quat: node.quaternion.clone() }); };
   snap(pelvisBone);
   for (const side of ['L', 'R']) { snap(bonesByName[`Foot_${side}`]);
+    snap(bonesByName[`Thigh_${side}`]);
     snap(bonesByName[`UpperArm_${side}`]); snap(bonesByName[`Forearm_${side}`]); }
   appliedGroundSnapshot = snapshot;
   groundReport = { feet: {}, com: null, inside: true, failed: false };
@@ -1823,7 +1752,7 @@ function applyGroundContact() {
   groundReport.bodyLiftMm = Math.round(applyBodyGroundClamp() * 1000);
   groundReport.hands = {};
   const handMinY = side => Math.min(...meshWorldPoints(`Skeleton_Hand_${side}`, 3).map(pt => pt.y));
-  const handSupport = ['DownDogPose','CobraPose','ChildPose'].includes(currentMode) && !activeCustom;
+  const handSupport = false; // no built-in hand-support pose (yoga removed); body-part clamp still guards palms
   if (handGroundLock && handSupport) {
     let shoulderAdj = 0, pelvisAdj = 0;
     for (let iter = 0; iter < 24; iter++) {
@@ -1831,11 +1760,11 @@ function applyGroundContact() {
       const avg = (handMinY('L') + handMinY('R')) / 2;
       const err = avg - 0.002; // + hovering, - penetrating
       if (Math.abs(err) < 0.003) break;
-      const pelvisShare = currentMode === 'DownDogPose' ? 0.06 : 0.8;
+      const pelvisShare = 0.8;
       let dy = THREE.MathUtils.clamp(-err * pelvisShare, -0.04, 0.04);
       // Never lower the pelvis into a body part already on the floor.
       if (dy < 0 && bodyGroundLock && bodyContactInfo().minYMm < 12) dy = 0;
-      const pelvisCap = currentMode === 'DownDogPose' ? 0.008 : 0.22;
+      const pelvisCap = 0.22;
       if (Math.abs(pelvisAdj + dy) <= pelvisCap) { pelvisBone.position.y += dy; pelvisAdj += dy; }
       const dDeg = THREE.MathUtils.clamp(-err * 90, -6, 6);
       if (Math.abs(shoulderAdj + dDeg) <= 48) {
@@ -2339,7 +2268,7 @@ function loadGripCheck() {
 // neutral spine both ends sit close to occiput and sacrum; out of
 // neutral, one end moves away from its landmark, showing the
 // deviation. Recomputed every frame from the posed skeleton, so
-// sliders, custom motions and yoga poses all follow the same rule
+// sliders and custom motions all follow the same rule
 // (the GLB animation channel for the rod is overridden).
 const NEUTRAL_ROD = { radius: 0.0085, gap: 0.002, length: 0.72, anchorFromLower: 0.34 };
 let neutralRodState = null;
@@ -3025,21 +2954,19 @@ function gripWristDefault() {
 }
 function pronationDegFor(side) {
   // Anatomical degrees, + = pronation. Slider value plus grip
-  // default plus yoga-preset pronation (scaled by intensity; the
-  // preset tweak values alone never applied because
-  // applyTweakValues deliberately does not twist the forearm bone)
-  // plus the DesignDoll forearm local-Y offset (right pronation
-  // = -Y).
+  // default plus the DesignDoll forearm local-Y offset (right
+  // pronation = -Y). StandPose palms-forward comes from the stand
+  // preset tweak overlay reaching this via tweaks-independent path:
+  // STAND_PRESET pronation is folded in here for StandPose only.
   const offsetY = boneOffsetEulerDeg(`Forearm_${side}`)[1];
-  const yogaPron = (!activeCustom && YOGA_MODES.has(currentMode))
-    ? (YOGA_PRESETS[currentMode].tweaks?.[`pronationDeg${side}`] || 0)
-      * yogaIntensity() : 0;
+  const standPron = (!activeCustom && currentMode === 'StandPose')
+    ? STAND_PRESET.tweaks[`pronationDeg${side}`] : 0;
   const absTarget = absoluteJointTargets[`pronationDeg${side}`];
   let deg = absTarget !== undefined
     ? THREE.MathUtils.clamp(absTarget, -80, 80)
       + (side === 'R' ? -offsetY : offsetY)
     : (tweaks[`pronationDeg${side}`] || 0) + gripWristDefault().pronation
-      + yogaPron + (side === 'R' ? -offsetY : offsetY);
+      + standPron + (side === 'R' ? -offsetY : offsetY);
   if (isEditingAtKeyframe() && editSession) {
     // Baked custom pose already contains the recorded slider value in
     // the radius/hand rest base; only the delta since recording and
@@ -3181,8 +3108,7 @@ function fingerCurlDefault() {
   if (currentMode === 'SquatLift' || currentMode === 'WrongLift') return 55;
   if (currentMode === 'Deadlift' || currentMode === 'GolfersLift') return 80;
   if (currentMode === 'SitToStand') return 5;
-  if (currentMode === 'MountainPose') return 12;
-  if (YOGA_MODES.has(currentMode)) return 0;
+  if (currentMode === 'StandPose') return 12;
   return 10;
 }
 function applyFingerCurl() {
@@ -3412,9 +3338,7 @@ function applyPronationMechanism() {
   // so the metacarpals visibly approach/leave the forearm while
   // the carpals stay in contact with the radius.
   for (const side of ['L', 'R']) {
-    const yogaFlex = (!activeCustom && YOGA_MODES.has(currentMode))
-      ? (YOGA_PRESETS[currentMode].wristFlex || 0) * yogaIntensity() : 0;
-    const flex = (tweaks[`wristFlexDeg${side}`] || 0) + gripWristDefault().flex + yogaFlex;
+    const flex = (tweaks[`wristFlexDeg${side}`] || 0) + gripWristDefault().flex;
     const dev = (tweaks[`wristDevDeg${side}`] || 0) + gripWristDefault().dev;
     if (!flex && !dev) continue;
     const handBone = bonesByName[`Hand_${side}`];
@@ -4844,6 +4768,11 @@ function applyLayers() {
   });
 }
 function setMode(mode, keepTime = true, opts = {}) {
+  let removedNotice = null;
+  if (REMOVED_YOGA_MODES.has(mode)) {
+    removedNotice = `瑜伽動作已刪除（原模式 ${mode}）：已切換到立正姿勢，滑桿數值保留，可由此重新製作。`;
+    mode = 'StandPose';
+  }
   propContext = 'builtin';
   playDirection = 1;
   activeCustom = null;
@@ -4856,13 +4785,12 @@ function setMode(mode, keepTime = true, opts = {}) {
   undoAllLayers();
   actions.forEach(a => a.stop());
   const clipMode = PARAMETRIC_MODES.has(mode) ? 'SquatLift' : mode;
-  if (YOGA_MODES.has(mode)) {
-    // Single keyframe: present the final pose at once, paused.
+  if (mode === 'StandPose') {
     postureTime = 4.9; postureIntensity = 1;
     playing = false;
     document.getElementById('play').textContent = '播放';
     document.getElementById('scrub').value = 4.9;
-    document.getElementById('timeLabel').textContent = '定版姿勢（單關鍵點）';
+    document.getElementById('timeLabel').textContent = '立正姿勢';
   } else if (PARAMETRIC_MODES.has(mode)) { postureTime = keepTime ? Math.min(oldTime, 5) : 0; }
   actions = (clipsByMode[clipMode] || []).map(clip => {
     const action = mixer.clipAction(clip);
@@ -4879,13 +4807,13 @@ function setMode(mode, keepTime = true, opts = {}) {
   if (!currentPropDescriptors().some(pr => pr.id === selectedPropId))
     selectedPropId = currentPropDescriptors()[0]?.id || null;
   renderPropManager();
-  status.textContent = `${modeInfo[mode][0]}：${modeInfo[mode][1]}`;
+  status.textContent = removedNotice || `${modeInfo[mode][0]}：${modeInfo[mode][1]}`;
 }
 function standAtAttention() {
   // Anatomical position: clear every tweak/offset layer and switch
-  // to the standing base (MountainPose at full intensity: feet at
-  // natural stance, arms hanging palms forward, spine neutral on
-  // the red rod, head facing forward), paused.
+  // to the standing base (StandPose: feet at natural stance, arms
+  // hanging palms forward, spine neutral on the red rod, head
+  // facing forward), paused.
   for (const k of TWEAK_KEYS) tweaks[k] = 0;
   for (const k of ABSOLUTE_JOINT_KEYS) delete absoluteJointTargets[k];
   boneOffsets.clear();
@@ -4894,7 +4822,7 @@ function standAtAttention() {
   deselectBone(); deselectProp();
   playing = false;
   document.getElementById('play').textContent = '播放';
-  setMode('MountainPose', false, { skipPropLoad: true });
+  setMode('StandPose', false, { skipPropLoad: true });
   postureTime = 4.9;
   document.getElementById('scrub').value = 4.9;
   setTime(4.9);
@@ -4905,7 +4833,7 @@ function captureStandingPose() {
   const prevOffsets = new Map(boneOffsets);
   standAtAttention();
   const pose = capturePose();
-  pose.baseMode = 'MountainPose'; pose.baseTime = 4.9;
+  pose.baseMode = 'StandPose'; pose.baseTime = 4.9;
   Object.assign(tweaks, prevTweaks);
   boneOffsets.clear();
   for (const [n, q] of prevOffsets) boneOffsets.set(n, q);
@@ -4916,7 +4844,7 @@ function setTime(seconds) {
   if (PARAMETRIC_MODES.has(currentMode)) {
     postureTime = seconds;
     const u = THREE.MathUtils.clamp(seconds / 4, 0, 1);
-    postureIntensity = YOGA_MODES.has(currentMode) ? 1 : u * u * (3 - 2 * u);
+    postureIntensity = currentMode === 'StandPose' ? 1 : u * u * (3 - 2 * u);
     actions.forEach(a => { a.time = Math.min(4.9, a.getClip().duration); });
   } else actions.forEach(a => { a.time = Math.min(seconds, a.getClip().duration); });
   undoAllLayers();
@@ -5266,7 +5194,7 @@ new GLTFLoader().load('exports/spine_lifting_3d.glb', gltf => {
     const set = (id, v) => { const el = document.getElementById(id);
       el.value = v; el.dispatchEvent(new Event('input')); };
     const both = (base, v) => { set(base + 'L', v); set(base + 'R', v); };
-    setMode('MountainPose', false);
+    standAtAttention();
     const samples = {};
     for (const deg of [90, 150, 180]) {
       both('tweakShoulder', deg);
@@ -5355,10 +5283,11 @@ new GLTFLoader().load('exports/spine_lifting_3d.glb', gltf => {
     for (const v of [-80, 0, 80]) { setSlider('tweakPronationL', v);
       out[`pron${v}`] = pronationCheck().L; }
     document.getElementById('tweakReset').click();
-    setMode('MountainPose', false); setTime(4.9);
-    out.mountain = { elbow: elbowCheck(), knee: kneeCheck(), pron: pronationCheck() };
-    setMode('DownDogPose', false); setTime(4.9);
-    out.downDogPron = pronationDegFor('L');
+    standAtAttention(); setTime(4.9);
+    out.standAgain = { elbow: elbowCheck(), knee: kneeCheck(), pron: pronationCheck() };
+    setMode('Warrior1Pose', false); setTime(4.9);
+    out.removedYogaMode = currentMode;
+    out.removedYogaStatus = document.getElementById('status')?.textContent || '';
     // DesignDoll routed deltas write slider values.
     standAtAttention(); setTime(4.9);
     selectBone('Hand_L');
@@ -5382,34 +5311,66 @@ new GLTFLoader().load('exports/spine_lifting_3d.glb', gltf => {
     document.getElementById('customJson').value = JSON.stringify(out, null, 2);
     console.log('ELBOW_KNEE_PRONATION_TEST', JSON.stringify(out));
   }
-  if (params.get('testYogaContact') === '1') {
-    const rows = {};
-    for (const mode of ['MountainPose','Warrior1Pose','Warrior2Pose','TrianglePose',
-        'DownDogPose','TreePose','CobraPose','ChildPose','ChairPose']) {
-      setMode(mode, false);
-      // Single keyframe: any time shows the final pose.
-      setTime(0);
-      const atZero = bodyContactCheck();
+  if (params.get('testHipKneeSweep') === '1') {
+    // Femoral head must stay seated (<5 mm) for every hip/knee
+    // slider combination, incl. the teacher's lunge setup that
+    // dislocated 213 mm before the pelvis-chase double-count fix.
+    document.getElementById('tweakSync').checked = false;
+    const set = (id, v) => { const el = document.getElementById(id);
+      el.value = v; el.dispatchEvent(new Event('input')); };
+    const rows = [], worst = { mm: 0, combo: null };
+    const combos = [];
+    for (const hipFlex of [-25, 0, 60, 130])
+      for (const hinge of [-25, 0, 60, 120])
+        for (const kneeClosed of [0, 45, 90, 140])
+          combos.push({ hipFlexL: hipFlex, hingeL: hinge, kneeClosedL: kneeClosed });
+    for (const hipAbd of [-20, 45]) for (const hipRot of [-45, 45])
+      for (const kneeClosed of [0, 90, 140])
+        combos.push({ hipAbdL: hipAbd, hipRotL: hipRot, kneeClosedL: kneeClosed });
+    for (const kneeOpen of [0, 90, 140])
+      for (const hipFlex of [-25, 90, 130])
+        combos.push({ hipFlexL: hipFlex, kneeL: kneeOpen });
+    combos.push({ hipFlexL: -25, hipFlexR: 69, hingeR: -6, kneeR: 68.5,
+      kneeClosedL: 29.5 }); // teacher's Tadasana.json lunge attempt
+    for (const combo of combos) {
+      standAtAttention();
+      for (const [id, v] of Object.entries(combo))
+        set('tweak' + id[0].toUpperCase() + id.slice(1), v);
       setTime(4.9);
-      const c = bodyContactCheck(), g = groundCheck();
-      rows[mode] = { minYMm: c.minYMm, minPart: c.minPart, contact: c.contact,
-        sameAtZero: atZero.minYMm === c.minYMm, liftMm: g.bodyLiftMm,
-        comInside: g.inside, failed: g.failed, intensity: yogaIntensity() };
+      const h = hingeCheck(), g = groundCheck();
+      const mm = Math.max(h.L.headSocketMm, h.R.headSocketMm);
+      if (mm > worst.mm) { worst.mm = mm; worst.combo = combo; }
+      rows.push({ combo, Lmm: h.L.headSocketMm, Rmm: h.R.headSocketMm,
+        kneeL: kneeFlexionDeg('L'), soleL: g.feet.L.soleMinYMm });
     }
-    const all = {};
-    for (const mode of Object.keys(modeInfo)) {
-      setMode(mode, false);
-      let worst = Infinity;
-      for (const t of [0, 1.25, 2.5, 3.75, 4.9]) {
-        setTime(t);
-        worst = Math.min(worst, bodyContactCheck().minYMm);
-      }
-      all[mode] = worst;
-    }
-    const result = { yoga: rows, allModesWorstMinYMm: all,
-      worstOverallMm: Math.min(...Object.values(all)) };
+    // Lunge demo: front leg hip flex + closed knee, back leg hip
+    // extension + straight knee, both soles grounded.
+    standAtAttention();
+    set('tweakHipFlexL', 20); set('tweakKneeClosedL', 60);
+    set('tweakHipFlexR', -15); set('tweakKneeR', 40);
+    set('tweakAnkleR', -40);
+    setTime(4.9);
+    const lh = hingeCheck(), lg = groundCheck();
+    const lunge = { Lmm: lh.L.headSocketMm, Rmm: lh.R.headSocketMm,
+      kneeL: kneeFlexionDeg('L'), kneeR: kneeFlexionDeg('R'),
+      soleL: lg.feet.L.soleMinYMm, soleR: lg.feet.R.soleMinYMm,
+      pitchL: lg.feet.L.pitchDeg, pitchR: lg.feet.R.pitchDeg };
+    // Removed yoga mode degrades to StandPose, tweaks preserved.
+    const fm = window.__fileManager;
+    fm.applyFileData({ format: 'posture-movement-3d', version: 1,
+      name: 'old yoga', kind: 'builtin-pose',
+      builtin: { mode: 'MountainPose', time: 4.9,
+        tweaks: { hipFlexDegL: -25, kneeClosedDegL: 29.5 } } }, 'old.json');
+    setTime(4.9);
+    const degraded = { mode: currentMode, hipFlexL: tweaks.hipFlexDegL,
+      kneeClosedL: tweaks.kneeClosedDegL,
+      headSocketMm: hingeCheck().L.headSocketMm,
+      fileStatus: document.getElementById('fileStatus').textContent };
+    const result = { combos: rows.length, worst, lunge, degraded,
+      modeButtons: [...document.querySelectorAll('#modes button')]
+        .map(b => b.dataset.mode) };
     document.getElementById('customJson').value = JSON.stringify(result, null, 2);
-    console.log('YOGA_CONTACT_TEST', JSON.stringify(result));
+    console.log('HIP_KNEE_SWEEP_TEST', JSON.stringify(result));
   }
   if (params.get('testFileProp') === '1') {
     const pm = window.__propManager, fm = window.__fileManager;
@@ -5473,7 +5434,7 @@ new GLTFLoader().load('exports/spine_lifting_3d.glb', gltf => {
     document.getElementById('propManager').scrollIntoView();
   }
   status.textContent = activeCustom ? status.textContent
-    : '模型已載入：搬重物五組、姿勢評估四組、瑜伽九組可切換，神經層預設關閉。';
+    : '模型已載入：搬重物五組、姿勢評估四組可切換，立正歸零可自製姿勢，神經層預設關閉。';
 }, undefined, error => {
   console.error(error);
   status.textContent = '模型載入失敗。若直接以 file:// 開啟，請改用本機伺服器或已部署的網頁版。';
@@ -6162,7 +6123,9 @@ function applyFileData(data, name) {
     setCustomMode(action);
   } else if (data.kind === 'builtin-pose') {
     const b = data.builtin || {};
-    if (!modeInfo[b.mode]) throw new Error(`欄位錯誤：builtin.mode「${b.mode}」不是已知模式`);
+    const removedYoga = REMOVED_YOGA_MODES.has(b.mode) ? b.mode : null;
+    if (!modeInfo[b.mode] && !removedYoga)
+      throw new Error(`欄位錯誤：builtin.mode「${b.mode}」不是已知模式`);
     setMode(b.mode, false, { skipPropLoad: true });
     Object.assign(tweaks, normalizeTweaks(b.tweaks || {}));
     for (const k of ABSOLUTE_JOINT_KEYS)
@@ -6190,8 +6153,11 @@ function applyFileData(data, name) {
   currentFileHandle = null;
   fileBaseline = fileBaselineString();
   updateFileBar();
-  document.getElementById('fileStatus').textContent = `已開啟「${name}」，姿勢、道具與關鍵點已還原。`;
-  status.textContent = `已開啟檔案「${name}」。`;
+  const removedNote = (data.kind === 'builtin-pose' && REMOVED_YOGA_MODES.has(data.builtin?.mode))
+    ? `原瑜伽模式 ${data.builtin.mode} 已刪除，已切換到立正姿勢並保留滑桿數值。` : '';
+  document.getElementById('fileStatus').textContent =
+    `已開啟「${name}」，姿勢、道具與關鍵點已還原。${removedNote}`;
+  status.textContent = removedNote || `已開啟檔案「${name}」。`;
 }
 async function openFile() {
   if (!confirmDiscardIfDirty('開啟舊檔')) return;
@@ -6326,8 +6292,8 @@ function animate() {
           document.getElementById('timeLabel').textContent = `${postureTime.toFixed(1)} 秒`;
         } else postureTime = Number(scrub.value) || 0;
         const u = THREE.MathUtils.clamp(postureTime / 4, 0, 1);
-        postureIntensity = YOGA_MODES.has(currentMode) ? 1
-          : u * u * (3 - 2 * u); // posture modes: smoothstep, hold at full; yoga: single keyframe
+        postureIntensity = currentMode === 'StandPose' ? 1
+          : u * u * (3 - 2 * u); // posture modes: smoothstep, hold at full
         actions.forEach(a => { a.time = Math.min(4.9, a.getClip().duration); a.paused = true; });
         mixer.update(0);
         applyTweaks();
