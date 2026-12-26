@@ -24,6 +24,7 @@ const JOBS = {
   Running: {
     file: 'Running_Pipelines_2026-12-26.mp4',
     title: '跑步（Pipelines）4.32 m/s・步頻 160/min',
+    credit: '資料：Pipelines Open Dataset（La Trobe 大學）CC BY 4.0',
     // [t0, t1, view, uFrom, uTo]
     segments: [[0, 0.5, 'side', 0, 0], [0.5, 7, 'side', 0, 1],
       [7, 10, 'front', 0, 0.5]],
@@ -48,6 +49,7 @@ const JOBS = {
   CounterMovementJump: {
     file: 'CounterMovementJump_Pipelines_2026-12-26.mp4',
     title: '反向跳 CMJ（Pipelines）跳高約 45 cm',
+    credit: '資料：Pipelines Open Dataset（La Trobe 大學）CC BY 4.0',
     segments: [[0, 0.5, 'side', 0, 0], [0.5, 7.5, 'side', 0, 1],
       [7.5, 10, 'front', 0.38, 0.78]],
     // event u: bottom .28 takeoff .45 apex .58 land .68 absorb .82
@@ -62,6 +64,27 @@ const JOBS = {
       ['離地起跳', 7.94, 8.35], ['最高點', 8.75, 9.1],
       ['落地', 9.38, 10]],
     views: [['側面（全程）', 0.5, 7.5], ['正面（起跳落地重播）', 7.5, 10]],
+  },
+  Walking: {
+    file: 'Walking_VanCriekinge_2026-12-26.mp4',
+    title: '步行（Van Criekinge）1.20 m/s・步頻 110/min',
+    credit: '資料：Van Criekinge 全身步態資料集 CC0',
+    segments: [[0, 0.5, 'side', 0, 0], [0.5, 7, 'side', 0, 1],
+      [7, 10, 'front', 0, 0.5]],
+    // event u per cycle: lstrike 0 rtoe .069 lmid .156 rstrike .294
+    // ltoe .312 rmid .427; side t=.5+6.5u (cycle2 +3.25), front t=7+6u
+    labels: [
+      ['左腳跟著地・雙支撐期', 0.5, 0.95], ['右腳尖離地・左腳單支撐期', 0.95, 1.51],
+      ['左腳支撐中期', 1.51, 2.41], ['右腳跟著地・雙支撐期', 2.41, 2.53],
+      ['左腳尖離地・右腳單支撐期', 2.53, 3.28], ['右腳支撐中期', 3.28, 3.75],
+      ['左腳跟著地・雙支撐期', 3.75, 4.2], ['右腳尖離地・左腳單支撐期', 4.2, 4.76],
+      ['左腳支撐中期', 4.76, 5.66], ['右腳跟著地・雙支撐期', 5.66, 5.78],
+      ['左腳尖離地・右腳單支撐期', 5.78, 6.53], ['右腳支撐中期', 6.53, 7],
+      ['左腳跟著地・雙支撐期', 7, 7.41], ['右腳尖離地・單支撐期', 7.41, 7.94],
+      ['左腳支撐中期', 7.94, 8.76], ['右腳跟著地・雙支撐期', 8.76, 8.87],
+      ['左腳尖離地・單支撐期', 8.87, 9.56], ['右腳支撐中期', 9.56, 10]],
+    views: [['側面（兩個步態週期）', 0.5, 7], ['正面（重播）', 7, 10]],
+    ending: '步行無騰空期・跑步無雙支撐期',
   },
 };
 const job = JOBS[mode];
@@ -176,8 +199,11 @@ const filters = [
     `fontcolor=white:box=1:boxcolor=black@0.45:boxborderw=12:x=28:y=82:` +
     `enable='between(t,0,3)'`,
   `drawtext=fontfile=${FONT}:` +
-    `text='資料：Pipelines Open Dataset（La Trobe 大學）CC BY 4.0':` +
+    `text='${job.credit}':` +
     `fontsize=20:fontcolor=white@0.85:x=24:y=h-40`,
+  ...(job.ending ? [`drawtext=fontfile=${FONT}:text='${job.ending}':fontsize=38:` +
+    `fontcolor=white:box=1:boxcolor=black@0.5:boxborderw=14:x=(w-text_w)/2:y=40:` +
+    `enable='between(t,8.5,10)'`] : []),
 ].join(',');
 const ff = spawnSync('ffmpeg', ['-y', '-framerate', String(fps),
   '-i', join(frameDir, 'frame_%04d.jpg'),

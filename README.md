@@ -125,7 +125,11 @@ CC BY-NC-SA 4.0；重錄：`node scripts/record_pitch.mjs`）；
 [反向跳 CMJ（Pipelines）慢動作 10 秒](https://drive.google.com/file/d/1gFDrUDzd7JHJ0RiaUKIY7OvClb0YEseK/view?usp=drivesdk)
 （2026-12-26，側面＋正面重播、事件字幕，資料 Pipelines Open Dataset
 CC BY 4.0；重錄：`node scripts/record_run_jump.mjs --mode Running`／
-`--mode CounterMovementJump`）。
+`--mode CounterMovementJump`）；
+[步行（Van Criekinge）慢動作 10 秒](https://drive.google.com/file/d/1tktB7uUrAlLJYZbAEO2AhXHD3x_7mKbr/view?usp=drivesdk)
+（2026-12-26，側面兩週期＋正面重播、雙支撐／單支撐事件字幕，資料
+Van Criekinge 全身步態資料集 CC0；重錄：
+`node scripts/record_run_jump.mjs --mode Walking`）。
 
 新動作兩條路：(a) 編輯器匯出的 JSON 放 `custom-motions/` 並登記
 `custom-motions/index.json`，頁面自動加入清單；(b) 改
