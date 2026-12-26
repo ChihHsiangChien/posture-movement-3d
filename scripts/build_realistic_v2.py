@@ -483,13 +483,13 @@ def copy_character(collection, prefix, offset, source):
 
 # --------------------------------------------------------------------- motion
 MODES = {
-    "SquatLift": {"load": "box", "hip0": (-0.34, 0.50), "hip1": (-0.02, 0.89),
-                  "trunk0": 55, "trunk1": 5, "curve0": 0.010, "curve1": 0.003,
+    "SquatLift": {"load": "box", "hip0": (-0.30, 0.46), "hip1": (-0.02, 0.89),
+                  "trunk0": 48, "trunk1": 5, "curve0": 0.010, "curve1": 0.003,
                   "neck0": 4, "neck1": 2, "load_y0": 0.25, "load_y1": 0.19, "pronation_deg": 65},
-    "Deadlift": {"load": "kettlebell", "hip0": (-0.34, 0.56), "hip1": (-0.02, 0.87),
-                 "trunk0": 62, "trunk1": 5, "curve0": 0.010, "curve1": 0.003,
-                 "neck0": 8, "neck1": 2, "load_y0": 0.20, "load_y1": 0.13, "stance": "sumo", "pronation_deg": 65},
-    "WrongLift": {"load": "box", "hip0": (-0.30, 0.72), "hip1": (-0.02, 0.89),
+    "Deadlift": {"load": "kettlebell", "hip0": (-0.30, 0.54), "hip1": (-0.02, 0.87),
+                 "trunk0": 58, "trunk1": 5, "curve0": 0.010, "curve1": 0.003,
+                 "neck0": 8, "neck1": 2, "load_y0": 0.22, "load_y1": 0.13, "stance": "sumo", "pronation_deg": 65},
+    "WrongLift": {"load": "box", "hip0": (-0.26, 0.78), "hip1": (-0.02, 0.89),
                   "trunk0": 86, "trunk1": 8, "curve0": 0.170, "curve1": 0.025,
                   "neck0": 26, "neck1": 8, "load_y0": 0.27, "load_y1": 0.19, "pronation_deg": 65},
     # Sit on a chair (seat top z=0.45, chair centre y=-0.24), lean forward,
@@ -498,19 +498,24 @@ MODES = {
                    "trunk0": 38, "trunk1": 5, "curve0": 0.020, "curve1": 0.003,
                    "neck0": 6, "neck1": 2, "load_y0": -0.24, "load_y1": -0.24,
                    "hand_mode": "thigh_hang", "pronation_deg": 40},
-    # Golfer's lift: single-leg hip hinge. hip0/trunk0 are the standing
-    # start/end, hip1/trunk1 the hinge bottom; pose_points drives t with
-    # a sine phase (stand -> hinge -> stand). Right leg supports, left
-    # leg extends back with a slight knee bend, the support-side (right)
-    # hand picks a small kettlebell and the left hand rests flat on a
-    # chair seat placed front-left, clear of the rear leg's path.
-    "GolfersLift": {"load": "kettlebell", "hip0": (-0.02, 0.89), "hip1": (-0.29, 0.68),
-                    "trunk0": 4, "trunk1": 68, "curve0": 0.003, "curve1": 0.003,
-                    "neck0": 2, "neck1": 0, "load_y0": 0.24, "load_y1": 0.24,
-                    "kettlebell_pos": (0.17, 0.24, 0.100),
+    # Golfer's lift: single-leg hip hinge, NO chair (teacher's order
+    # 2026-12-26; the chair stays only in SitToStand). hip0/trunk0 are
+    # the standing start/end, hip1/trunk1 the hinge bottom; pose_points
+    # drives t with a sine phase (stand -> hinge -> stand). Right leg
+    # supports, left leg extends back in line with the near-horizontal
+    # trunk as counterbalance, the support-side (right) hand picks a
+    # small kettlebell from the floor and the left arm extends out/back
+    # as the opposite balance arm. Trunk ~86 deg + hip height 0.66 is
+    # what makes the floor kettlebell actually reachable (arm 0.52 m);
+    # pelvis_x1 shifts the pelvis over the support foot and lateral1
+    # leans the trunk slightly toward it so the COM projection stays
+    # inside the support foot.
+    "GolfersLift": {"load": "kettlebell", "hip0": (-0.02, 0.89), "hip1": (-0.19, 0.68),
+                    "trunk0": 4, "trunk1": 82, "curve0": 0.003, "curve1": 0.003,
+                    "neck0": 2, "neck1": -24, "load_y0": 0.26, "load_y1": 0.26,
+                    "kettlebell_pos": (0.17, 0.26, 0.100),
                     "kettlebell_scale": 0.72,
-                    "chair_pos": (-0.40, 0.38, 0), "chair_rot_z": -90,
-                    "chair_hand": (-0.30, 0.36, 0.492),
+                    "pelvis_x1": 0.090, "lateral0": 0, "lateral1": 9,
                     "support_side": "R", "rear_knee_bend_deg": 15,
                     "hand_mode": "golfers", "pronation_deg": 65},
 }
@@ -523,9 +528,10 @@ def pose_points(char, mode_name, raw_t):
         else v1.smoothstep(raw_t)
     hip_y = v1.lerp(m["hip0"][0], m["hip1"][0], t)
     hip_z = v1.lerp(m["hip0"][1], m["hip1"][1], t)
+    hip_x = v1.lerp(0.0, m.get("pelvis_x1", 0.0), t)
     trunk_deg = v1.lerp(m["trunk0"], m["trunk1"], t)
     trunk = Vector((0, math.sin(math.radians(trunk_deg)), math.cos(math.radians(trunk_deg))))
-    pelvis_base = offset + Vector((0, hip_y, hip_z)) + trunk * 0.10
+    pelvis_base = offset + Vector((hip_x, hip_y, hip_z)) + trunk * 0.10
     # Lateral (side-bend) offset: rotate upper-body points around the
     # pelvis base in the X-Z plane; positive degrees lean toward +X (right).
     lateral_deg = v1.lerp(m.get("lateral0", 0), m.get("lateral1", 0), t)
@@ -538,13 +544,13 @@ def pose_points(char, mode_name, raw_t):
         ca, sa = math.cos(a), math.sin(a)
         return pelvis_base + Vector((rel.x * ca + rel.z * sa, rel.y,
                                      -rel.x * sa + rel.z * ca))
-    pelvis_factor = 0.35 if mode_name == "WrongLift" else 0.95 if mode_name == "GolfersLift" else 0.68
+    pelvis_factor = 0.35 if mode_name == "WrongLift" else 1.0 if mode_name == "GolfersLift" else 0.68
     pelvis_deg = trunk_deg * pelvis_factor
     pelvis_dir = Vector((0, math.sin(math.radians(pelvis_deg)),
                          math.cos(math.radians(pelvis_deg))))
     # Sacrum top follows the pelvis bone; L5 must stay seated on it even
     # when the trunk rotates far more than the pelvis (WrongLift).
-    sacrum_top = offset + Vector((0, hip_y, hip_z)) + pelvis_dir * 0.099
+    sacrum_top = offset + Vector((hip_x, hip_y, hip_z)) + pelvis_dir * 0.099
     shoulder_center = side_bend(pelvis_base + trunk * (TRUNK_LEN - 0.175))  # refined below
     curve = v1.lerp(m["curve0"], m["curve1"], t)
     dorsal = Vector((0, -math.cos(math.radians(trunk_deg)), math.sin(math.radians(trunk_deg))))
@@ -596,7 +602,7 @@ def pose_points(char, mode_name, raw_t):
     if m["load"] == "box":
         load_center = offset + Vector((load_x, load_y,
                                        v1.lerp(m.get("load_z0", 0.175), m.get("load_z1", 0.800), load_t)))
-        hand_y, hand_z = load_y, load_center.z - offset.z + 0.140
+        hand_y, hand_z = load_y - 0.03, load_center.z - offset.z + 0.120
     elif m["load"] == "kettlebell" and mode_name == "GolfersLift":
         # Small kettlebell rests on the floor until the hinge bottom
         # (raw_t=0.5), then follows the picking hand back up. Its origin
@@ -619,8 +625,8 @@ def pose_points(char, mode_name, raw_t):
     hand_mode = m.get("hand_mode", "load")
     twists = {}
     pronation = {}
-    points = {"Pelvis": (offset + Vector((0, hip_y, hip_z)),
-                         offset + Vector((0, hip_y, hip_z)) + pelvis_dir * 0.10),
+    points = {"Pelvis": (offset + Vector((hip_x, hip_y, hip_z)),
+                         offset + Vector((hip_x, hip_y, hip_z)) + pelvis_dir * 0.10),
               "Head": (spine_points[-1], head_top)}
     for i, name in enumerate(SPINE_NAMES):
         points[name] = (spine_points[i], spine_points[i + 1])
@@ -643,7 +649,7 @@ def pose_points(char, mode_name, raw_t):
                         (ankle_y, 0.075), l_thigh, l_shin, 1)
         pelvis_ant = Vector((0, math.cos(math.radians(pelvis_deg)),
                              -math.sin(math.radians(pelvis_deg))))
-        hip_joint = (offset + Vector((sx * 0.088, hip_y, hip_z))
+        hip_joint = (offset + Vector((hip_x + sx * 0.088, hip_y, hip_z))
                      + pelvis_ant * 0.023 + pelvis_dir * 0.001)
         points[f"Thigh_{side_name}"] = (hip_joint,
                                         offset + Vector((sx * knee_x, knee[0], knee[1])))
@@ -660,33 +666,36 @@ def pose_points(char, mode_name, raw_t):
             if side_name == "R":
                 sup_ankle = offset + Vector((0.100, 0.025, 0.075))
                 knee2 = v1.ik_2d((hip_joint.y - offset.y, hip_joint.z - offset.z), (0.025, 0.075), 0.451, 0.368, 1)
-                points["Thigh_R"] = (hip_pt, offset + Vector((0.115, knee2[0], knee2[1])))
-                points["Shin_R"] = (offset + Vector((0.115, knee2[0], knee2[1])), sup_ankle)
+                points["Thigh_R"] = (hip_pt, offset + Vector((0.130, knee2[0], knee2[1])))
+                points["Shin_R"] = (offset + Vector((0.130, knee2[0], knee2[1])), sup_ankle)
                 points["Foot_R"] = (sup_ankle, offset + Vector((0.095, 0.190, 0.035)))
             else:
-                # Blend from standing (leg down) to the hinge line so the
-                # rear foot leaves the floor smoothly with the sine phase.
-                back = Vector((0, -math.sin(math.radians(trunk_deg)),
-                               math.cos(math.radians(trunk_deg))))
-                down = Vector((0, 0.02, -1)).normalized()
-                thigh_dir = down.lerp(back, t).normalized()
-                bend = math.radians(m.get("rear_knee_bend_deg", 15)) * t
-                # Knee flexion rotates the shin further back/down from
-                # the thigh line (slight bend, not locked straight).
-                shin_dir = Vector((0, -math.sin(math.radians(trunk_deg) + bend),
-                                   math.cos(math.radians(trunk_deg) + bend)))
-                shin_dir = down.lerp(shin_dir, t).normalized()
+                # Angle blending (not vector lerp): thigh angle from
+                # straight-down toward back grows with the hinge, so
+                # the shin/knee-bend geometry stays honest at every
+                # phase and the toe cannot spear through the floor
+                # while the foot is leaving/returning.
+                thigh_ang = math.radians(trunk_deg) * t
+                thigh_dir = Vector((0, -math.sin(thigh_ang), -math.cos(thigh_ang)))
+                # Extra knee bend while placing the foot tucks the toe
+                # up clear of the ground; zero standing and at bottom.
+                place_bend = 55.0 * math.sin(math.pi * v1.clamp(t / 0.45, 0, 1)) * (1.0 - t)
+                bend = math.radians(m.get("rear_knee_bend_deg", 15) * t + place_bend)
+                shin_ang = thigh_ang + bend
+                shin_dir = Vector((0, -math.sin(shin_ang), -math.cos(shin_ang)))
                 knee_pt = hip_pt + thigh_dir * 0.451
                 ankle_pt = knee_pt + shin_dir * 0.368
                 points["Thigh_L"] = (hip_pt, knee_pt)
                 points["Shin_L"] = (knee_pt, ankle_pt)
                 # Rear foot: natural plantarflexion (~40 deg from
                 # neutral, toes pointing back-down along the leg line),
-                # NOT hyper-pointed in line with the shin and NOT
-                # dorsiflexed. Blend from flat standing foot.
+                # NOT hyper-pointed and NOT dorsiflexed. Plantarflex
+                # only once the leg is well back; while placing the
+                # foot it stays near flat.
                 plantar_dir = Vector((0, math.sin(math.radians(-140)),
                                       math.cos(math.radians(-140))))
-                foot_dir = Vector((0, 0.97, -0.24)).normalized().lerp(plantar_dir, t).normalized()
+                foot_t = v1.smoothstep(v1.clamp((t - 0.65) / 0.35, 0, 1))
+                foot_dir = Vector((0, 0.97, -0.24)).normalized().lerp(plantar_dir, foot_t).normalized()
                 points["Foot_L"] = (ankle_pt, ankle_pt + foot_dir * 0.170)
         shoulder = shoulder_center + Vector((sx * 0.160 * math.cos(lat), 0.005,
                                             0.010 - sx * 0.160 * math.sin(lat)))
@@ -697,9 +706,9 @@ def pose_points(char, mode_name, raw_t):
         # Wrist target depends on the hand mode; default grips the load.
         if hand_mode == "thigh_hang":
             # Hands on thighs while seated, hanging free once standing.
-            wrist = offset + Vector((sx * v1.lerp(0.20, 0.240, t),
-                                     v1.lerp(0.02, 0.035, t),
-                                     v1.lerp(0.56, 0.90, t)))
+            wrist = offset + Vector((sx * v1.lerp(0.13, 0.240, t),
+                                     v1.lerp(-0.04, 0.035, t),
+                                     v1.lerp(0.55, 0.88, t)))
             elbow_x = 0.235
         elif hand_mode == "golfers" and side_name == "R":
             # Support-side (right) hand picks the kettlebell: hangs by
@@ -709,18 +718,20 @@ def pose_points(char, mode_name, raw_t):
                                      v1.lerp(0.040, hand_y, t),
                                      v1.lerp(0.88, hand_z, t)))
             elbow_x = 0.230
-        elif hand_mode == "golfers":  # left hand rests flat on the chair seat
-            ch = m["chair_hand"]
-            wrist = offset + Vector((v1.lerp(-0.240, ch[0], t),
-                                     v1.lerp(0.035, ch[1], t),
-                                     v1.lerp(0.90, ch[2], t)))
-            elbow_x = 0.260  # forearm near-vertical, weight-bearing support
+        elif hand_mode == "golfers":  # left arm = opposite balance arm
+            # Extended out to the left and back, roughly mirroring the
+            # rear leg, palm down: frontal-plane balance over the
+            # right support foot without any chair to lean on.
+            wrist = offset + Vector((v1.lerp(-0.240, -0.340, t),
+                                     v1.lerp(0.035, -0.140, t),
+                                     v1.lerp(0.90, 0.840, t)))
+            elbow_x = 0.300  # placeholder; true 3D IK below
         elif mode_name == "Deadlift":
             # Sumo: hands inside the legs on the kettlebell handle.
-            wrist = offset + Vector((sx * 0.110, hand_y, hand_z))
+            wrist = offset + Vector((sx * 0.085, hand_y, hand_z))
             elbow_x = 0.170
         else:
-            wrist = offset + Vector((sx * 0.200, hand_y, hand_z))
+            wrist = offset + Vector((sx * 0.205, hand_y, hand_z))
             elbow_x = 0.225
         # Reachable wrist: if the grip point is beyond arm length
         # (0.516 m), pull the wrist back along the shoulder line and
@@ -741,22 +752,31 @@ def pose_points(char, mode_name, raw_t):
         elbow = v1.ik_2d((shoulder.y - offset.y, shoulder.z - offset.z),
                          (wrist.y - offset.y, wrist.z - offset.z), l1, l2, -1)
         elbow_pt = offset + Vector((sx * elbow_x, elbow[0], elbow[1]))
+        if hand_mode == "golfers" and side_name == "L":
+            sw = wrist - shoulder
+            dist = min(sw.length, 0.298 + 0.223 - 0.001)
+            axis = sw.normalized()
+            a = (0.298 ** 2 - 0.223 ** 2 + dist ** 2) / (2 * dist)
+            h = math.sqrt(max(0.298 ** 2 - a ** 2, 0.0))
+            pole = Vector((-0.85, -0.35, -0.55)).normalized()
+            perp = (pole - axis * pole.dot(axis)).normalized()
+            elbow_pt = shoulder + axis * a + perp * h
         points[f"UpperArm_{side_name}"] = (shoulder, elbow_pt)
         points[f"Forearm_{side_name}"] = (elbow_pt, wrist)
         # Hand direction: along
         # the thigh when seated, hanging/gripping downward otherwise.
         if hand_mode == "thigh_hang":
-            hand_dir = Vector((0, v1.lerp(0.120, 0.020, t), v1.lerp(-0.080, -0.150, t)))
+            hand_dir = Vector((0, v1.lerp(0.145, 0.020, t), v1.lerp(-0.035, -0.150, t)))
         elif hand_mode == "golfers" and side_name == "R":
             # Fingers point down/forward around the kettlebell handle,
             # palm centre on the handle centre.
             hand_dir = Vector((0, v1.lerp(0.020, 0.075, t),
                                v1.lerp(-0.150, -0.130, t)))
         elif hand_mode == "golfers" and side_name == "L":
-            # Palm flat on the chair seat, fingers pointing forward;
+            # Balance hand continues the forearm line, fingers open;
             # blends from a hanging hand while standing.
-            hand_dir = Vector((0, v1.lerp(0.020, 0.145, t),
-                               v1.lerp(-0.150, -0.020, t)))
+            fore_dir = (wrist - elbow_pt).normalized() * 0.150
+            hand_dir = Vector((0, 0.020, -0.150)).lerp(fore_dir, t)
         elif m["load"] == "kettlebell":
             # Grip aligned with the forearm so the wrist stays straight.
             hand_dir = (grip - elbow_pt).normalized() * 0.150
@@ -771,7 +791,7 @@ def pose_points(char, mode_name, raw_t):
         # Anatomical degrees, + = pronation, both sides same sign.
         pron = m.get("pronation_deg", 0)
         if hand_mode == "golfers" and side_name == "L":
-            pron = 65 * t  # palm pronates flat onto the chair seat
+            pron = 35 * t  # palm turns down on the balance arm
         if hand_mode == "thigh_hang":
             pron *= (1.0 - t)  # palms on thighs -> neutral hang
         pronation[side_name] = pron
@@ -842,7 +862,7 @@ def pose_points(char, mode_name, raw_t):
             "shoulder_center": shoulder_center, "trunk_dir": trunk,
             "load_center": load_center, "load_scale": m.get("kettlebell_scale", 1.0),
             "chair_center": chair_center, "chair_rot_z": m.get("chair_rot_z", 0),
-            "hip": offset + Vector((0, hip_y, hip_z)), "mode": m}
+            "hip": offset + Vector((hip_x, hip_y, hip_z)), "mode": m}
 
 # Reuse v1 action/environment/export machinery with v2 motion.
 v1.MODES = MODES

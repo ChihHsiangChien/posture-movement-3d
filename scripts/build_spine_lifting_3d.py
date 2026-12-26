@@ -808,8 +808,9 @@ def apply_pose(char, mode_name, raw_t, frame=None, keyframe=False):
                          scale=(kb_scale, kb_scale, kb_scale))
     chair = char.get("chair")
     if chair is not None:
-        chair.hide_viewport = chair.hide_render = not (
-            m["load"] == "chair" or mode_name == "GolfersLift")
+        # Chair only for SitToStand; GolfersLift is a free single-leg
+        # balance pick with no chair (teacher's order 2026-12-26).
+        chair.hide_viewport = chair.hide_render = not (m["load"] == "chair")
         set_object_transform(chair, pose.get("chair_center", pose["load_center"]))
         chair.rotation_mode = 'XYZ'
         chair.rotation_euler = (0, 0, math.radians(pose.get("chair_rot_z", 0)))

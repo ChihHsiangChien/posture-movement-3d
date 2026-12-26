@@ -193,7 +193,7 @@
       </label>
       <div id="jumpStatus" class="note" style="margin:4px 0"></div>
     </div>
-    <p class="note">姿勢評估模式：播放時由中立站姿漸進到目標姿勢（到底倒回可反覆）。「立正歸零」回到解剖立正，可用滑桿與點選肢體自製姿勢（例如弓箭步）；腳掌／手掌／身體部位貼地與重心投影同樣適用。</p>
+    <p class="note">姿勢評估模式：單一姿勢定格（不播放、不隨時間變化），時間軸停用；用滑桿調整角度、拖曳旋轉多角度觀察。「立正歸零」回到解剖立正，可用滑桿與點選肢體自製姿勢（例如弓箭步）；腳掌／手掌／身體部位貼地與重心投影同樣適用。</p>
     <label for="scrub">動作進度 <span id="timeLabel">2.0 秒</span></label>
     <input id="scrub" type="range" min="0" max="5" step="0.01" value="2">
     <div class="grid">
@@ -629,7 +629,7 @@ const modeInfo = {
   Deadlift: ['相撲硬舉', '雙腳寬站、腳尖外轉，雙手在兩腿內側握壺鈴，髖鉸鏈起身，脊椎維持中立。'],
   WrongLift: ['錯誤彎腰', '腿接近伸直、脊椎逐節彎曲；紅棒固定貼胸椎後凸，枕骨與薦椎離開棒身兩端，與彎曲脊椎對照。'],
   SitToStand: ['坐姿起身', '坐在椅面、軀幹先前傾把重心移到腳上，再髖膝伸展站直；手輕扶大腿。'],
-  GolfersLift: ['高爾夫式拾取', '單腿髖鉸鏈：右腳支撐、左腿向後伸展膝微彎，左手掌心平貼左前方椅面，支撐腳同側的右手下伸握小壺鈴把手，脊椎維持中立貼紅棒，適合拾取輕物。'],
+  GolfersLift: ['高爾夫式拾取', '單腿平衡髖鉸鏈（不用椅子）：右腳支撐、左腿向後伸展與軀幹成一直線作平衡，左臂向外後伸反向平衡，支撐腳同側的右手下伸握小壺鈴把手，脊椎維持中立貼紅棒，重心投影落在支撐腳上，適合拾取輕物。'],
   TechNeck: ['科技頸', '頭部前移、下頸屈曲、上頸伸展代償、圓肩；枕骨偏離紅色中立棒，頸椎負荷隨前移距離增加。滑桿可調頸屈曲（極限約 45-50°）與前移距離。'],
   Kyphosis: ['駝背', '胸椎後凸加大（正常約 40°，駝背可達 70°+）、肩胛前引、頭前移；紅棒貼胸椎後凸頂點，兩端離開枕骨與薦椎顯示偏離。滑桿可調後凸增加角。'],
   AnteriorPelvicTilt: ['骨盆前傾', '骨盆前旋、腰椎前凸加大、腹部前凸；傾角可調約 0-30°，注意腰椎小面關節壓力。'],
@@ -666,7 +666,7 @@ let postureTime = 2, postureIntensity = 0;
 const propModes = {
   LoadBox: ['SquatLift', 'WrongLift'],
   Kettlebell: ['Deadlift', 'GolfersLift'],
-  Chair: ['SitToStand', 'GolfersLift']
+  Chair: ['SitToStand']  // chair only for sit-to-stand; golfers lift is chair-free
 };
 const vertebraNames = [
   ...Array.from({length:5}, (_,i)=>`L${5-i}`),
@@ -2569,7 +2569,7 @@ let selectedPropId = null;
 let propContext = 'builtin'; // 'builtin' | 'custom' — one manager panel for both
 const BUILTIN_PROPS = {
   SquatLift: ['box'], Deadlift: ['kettlebell'], WrongLift: ['box'],
-  SitToStand: ['chair'], GolfersLift: ['chair', 'kettlebell'] };
+  SitToStand: ['chair'], GolfersLift: ['kettlebell'] };
 const hiddenBuiltinProps = new Set();
 const builtinPropNames = {};
 const builtinAttach = {}; // type -> attach state (user override on built-in prop)
@@ -2577,7 +2577,7 @@ function persistExtraProps() {
   try { localStorage.setItem('spineExtraPropsV1', JSON.stringify(extraProps)); } catch (e) {}
 }
 // Built-in mode prop adjustments auto-save per mode in localStorage,
-// so moving the Golfer's Lift chair survives reopening the page.
+// so moving a built-in prop (e.g. the sit-to-stand chair) survives reopening.
 // Export/file-save also carries propAdjust (see tweakJsonText and
 // the file menu), and 「存為自訂副本」 bakes it into a custom action.
 const BUILTIN_PROP_KEY = 'postureBuiltinPropsV1';
@@ -3725,8 +3725,9 @@ function fingerCurlDefault(side) {
   if (currentMode === 'BaseballPitch') return side === 'R' ? 80 : 35; // grip the ball / glove hand
   if (currentMode === 'Walking') return 15; // relaxed fingers
   if (currentMode === 'Running' || currentMode === 'CounterMovementJump') return 35; // relaxed fist
-  if (currentMode === 'SquatLift' || currentMode === 'WrongLift') return 55;
-  if (currentMode === 'Deadlift' || currentMode === 'GolfersLift') return 80;
+  if (currentMode === 'SquatLift' || currentMode === 'WrongLift') return 40; // hook the side handle without fingertips entering the box
+  if (currentMode === 'Deadlift') return 80;
+  if (currentMode === 'GolfersLift') return side === 'R' ? 80 : 10; // grip hand / open balance hand
   if (currentMode === 'SitToStand') return 5;
   if (currentMode === 'StandPose') return 12;
   return 10;
@@ -5414,12 +5415,19 @@ function setMode(mode, keepTime = true, opts = {}) {
   undoAllLayers();
   actions.forEach(a => a.stop());
   const clipMode = PARAMETRIC_MODES.has(mode) ? 'SquatLift' : mode;
-  if (mode === 'StandPose') {
+  // Posture-assessment modes are a single frozen pose (teacher's
+  // order 2026-12-26): full intensity immediately, no playback, the
+  // timeline controls are disabled; sliders + orbit still work.
+  const frozen = POSTURE_MODES.has(mode);
+  for (const id of ['scrub', 'play', 'restart', 'speed', 'pingpong'])
+    document.getElementById(id).disabled = frozen;
+  if (mode === 'StandPose' || frozen) {
     postureTime = 4.9; postureIntensity = 1;
     playing = false;
     document.getElementById('play').textContent = '播放';
     document.getElementById('scrub').value = 4.9;
-    document.getElementById('timeLabel').textContent = '立正姿勢';
+    document.getElementById('timeLabel').textContent =
+      frozen ? '單一姿勢定格' : '立正姿勢';
   } else if (PARAMETRIC_MODES.has(mode)) { postureTime = keepTime ? Math.min(oldTime, 5) : 0; }
   actions = (clipsByMode[clipMode] || []).map(clip => {
     const action = mixer.clipAction(clip);
@@ -5471,9 +5479,10 @@ function captureStandingPose() {
 }
 function setTime(seconds) {
   if (PARAMETRIC_MODES.has(currentMode)) {
-    postureTime = seconds;
+    const frozen = POSTURE_MODES.has(currentMode) || currentMode === 'StandPose';
+    postureTime = frozen ? 4.9 : seconds;
     const u = THREE.MathUtils.clamp(seconds / 4, 0, 1);
-    postureIntensity = currentMode === 'StandPose' ? 1 : u * u * (3 - 2 * u);
+    postureIntensity = frozen ? 1 : u * u * (3 - 2 * u);
     actions.forEach(a => { a.time = Math.min(4.9, a.getClip().duration); });
   } else actions.forEach(a => { a.time = Math.min(seconds, a.getClip().duration); });
   undoAllLayers();
@@ -5487,7 +5496,10 @@ function setTime(seconds) {
   applyPropGround();
   applyNeutralRod();
   updatePitchBall();
-  document.getElementById('timeLabel').textContent = `${seconds.toFixed(1)} 秒`;
+  document.getElementById('timeLabel').textContent =
+    POSTURE_MODES.has(currentMode) ? '單一姿勢定格'
+    : currentMode === 'StandPose' ? '立正姿勢' : `${seconds.toFixed(1)} 秒`;
+  if (POSTURE_MODES.has(currentMode)) document.getElementById('scrub').value = 4.9;
 }
 function clearHighlight() {
   if (highlighted) highlighted.forEach(({mesh, material}) => mesh.material = material);
@@ -6072,7 +6084,7 @@ new GLTFLoader().load('exports/spine_lifting_3d.glb', gltf => {
   }
   if (params.get('testFileProp') === '1') {
     const pm = window.__propManager, fm = window.__fileManager;
-    setMode('GolfersLift', false);
+    setMode('SitToStand', false); // chair lives here; GolfersLift is chair-free
     setTime(2.5);
     pm.select('chair');
     const xEl = document.getElementById('propAdjX');
@@ -6083,10 +6095,10 @@ new GLTFLoader().load('exports/spine_lifting_3d.glb', gltf => {
     const adjustAfterMove = pm.adjust().chair;
     const tweakExportChair = JSON.parse(tweakJsonText()).propAdjust.chair;
     const localSaved = JSON.parse(localStorage.getItem('postureBuiltinPropsV1') || '{}')
-      .GolfersLift?.adjust?.chair;
+      .SitToStand?.adjust?.chair;
     const draft = pm.saveCopy();
     const copyChairAdjust = draft.keyframes[0].pose.propsState['prop-chair-1']?.adjust;
-    setMode('GolfersLift', false);
+    setMode('SitToStand', false);
     setTime(2.5);
     const data = JSON.parse(fm.fileContentString());
     const fileChair = { ...data.builtin.propAdjust.chair };
@@ -7021,7 +7033,10 @@ function animate() {
       }
     } else {
       if (PARAMETRIC_MODES.has(currentMode)) {
-        if (playing && !scrubbing) {
+        if (POSTURE_MODES.has(currentMode)) {
+          // Single frozen pose: no time advance, full intensity.
+          postureTime = 4.9; postureIntensity = 1; playing = false;
+        } else if (playing && !scrubbing) {
           postureTime += playDirection * delta * (mixer.timeScale || 1);
           if (pingpong) {
             if (postureTime >= 5) { postureTime = Math.max(0, 10 - postureTime); playDirection = -1; }
@@ -7031,8 +7046,8 @@ function animate() {
           document.getElementById('timeLabel').textContent = `${postureTime.toFixed(1)} 秒`;
         } else postureTime = Number(scrub.value) || 0;
         const u = THREE.MathUtils.clamp(postureTime / 4, 0, 1);
-        postureIntensity = currentMode === 'StandPose' ? 1
-          : u * u * (3 - 2 * u); // posture modes: smoothstep, hold at full
+        postureIntensity = (currentMode === 'StandPose' || POSTURE_MODES.has(currentMode)) ? 1
+          : u * u * (3 - 2 * u); // mocap modes use postureTime directly
         actions.forEach(a => { a.time = Math.min(4.9, a.getClip().duration); a.paused = true; });
         mixer.update(0);
         applyTweaks();
