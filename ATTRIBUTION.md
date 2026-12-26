@@ -17,3 +17,19 @@ Blender armature、加上搬重物動作、箱子／壺鈴、紅色中立線與�
 「CC-BY-SA-4.0 with per-source attribution and NC exceptions; research only」，
 公開散布的授權不夠乾淨，因此改用 BodyParts3D 官方 CC BY 4.0 網格，
 擬真度相同等級且只需標示來源。
+
+## 棒球投球動作資料（OpenBiomechanics Project）
+
+「棒球投球（OBP 試作）」模式的動作資料來自 Driveline
+Baseball 的 OpenBiomechanics Project
+（https://openbiomechanics.org/ ，
+https://github.com/drivelineresearch/openbiomechanics ），
+試驗 `session_pitch = 1031_2`（右投、90.4 mph 直球）的
+處理後關節角度與 landmark 位置，經取樣與重定向到本專案
+骨骼。資料授權 CC BY-NC-SA 4.0
+（https://creativecommons.org/licenses/by-nc-sa/4.0/ ）：
+非商業使用、標示來源、衍生作品同授權分享；教育使用
+免費至 2030 年底。引用：Wasserberger KW, Brady AC,
+Besky DM, Jones BR, Boddy KJ. *The OpenBiomechanics
+Project: The open source initiative for anonymized,
+elite-level athletic motion capture data.* (2022).
