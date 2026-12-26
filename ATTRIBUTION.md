@@ -33,3 +33,18 @@ https://github.com/drivelineresearch/openbiomechanics ），
 Besky DM, Jones BR, Boddy KJ. *The OpenBiomechanics
 Project: The open source initiative for anonymized,
 elite-level athletic motion capture data.* (2022).
+
+## 跑步與反向跳動作資料（Pipelines Open Dataset）
+
+「跑步（Pipelines）」與「反向跳 CMJ（Pipelines）」模式的
+動作資料來自 Pipelines Open Dataset（La Trobe University
+Sports Biomechanics Laboratory），試驗 `P01_RUN_04` 與
+`P01_CMJ_04` 的 modelled C3D 關節中心與關節角度，
+經取樣與重定向到本專案骨骼。資料授權 CC BY 4.0
+（https://creativecommons.org/licenses/by/4.0/ ）：標示
+來源即可使用（含商業）。引用：Middleton, Kane;
+Vickery-Howe, Danielle; Morgan, Stuart; Hall, Ashley;
+Ballock, Aaron; Bayne, Helen; et al. (2026). Pipelines
+Open Dataset. La Trobe. Dataset.
+https://doi.org/10.26181/33383809.v2
+（https://researchdata.edu.au/pipelines-open-dataset/4131947 ）
