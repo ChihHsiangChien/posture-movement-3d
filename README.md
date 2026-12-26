@@ -120,7 +120,12 @@ python3 -m http.server 8000
 
 已錄影片：[棒球投球（OBP 試作）多角度慢動作 15 秒](https://drive.google.com/file/d/134ZsoN-rjYmU3h2cLWKqKFdgUQ5-l4C4/view?usp=drivesdk)
 （2026-12-26，側面、事件字幕，資料 OpenBiomechanics Project
-CC BY-NC-SA 4.0；重錄：`node scripts/record_pitch.mjs`）。
+CC BY-NC-SA 4.0；重錄：`node scripts/record_pitch.mjs`）；
+[跑步（Pipelines）慢動作 10 秒](https://drive.google.com/file/d/1D5aYoel9LbT0lrp9OoyTXRJLk9UbjwuG/view?usp=drivesdk)、
+[反向跳 CMJ（Pipelines）慢動作 10 秒](https://drive.google.com/file/d/1gFDrUDzd7JHJ0RiaUKIY7OvClb0YEseK/view?usp=drivesdk)
+（2026-12-26，側面＋正面重播、事件字幕，資料 Pipelines Open Dataset
+CC BY 4.0；重錄：`node scripts/record_run_jump.mjs --mode Running`／
+`--mode CounterMovementJump`）。
 
 新動作兩條路：(a) 編輯器匯出的 JSON 放 `custom-motions/` 並登記
 `custom-motions/index.json`，頁面自動加入清單；(b) 改
