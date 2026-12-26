@@ -119,6 +119,19 @@
     <div id="pitchPanel" hidden>
       <p class="note" style="margin:4px 0">OpenBiomechanics Project 試驗 1031_2：右投、大學層級、90.4 mph 直球。時間軸為分段慢動作（抬腿到出球全程約 0.3 倍速、加速期再放慢），播放速度滑桿可再調。資料 CC BY-NC-SA 4.0，非商業教育使用，出處見手冊。</p>
       <div class="grid" id="pitchEvents"></div>
+      <div class="tweak-group" style="margin:8px 0 4px">觀察視角（播放中可切換）</div>
+      <div class="grid" id="pitchViews">
+        <button data-pitch-view="side">側面</button>
+        <button data-pitch-view="front">正面</button>
+        <button data-pitch-view="home">本壘後方</button>
+        <button data-pitch-view="pitcherBack">投手後方</button>
+        <button data-pitch-view="top">上方</button>
+        <button data-pitch-view="perspective">45 度</button>
+      </div>
+      <label for="pitchAutoView" style="display:flex;align-items:center;gap:10px;min-height:46px;cursor:pointer">
+        <input id="pitchAutoView" type="checkbox" style="width:26px;height:26px;flex:none">
+        <span>事件跳轉時自動切換建議視角</span>
+      </label>
       <div id="pitchStatus" class="note" style="margin:4px 0"></div>
     </div>
     <p class="note">姿勢評估模式：播放時由中立站姿漸進到目標姿勢（到底倒回可反覆）。「立正歸零」回到解剖立正，可用滑桿與點選肢體自製姿勢（例如弓箭步）；腳掌／手掌／身體部位貼地與重心投影同樣適用。</p>
@@ -1491,27 +1504,7 @@ function applyPitchPose() {
     rotateNodeAboutWorldPivot(foot, foot.getWorldPosition(new THREE.Vector3()),
       _axisX, -rearToe);
   }
-  // Ball: gripped in the throwing hand until release, then a
-  // teaching-speed ballistic flight toward home (+Z).
-  if (!pitchBall) {
-    pitchBall = new THREE.Mesh(new THREE.SphereGeometry(0.037, 24, 18),
-      new THREE.MeshStandardMaterial({ color: 0xf5f0e6, roughness: 0.55 }));
-    pitchBall.castShadow = true;
-    scene.add(pitchBall);
-  }
-  pitchBall.visible = currentMode === 'BaseballPitch';
-  model.updateMatrixWorld(true);
-  const handPos = bonesByName['Hand_R'].getWorldPosition(new THREE.Vector3());
-  if (realT <= brT) {
-    pitchBall.position.copy(handPos).add(new THREE.Vector3(0, 0.02, 0.03));
-  } else {
-    const dt = realT - brT;
-    const rel = pitchSample(brT);
-    const relHand = pitchPt(rel, 13);
-    pitchBall.position.set(relHand.x * S, relHand.y * S + 0.015 - 4.9 * dt * dt,
-      (relHand.z - 0.85) * S + 16 * dt);
-    if (pitchBall.position.y < 0.037) pitchBall.position.y = 0.037;
-  }
+  // Ball placement runs after all pose layers: updatePitchBall().
   const a = row.slice(49);
   pitchState = { realT: Math.round(realT * 1000) / 1000, u: Math.round(u * 1000) / 1000,
     pelvisRotDeg: a[0], torsoRotDeg: a[1], shoulderERDeg: a[2],
@@ -1527,6 +1520,62 @@ function applyPitchPose() {
       `・髖肩分離 ${pitchState.hipShoulderSepDeg}°` +
       `｜投球肩外旋 ${a[2].toFixed(0)}°・肘屈曲 ${a[3].toFixed(0)}°` +
       `｜前腳膝屈曲 ${a[4].toFixed(0)}°・軸心腳膝屈曲 ${a[5].toFixed(0)}°`;
+  }
+}
+// Ball gripped in the throwing palm until release, then a
+// teaching-speed ballistic flight toward home (+Z). Placement is
+// recomputed AFTER every pose layer (ground contact shifts the
+// whole body), attached in hand-mesh local space (hand frame:
+// -Z distal, +Y palmar) so the ball follows palm orientation
+// instead of a fixed world offset, which visibly left the hand.
+let pitchBallAttachedAt = -1, pitchBallReleasePos = null;
+function pitchPalmPoint() {
+  const mesh = handMeshes.R?.mesh;
+  if (!mesh) return null;
+  model.updateMatrixWorld(true);
+  return mesh.localToWorld(new THREE.Vector3(0, 0.032, -0.080));
+}
+function updatePitchBall() {
+  if (!model) return;
+  if (!pitchBall) {
+    pitchBall = new THREE.Mesh(new THREE.SphereGeometry(0.037, 24, 18),
+      new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 }));
+    // Red seams so the ball reads against the cream skeleton.
+    for (const rot of [[0.6, 0.3, 0], [-0.6, -0.3, 1.2]]) {
+      const seam = new THREE.Mesh(new THREE.TorusGeometry(0.0365, 0.0016, 8, 40),
+        new THREE.MeshStandardMaterial({ color: 0xc0392b, roughness: 0.6 }));
+      seam.rotation.set(...rot);
+      pitchBall.add(seam);
+    }
+    pitchBall.castShadow = true;
+    scene.add(pitchBall);
+  }
+  pitchBall.visible = currentMode === 'BaseballPitch';
+  if (!pitchBall.visible || !pitchState) return;
+  const brT = PITCH_META.events[4][2];
+  const realT = pitchState.realT;
+  if (realT <= brT + 0.0015) { // ball still in hand at the release frame
+    const palm = pitchPalmPoint();
+    if (palm) {
+      pitchBall.position.copy(palm);
+      pitchBallAttachedAt = realT;
+      pitchBallReleasePos = palm.clone();
+    }
+  } else {
+    const dt = realT - brT;
+    // Flight origin: the attached palm position captured at
+    // release during sequential playback/recording; when scrubbing
+    // straight past release, fall back to the scaled OBP hand
+    // landmark at release so the origin stays deterministic.
+    let origin = pitchBallReleasePos;
+    if (!origin || brT - pitchBallAttachedAt > 0.02) {
+      const relHand = pitchPt(pitchSample(brT), 13);
+      origin = new THREE.Vector3(relHand.x * 0.90,
+        relHand.y * 0.90 + 0.015, (relHand.z - 0.85) * 0.90);
+    }
+    pitchBall.position.set(origin.x, origin.y - 4.9 * dt * dt,
+      origin.z + 16 * dt);
+    if (pitchBall.position.y < 0.037) pitchBall.position.y = 0.037;
   }
 }
 function pitchCheck() {
@@ -1546,7 +1595,13 @@ function pitchCheck() {
       R: socketDist('UpperArm_R', 'T1', [0.16, -0.033, -0.039]) },
     soleMm: { L: Math.round((footSoleInfo('L')?.minY ?? 0) * 1000),
       R: Math.round((footSoleInfo('R')?.minY ?? 0) * 1000) },
-    bodyMinMm: groundReport.bodyMinYMm ?? null };
+    bodyMinMm: groundReport.bodyMinYMm ?? null,
+    ballPalmMm: (() => { const palm = pitchPalmPoint();
+      return palm && pitchBall
+        ? Math.round(palm.distanceTo(pitchBall.position) * 10000) / 10
+        : null; })(),
+    ballPos: pitchBall ? pitchBall.position.toArray()
+      .map(v => Math.round(v * 1000) / 1000) : null };
 }
 function applyPosture() {
   undoPosture();
@@ -5114,6 +5169,7 @@ function setTime(seconds) {
   applyPropAdjust();
   applyPropGround();
   applyNeutralRod();
+  updatePitchBall();
   document.getElementById('timeLabel').textContent = `${seconds.toFixed(1)} 秒`;
 }
 function clearHighlight() {
@@ -5144,8 +5200,38 @@ function highlightVertebra(code) {
 
 const viewPositions = {
   side: [3.45, 1.05, 0.05], front: [0, 1.08, 3.65],
-  perspective: [2.55, 1.72, 2.65], top: [0.01, 4.4, 0.65], back: [0, 1.15, -3.65], backPerspective: [-2.4, 1.7, -2.7], grip: [1.02, 0.82, 1.28]
+  perspective: [2.55, 1.72, 2.65], top: [0.01, 4.4, 0.65], back: [0, 1.15, -3.65], backPerspective: [-2.4, 1.7, -2.7], grip: [1.02, 0.82, 1.28],
+  // Pitching views (pitcher throws toward +Z / home plate).
+  home: [0.85, 1.75, 4.7], pitcherBack: [-0.85, 1.75, -4.3]
 };
+const PITCH_VIEWS = { // name -> [camera position, orbit target]
+  side: [[3.6, 1.1, 0.35], [0, 0.95, 0.15]],
+  front: [[0, 1.15, 3.8], [0, 0.95, 0.15]],
+  home: [[0.85, 1.75, 4.7], [0, 0.95, 0.15]],
+  pitcherBack: [[-0.85, 1.75, -4.3], [0, 0.95, 0.15]],
+  top: [[0.01, 4.6, 0.55], [0, 0.6, 0.15]],
+  perspective: [[2.6, 1.7, 2.7], [0, 0.95, 0.15]]
+};
+const PITCH_EVENT_VIEWS = { start: 'side', pkh: 'side', fp: 'perspective',
+  mer: 'home', br: 'home', mir: 'front', end: 'perspective' };
+function goToView(name) {
+  const pitch = PITCH_VIEWS[name];
+  const pos = pitch ? pitch[0] : viewPositions[name];
+  if (!pos) return;
+  const tgt = pitch && currentMode === 'BaseballPitch'
+    ? pitch[1] : [0, 0.88, 0];
+  cameraTween = {
+    from: camera.position.clone(), to: new THREE.Vector3(...pos),
+    targetFrom: controls.target.clone(),
+    targetTo: new THREE.Vector3(...tgt),
+    start: performance.now(), duration: 650
+  };
+}
+window.__goToView = goToView;
+window.__pitchCheck = () => pitchCheck();
+window.__setCamera = (pos, tgt) => { cameraTween = null;
+  camera.position.set(...pos); if (tgt) controls.target.set(...tgt);
+  controls.update(); };
 new GLTFLoader().load('exports/spine_lifting_3d.glb', gltf => {
   model = gltf.scene;
   // Blender character faces +Y; glTF Y-up conversion leaves it facing -Z in Three.js.
@@ -5226,7 +5312,7 @@ new GLTFLoader().load('exports/spine_lifting_3d.glb', gltf => {
     playing = false;
     if (activeCustom) { customTime = seconds; applyCustomPose(activeCustom, seconds);
       applyBoneOffsets(); applyAttachCurrent(); applyScapularRhythm();
-      applyPosture(); applyGroundContact(); applyPropAdjust(); applyPropGround(); applyNeutralRod(); }
+      applyPosture(); applyGroundContact(); applyPropAdjust(); applyPropGround(); applyNeutralRod(); updatePitchBall(); }
     else setTime(seconds);
     renderer.render(scene, camera);
   };
@@ -5510,7 +5596,8 @@ new GLTFLoader().load('exports/spine_lifting_3d.glb', gltf => {
     setTime(4.0); const second = pitchCheck();
     const result = { meta: PITCH_META, rows, first, second,
       panelVisible: !document.getElementById('pitchPanel').hidden,
-      eventButtons: document.querySelectorAll('#pitchEvents button').length };
+      eventButtons: document.querySelectorAll('#pitchEvents button').length,
+      viewButtons: document.querySelectorAll('#pitchViews button').length };
     document.getElementById('customJson').value = JSON.stringify(result, null, 2);
     console.log('PITCH_TEST', JSON.stringify(result));
   }
@@ -5725,6 +5812,8 @@ document.querySelectorAll('#modes button').forEach(btn => btn.addEventListener('
       document.getElementById('play').textContent = '播放';
       scrub.value = u * 5;
       setTime(u * 5);
+      if (document.getElementById('pitchAutoView')?.checked)
+        goToView(PITCH_EVENT_VIEWS[key] || 'side');
     });
     wrap.appendChild(btn);
   }
@@ -5986,13 +6075,10 @@ document.getElementById('poseReset').addEventListener('click', () => {
   updateBoneInfo();
 });
 let cameraTween = null;
-document.querySelectorAll('#views button').forEach(btn => btn.addEventListener('click', () => {
-  cameraTween = {
-    from: camera.position.clone(),
-    to: new THREE.Vector3(...viewPositions[btn.dataset.view]),
-    start: performance.now(), duration: 650
-  };
-}));
+document.querySelectorAll('#views button').forEach(btn =>
+  btn.addEventListener('click', () => goToView(btn.dataset.view)));
+document.querySelectorAll('#pitchViews button').forEach(btn =>
+  btn.addEventListener('click', () => goToView(btn.dataset.pitchView)));
 document.getElementById('rotate').addEventListener('click', e => {
   controls.autoRotate = !controls.autoRotate;
   controls.autoRotateSpeed = 1.4;
@@ -6613,9 +6699,11 @@ function animate() {
     const u = Math.min(1, (performance.now()-cameraTween.start)/cameraTween.duration);
     const eased = 1 - Math.pow(1-u, 3);
     camera.position.lerpVectors(cameraTween.from, cameraTween.to, eased);
+    if (cameraTween.targetTo)
+      controls.target.lerpVectors(cameraTween.targetFrom, cameraTween.targetTo, eased);
     if (u >= 1) cameraTween = null;
   }
-  if (mixer) { applyScapularRhythm(); applyPosture(); applyGroundContact(); applyPropAdjust(); applyPropGround(); syncPropProxy(); applyNeutralRod(); }
+  if (mixer) { applyScapularRhythm(); applyPosture(); applyGroundContact(); applyPropAdjust(); applyPropGround(); syncPropProxy(); applyNeutralRod(); updatePitchBall(); }
   controls.update();
   renderer.render(scene, camera);
   if (model && !window.__recordReady) window.__recordReady = true;

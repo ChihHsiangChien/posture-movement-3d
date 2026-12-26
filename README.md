@@ -118,7 +118,7 @@ python3 -m http.server 8000
 `node scripts/record_videos.mjs` 逐格推進時間截 PNG、ffmpeg 合成 MP4，
 詳見 `MANUAL.md` 第 8 章。
 
-已錄影片：[棒球投球（OBP 試作）慢動作 10 秒](https://drive.google.com/file/d/134ZsoN-rjYmU3h2cLWKqKFdgUQ5-l4C4/view?usp=drivesdk)
+已錄影片：[棒球投球（OBP 試作）多角度慢動作 15 秒](https://drive.google.com/file/d/134ZsoN-rjYmU3h2cLWKqKFdgUQ5-l4C4/view?usp=drivesdk)
 （2026-12-26，側面、事件字幕，資料 OpenBiomechanics Project
 CC BY-NC-SA 4.0；重錄：`node scripts/record_pitch.mjs`）。
 
