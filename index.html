@@ -351,8 +351,11 @@ import { TransformControls } from 'three/addons/controls/TransformControls.js';
 
 const stage = document.getElementById('stage');
 const status = document.getElementById('status');
-const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+// fastRecord=1: cheaper rendering for headless frame capture
+// (software GL); normal interactive use is unaffected.
+const FAST_RECORD = new URLSearchParams(location.search).get('fastRecord') === '1';
+const renderer = new THREE.WebGLRenderer({ antialias: !FAST_RECORD, alpha: true });
+renderer.setPixelRatio(FAST_RECORD ? 1 : Math.min(devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 stage.appendChild(renderer.domElement);
@@ -372,7 +375,7 @@ scene.add(new THREE.HemisphereLight(0xfff2dd, 0x2b241c, 1.7));
 const key = new THREE.DirectionalLight(0xfff0d8, 3.2);
 key.position.set(2.8, 4.2, 2.4);
 key.castShadow = true;
-key.shadow.mapSize.set(2048, 2048);
+key.shadow.mapSize.set(FAST_RECORD ? 512 : 2048, FAST_RECORD ? 512 : 2048);
 scene.add(key);
 const fill = new THREE.DirectionalLight(0xbdd7ff, 1.15);
 fill.position.set(-3, 2, -2);

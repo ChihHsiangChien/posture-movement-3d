@@ -118,6 +118,10 @@ python3 -m http.server 8000
 `node scripts/record_videos.mjs` 逐格推進時間截 PNG、ffmpeg 合成 MP4，
 詳見 `MANUAL.md` 第 8 章。
 
+已錄影片：[棒球投球（OBP 試作）慢動作 10 秒](https://drive.google.com/file/d/134ZsoN-rjYmU3h2cLWKqKFdgUQ5-l4C4/view?usp=drivesdk)
+（2026-12-26，側面、事件字幕，資料 OpenBiomechanics Project
+CC BY-NC-SA 4.0；重錄：`node scripts/record_pitch.mjs`）。
+
 新動作兩條路：(a) 編輯器匯出的 JSON 放 `custom-motions/` 並登記
 `custom-motions/index.json`，頁面自動加入清單；(b) 改
 `scripts/build_realistic_v2.py` 的 `MODES` 參數重跑建置成為內建動作。
