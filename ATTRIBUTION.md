@@ -48,3 +48,19 @@ Ballock, Aaron; Bayne, Helen; et al. (2026). Pipelines
 Open Dataset. La Trobe. Dataset.
 https://doi.org/10.26181/33383809.v2
 （https://researchdata.edu.au/pipelines-open-dataset/4131947 ）
+
+## 步行動作資料（Van Criekinge 全身步態資料集）
+
+「步行（Van Criekinge）」模式的動作資料來自
+Van Criekinge et al. 全身步態資料集，受試者
+`SUBJ109` 試驗 (1) 的 C3D Plug-in Gait 標記點、
+關節角度與力板步態事件，經取樣與重定向到本專案
+骨骼。C3D 資料檔授權 CC0 1.0
+（https://creativecommons.org/publicdomain/zero/1.0/ ）：
+可自由使用，仍標示出處。資料 DOI：
+https://doi.org/10.6084/m9.figshare.24192480 ；
+論文：Van Criekinge T, et al. *A full-body
+kinematic, kinetic and EMG dataset of 138 able-bodied
+adults and 50 stroke survivors walking bare-footed at
+their preferred speed.* Scientific Data (2023).
+https://pmc.ncbi.nlm.nih.gov/articles/PMC10692332/
