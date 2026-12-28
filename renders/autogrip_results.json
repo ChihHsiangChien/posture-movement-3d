@@ -1,0 +1,428 @@
+{
+ "kettlebell": {
+  "digits": [
+   {
+    "name": "拇指",
+    "angles": [
+     0,
+     12
+    ],
+    "tipGapMm": 8.9,
+    "segGapMm": [
+     22.1,
+     8.9
+    ]
+   },
+   {
+    "name": "食指",
+    "angles": [
+     0,
+     2,
+     70
+    ],
+    "tipGapMm": 1.8,
+    "segGapMm": [
+     -0.7,
+     -0.9,
+     1.4
+    ]
+   },
+   {
+    "name": "中指",
+    "angles": [
+     0,
+     38,
+     80
+    ],
+    "tipGapMm": 3.6,
+    "segGapMm": [
+     -0.5,
+     1.3,
+     3.6
+    ]
+   },
+   {
+    "name": "無名指",
+    "angles": [
+     2,
+     22,
+     80
+    ],
+    "tipGapMm": 4.1,
+    "segGapMm": [
+     0.3,
+     1.5,
+     4.1
+    ]
+   },
+   {
+    "name": "小指",
+    "angles": [
+     0,
+     110
+    ],
+    "tipGapMm": 2.4,
+    "segGapMm": [
+     0.2,
+     2.4
+    ]
+   }
+  ],
+  "maxPenMm": 0.9
+ },
+ "rod": {
+  "digits": [
+   {
+    "name": "拇指",
+    "angles": [
+     0,
+     0
+    ],
+    "tipGapMm": 15.6,
+    "segGapMm": [
+     30.2,
+     15.6
+    ]
+   },
+   {
+    "name": "食指",
+    "angles": [
+     0,
+     2,
+     80
+    ],
+    "tipGapMm": 7.2,
+    "segGapMm": [
+     -0.5,
+     -0.1,
+     6.3
+    ]
+   },
+   {
+    "name": "中指",
+    "angles": [
+     0,
+     58,
+     80
+    ],
+    "tipGapMm": 6.7,
+    "segGapMm": [
+     -0.3,
+     1.4,
+     6.7
+    ]
+   },
+   {
+    "name": "無名指",
+    "angles": [
+     2,
+     42,
+     80
+    ],
+    "tipGapMm": 6,
+    "segGapMm": [
+     0.5,
+     1.3,
+     6
+    ]
+   },
+   {
+    "name": "小指",
+    "angles": [
+     2,
+     110
+    ],
+    "tipGapMm": 4.9,
+    "segGapMm": [
+     -0.8,
+     4.9
+    ]
+   }
+  ],
+  "maxPenMm": 0.8
+ },
+ "bottle": {
+  "digits": [
+   {
+    "name": "拇指",
+    "angles": [
+     4,
+     2
+    ],
+    "tipGapMm": 6.8,
+    "segGapMm": [
+     3.3,
+     -0.6
+    ]
+   },
+   {
+    "name": "食指",
+    "angles": [
+     0,
+     2,
+     26
+    ],
+    "tipGapMm": 1.5,
+    "segGapMm": [
+     1.3,
+     -0.3,
+     1.5
+    ]
+   },
+   {
+    "name": "中指",
+    "angles": [
+     2,
+     12,
+     60
+    ],
+    "tipGapMm": 1.2,
+    "segGapMm": [
+     0.4,
+     1.4,
+     1.2
+    ]
+   },
+   {
+    "name": "無名指",
+    "angles": [
+     4,
+     4,
+     50
+    ],
+    "tipGapMm": 1.4,
+    "segGapMm": [
+     1.1,
+     1.3,
+     1.4
+    ]
+   },
+   {
+    "name": "小指",
+    "angles": [
+     2,
+     62
+    ],
+    "tipGapMm": 1.3,
+    "segGapMm": [
+     1,
+     1.3
+    ]
+   }
+  ],
+  "maxPenMm": 0.6
+ },
+ "ball": {
+  "digits": [
+   {
+    "name": "拇指",
+    "angles": [
+     54,
+     2
+    ],
+    "tipGapMm": 1.4,
+    "segGapMm": [
+     12.4,
+     1.4
+    ]
+   },
+   {
+    "name": "食指",
+    "angles": [
+     30,
+     2,
+     2
+    ],
+    "tipGapMm": -0.2,
+    "segGapMm": [
+     3.5,
+     0.1,
+     -0.5
+    ]
+   },
+   {
+    "name": "中指",
+    "angles": [
+     4,
+     6,
+     42
+    ],
+    "tipGapMm": 1.2,
+    "segGapMm": [
+     1.2,
+     1.4,
+     1.2
+    ]
+   },
+   {
+    "name": "無名指",
+    "angles": [
+     2,
+     2,
+     10
+    ],
+    "tipGapMm": 1.3,
+    "segGapMm": [
+     0.9,
+     -0.8,
+     1.3
+    ]
+   },
+   {
+    "name": "小指",
+    "angles": [
+     16,
+     100
+    ],
+    "tipGapMm": 4.1,
+    "segGapMm": [
+     1.1,
+     2.7
+    ]
+   }
+  ],
+  "maxPenMm": 0.8
+ },
+ "boxedge": {
+  "digits": [
+   {
+    "name": "拇指",
+    "angles": [
+     8,
+     10
+    ],
+    "tipGapMm": 3.1,
+    "segGapMm": [
+     10.9,
+     3.1
+    ]
+   },
+   {
+    "name": "食指",
+    "angles": [
+     12,
+     0,
+     2
+    ],
+    "tipGapMm": -0.5,
+    "segGapMm": [
+     27.3,
+     12.1,
+     -0.5
+    ]
+   },
+   {
+    "name": "中指",
+    "angles": [
+     6,
+     2,
+     2
+    ],
+    "tipGapMm": -0.5,
+    "segGapMm": [
+     24.5,
+     8.9,
+     -0.5
+    ]
+   },
+   {
+    "name": "無名指",
+    "angles": [
+     4,
+     2,
+     2
+    ],
+    "tipGapMm": -0.2,
+    "segGapMm": [
+     25.7,
+     9.1,
+     -0.2
+    ]
+   },
+   {
+    "name": "小指",
+    "angles": [
+     16,
+     2
+    ],
+    "tipGapMm": -0.5,
+    "segGapMm": [
+     7,
+     -0.5
+    ]
+   }
+  ],
+  "maxPenMm": 0.5
+ },
+ "kettlebell_legacy80": {
+  "digits": [
+   {
+    "name": "拇指",
+    "angles": [
+     40,
+     56
+    ],
+    "tipGapMm": 41.6,
+    "segGapMm": [
+     32.3,
+     33.6
+    ]
+   },
+   {
+    "name": "食指",
+    "angles": [
+     64,
+     80,
+     56
+    ],
+    "tipGapMm": 31,
+    "segGapMm": [
+     -0.8,
+     1,
+     24.1
+    ]
+   },
+   {
+    "name": "中指",
+    "angles": [
+     64,
+     80,
+     56
+    ],
+    "tipGapMm": 32.2,
+    "segGapMm": [
+     -4,
+     -0.1,
+     25.6
+    ]
+   },
+   {
+    "name": "無名指",
+    "angles": [
+     64,
+     80,
+     56
+    ],
+    "tipGapMm": 26.3,
+    "segGapMm": [
+     -5.1,
+     -3.7,
+     22.7
+    ]
+   },
+   {
+    "name": "小指",
+    "angles": [
+     64,
+     80
+    ],
+    "tipGapMm": 18.1,
+    "segGapMm": [
+     -2,
+     8.2
+    ]
+   }
+  ],
+  "maxPenMm": 5.1
+ }
+}

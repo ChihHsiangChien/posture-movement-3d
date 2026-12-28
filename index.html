@@ -3732,6 +3732,19 @@ function fingerCurlDefault(side) {
   if (currentMode === 'StandPose') return 12;
   return 10;
 }
+// Per-digit finger pose override (AutoGrip prototype hook): when set
+// for a side, applyFingerCurl uses these explicit per-joint angles
+// (degrees, [_, MCP, PIP, DIP] per digit 0..4, thumb tilt optional)
+// instead of the single shared curl %. Null = legacy behaviour.
+// Set via window.setFingerPoseOverride('R', {angles, thumbTilt}) or
+// clear with null. The contact solver itself lives in
+// autogrip-test.html; this hook is how its output drives the real app.
+let fingerPoseOverride = { L: null, R: null };
+window.setFingerPoseOverride = (side, pose) => {
+  fingerPoseOverride[side] = pose || null;
+  const e = handMeshes[side];
+  if (e) e.lastPct = null; // force re-apply
+};
 function applyFingerCurl() {
   // Rigid per-phalanx curl: each finger bone component rotates
   // about its own joint pivot (MCP -> PIP -> DIP hierarchy) in
@@ -3749,8 +3762,10 @@ function applyFingerCurl() {
     if (!entry?.segments) continue;
     const pct = THREE.MathUtils.clamp(
       (tweaks[`fingerDeg${side}`] || 0) + fingerCurlDefault(side), 0, 100);
-    if (entry.lastPct === pct) continue;
-    entry.lastPct = pct;
+    const ov = fingerPoseOverride[side];
+    const cacheKey = ov ? `ov:${JSON.stringify(ov.angles)}:${ov.thumbTilt ?? ''}` : pct;
+    if (entry.lastPct === cacheKey) continue;
+    entry.lastPct = cacheKey;
     const pos = entry.mesh.geometry.attributes.position;
     const orig = entry.original;
     const curl = pct / 100;
@@ -3761,11 +3776,11 @@ function applyFingerCurl() {
     const mats = {};
     for (let digit = 0; digit < 5; digit++) {
       const axis = digit === 0
-        ? new THREE.Vector3(1, 0, sx * 0.55).normalize()
+        ? new THREE.Vector3(1, 0, sx * (ov?.thumbTilt ?? 0.55)).normalize()
         : new THREE.Vector3(1, 0, 0);
-      const angles = digit === 0
+      const angles = ov?.angles?.[digit] ?? (digit === 0
         ? [0, curl * 50, curl * 70, 0]        // thumb MCP / IP
-        : [0, curl * 80, curl * 100, curl * 70]; // MCP / PIP / DIP
+        : [0, curl * 80, curl * 100, curl * 70]); // MCP / PIP / DIP
       let cumulative = new THREE.Matrix4();
       for (let level = 1; level <= 3; level++) {
         const pivot = entry.segments.pivots[`${digit}:${level}`];
@@ -3778,7 +3793,7 @@ function applyFingerCurl() {
     for (let i = 0; i < pos.count; i++) {
       v.set(orig[i*3], orig[i*3+1], orig[i*3+2]);
       const seg = entry.segments.vertexSeg[i];
-      if (curl > 0 && seg.level > 0 && seg.digit >= 0)
+      if ((curl > 0 || ov) && seg.level > 0 && seg.digit >= 0)
         v.applyMatrix4(mats[`${seg.digit}:${seg.level}`]);
       pos.setXYZ(i, v.x, v.y, v.z);
     }
