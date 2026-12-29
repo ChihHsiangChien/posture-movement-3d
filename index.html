@@ -306,6 +306,20 @@
         <div><label for="gripRotZ">握持旋轉 Z°</label><input id="gripRotZ" type="number" step="5" value="0"></div>
       </div>
       <button id="gripFromCurrent" class="wide" style="margin-top:8px">以目前位置握持（道具不跳動）</button>
+      <label for="autoGripType" style="margin-top:10px">自動抓握型態</label>
+      <select id="autoGripType">
+        <option value="auto">自動（壺鈴／椅子：包覆握，箱子：勾握）</option>
+        <option value="wrap">包覆握（拇指對掌包覆把手）</option>
+        <option value="hook">勾握（四指勾住邊緣，拇指不包覆）</option>
+        <option value="cyl">直握（直立圓柱，彎曲較淺）</option>
+        <option value="sphere">球形握（圓形物體，指尖張開包覆）</option>
+      </select>
+      <div class="grid">
+        <button id="autoGripRun">自動抓握</button>
+        <button id="autoGripClear">清除自動抓握</button>
+      </div>
+      <div id="autoGripStatus" class="note"></div>
+      <p class="note">先把上方「握持」設為附著左手／右手／雙手，再按自動抓握：程式會依道具當下的位置與形狀，逐指彎曲到指骨貼近道具表面為止，不必再手填手指彎曲角度。自訂動作會把抓握結果逐關鍵姿勢記錄；拖動手指彎曲滑桿會清除該手的自動抓握。</p>
       <p class="note">握持狀態逐關鍵點記錄：例如起始未握持（壺鈴放地面）、中間改附著右手（拾取瞬間切換）、結束維持握持。附著後道具位置與旋轉跟隨手骨骼，調整手臂姿勢時重物永遠在手上。內建五組動作則是參數化同步：手目標位置與道具軌跡由同一組動作參數計算，所以手與重物一起移動。</p>
       <div class="grid" style="margin-top:8px">
         <button id="propDuplicate">複製選中道具</button>
@@ -792,6 +806,16 @@ function classifyHandSegments(handMesh, side) {
   // vertices, which stretched triangles into blade artifacts.
   // Hand-local frame: -Z distal (fingertips z=-0.171), +Y palmar,
   // X mediolateral (thumb at sx*x > 0.034, sx = +1 R / -1 L).
+  //
+  // 2026-12-29 rework: levels are assigned by per-digit ordering
+  // (proximal -> distal along the ray) instead of absolute z bands.
+  // The z bands merged the pinky middle phalanx into the proximal
+  // level (short rays never reach the level-2 band) and left the
+  // first metacarpal in the static palm, so the thumb had no CMC
+  // joint and its flexion arc started at the MCP joint, leaving
+  // the thumb tip 7-16 mm short of cylindrical grips. Now the
+  // thumb metacarpal is its own level-1 segment rotating at the
+  // CMC joint (trapezium), with a composite opposition axis.
   const sx = side === 'R' ? 1 : -1;
   const pos = handMesh.geometry.attributes.position;
   const idx = handMesh.geometry.index?.array || [];
@@ -811,10 +835,10 @@ function classifyHandSegments(handMesh, side) {
       for (const w of adj[v]) if (compOf[w] < 0) { compOf[w] = id; stack.push(w); }
     }
     const ctr = new THREE.Vector3();
-    let zMax = -Infinity;
+    let zMax = -Infinity, zMin = Infinity;
     for (const v of verts) {
       ctr.x += pos.getX(v); ctr.y += pos.getY(v); ctr.z += pos.getZ(v);
-      zMax = Math.max(zMax, pos.getZ(v));
+      zMax = Math.max(zMax, pos.getZ(v)); zMin = Math.min(zMin, pos.getZ(v));
     }
     ctr.divideScalar(verts.length);
     // Joint pivot = centroid of the proximal slice of the bone.
@@ -823,40 +847,87 @@ function classifyHandSegments(handMesh, side) {
       pivot.x += pos.getX(v); pivot.y += pos.getY(v); pivot.z += pos.getZ(v); pn++;
     }
     if (pn) pivot.divideScalar(pn);
-    comps.push({ verts, ctr, pivot, digit: -1, level: 0 });
+    comps.push({ verts, ctr, pivot, zMin, zMax, digit: -1, level: 0 });
   }
   const digitOf = u => u > 0.034 ? 0 : u > 0.008 ? 1 : u > -0.008 ? 2 : u > -0.03 ? 3 : 4;
-  for (const c of comps) {
-    if (c.verts.length < 30) continue; // fragment: assigned below
-    const u = sx * c.ctr.x;
-    c.digit = digitOf(u);
-    if (c.ctr.z > -0.062) c.level = 0;                    // carpals/metacarpals
-    else if (c.digit === 0) c.level = c.ctr.z > -0.085 ? 1 : 2; // thumb prox/distal
-    else c.level = c.ctr.z > -0.12 ? 1 : c.ctr.z > -0.148 ? 2 : 3;
-    if (c.level === 0) c.digit = -1;
-  }
-  // Fragments rigidly follow the nearest real bone component.
   const bones = comps.filter(c => c.verts.length >= 30);
+  for (const c of bones) c.digitCand = digitOf(sx * c.ctr.x);
+  // Fingers: phalanx candidates sit distal to the metacarpals
+  // (ctr.z <= -0.062); order them proximal -> distal along the ray.
+  for (let d = 1; d <= 4; d++) {
+    bones.filter(c => c.digitCand === d && c.ctr.z <= -0.062)
+      .sort((a, b) => b.ctr.z - a.ctr.z)
+      .forEach((c, i) => { if (i < 3) { c.digit = d; c.level = i + 1; } });
+  }
+  // Thumb: the two phalanges become levels 2/3; the first
+  // metacarpal (the one elongated bone on the thumb ray proximal
+  // to the phalanges, z extent >= 30 mm; carpals are compact)
+  // becomes level 1, rotating at the CMC joint.
+  const tcand = bones.filter(c => c.digitCand === 0);
+  tcand.filter(c => c.ctr.z <= -0.062)
+    .sort((a, b) => b.ctr.z - a.ctr.z)
+    .forEach((c, i) => { if (i < 2) { c.digit = 0; c.level = i + 2; } });
+  const tmeta = tcand
+    .filter(c => c.ctr.z > -0.062 && c.zMax - c.zMin >= 0.03)
+    .sort((a, b) => (b.zMax - b.zMin) - (a.zMax - a.zMin))[0];
+  if (tmeta) { tmeta.digit = 0; tmeta.level = 1; }
+  // Fragments (and any unexpected unassigned bone) rigidly follow
+  // the nearest assigned bone when they lie within that bone's own
+  // extent plus a small margin (distal tuft / nail fragments sit
+  // ~12 mm from their phalanx centroid, sesamoids hug the MCP
+  // joints); palm fragments farther away stay with the palm.
+  const assigned = bones.filter(c => c.digit >= 0);
+  for (const b of assigned) {
+    b.span = 0;
+    for (const v of b.verts) {
+      const p = new THREE.Vector3(pos.getX(v), pos.getY(v), pos.getZ(v));
+      b.span = Math.max(b.span, p.distanceTo(b.ctr));
+    }
+  }
   for (const c of comps) {
-    if (c.verts.length >= 30) continue;
+    if (c.digit >= 0) continue;
     let best = null, bd = Infinity;
-    for (const b of bones) {
-      const d = c.ctr.distanceToSquared(b.ctr);
+    for (const b of assigned) {
+      const d = c.ctr.distanceTo(b.ctr) - b.span;
       if (d < bd) { bd = d; best = b; }
     }
-    if (best) { c.digit = best.digit; c.level = best.level; }
+    if (best && bd < 0.004) { c.digit = best.digit; c.level = best.level; }
   }
-  // Per-digit joint pivots from the classified phalanges.
+  // Per-digit joint pivots from the classified phalanges. For the
+  // thumb, the level-1 pivot is the metacarpal base slice centroid,
+  // i.e. the CMC joint location at the trapezium.
   const pivots = {};
   for (const c of bones) {
     if (c.level === 0) continue;
     const key = `${c.digit}:${c.level}`;
     if (!pivots[key]) pivots[key] = c.pivot;
   }
+  // CMC opposition axis: rotating the metacarpal about this axis
+  // moves the thumb tip palmarward and toward the midline, with an
+  // axial (pronation) component along the metacarpal itself. The
+  // axis is derived from the actual CMC->MCP direction so the tip
+  // velocity has a positive component along the desired direction.
+  let cmcAxis = null;
+  if (pivots['0:1'] && pivots['0:2']) {
+    const dir = pivots['0:2'].clone().sub(pivots['0:1']).normalize();
+    // Desired tip travel is midline-dominant with a modest palmar
+    // component: an offline grid search over axis parameters showed
+    // a palmar-dominant axis caps the thumb tip ~7 mm short of a
+    // cross-palm bar, while this direction lets the CMC swing alone
+    // carry the tip onto the bar surface.
+    const desired = new THREE.Vector3(-sx * 0.92, 0.28, -0.28).normalize();
+    const ax = new THREE.Vector3().crossVectors(dir, desired).addScaledVector(dir, 0.25);
+    if (ax.lengthSq() > 1e-6) {
+      ax.normalize();
+      const vel = new THREE.Vector3().crossVectors(ax, dir);
+      if (vel.dot(desired) < 0) ax.negate();
+      cmcAxis = ax;
+    }
+  }
   const vertexSeg = new Array(pos.count);
   for (const c of comps)
     for (const v of c.verts) vertexSeg[v] = { digit: c.digit, level: c.level };
-  return { vertexSeg, pivots,
+  return { vertexSeg, pivots, comps, cmcAxis,
     componentCount: comps.length, boneCount: bones.length };
 }
 const _q = new THREE.Quaternion(), _axisX = new THREE.Vector3(1, 0, 0);
@@ -3732,10 +3803,12 @@ function fingerCurlDefault(side) {
   if (currentMode === 'StandPose') return 12;
   return 10;
 }
-// Per-digit finger pose override (AutoGrip prototype hook): when set
+// Per-digit finger pose override (AutoGrip hook): when set
 // for a side, applyFingerCurl uses these explicit per-joint angles
-// (degrees, [_, MCP, PIP, DIP] per digit 0..4, thumb tilt optional)
-// instead of the single shared curl %. Null = legacy behaviour.
+// (degrees, [_, L1, L2, L3] per digit 0..4; for the thumb L1 is the
+// CMC opposition rotation of the first metacarpal, L2/L3 are MCP/IP;
+// thumb tilt optional) instead of the single shared curl %.
+// Null = legacy behaviour.
 // Set via window.setFingerPoseOverride('R', {angles, thumbTilt}) or
 // clear with null. The contact solver itself lives in
 // autogrip-test.html; this hook is how its output drives the real app.
@@ -3775,15 +3848,20 @@ function applyFingerCurl() {
     // Thumb flexion plane is tilted toward opposition.
     const mats = {};
     for (let digit = 0; digit < 5; digit++) {
-      const axis = digit === 0
+      const flexAxis = digit === 0
         ? new THREE.Vector3(1, 0, sx * (ov?.thumbTilt ?? 0.55)).normalize()
         : new THREE.Vector3(1, 0, 0);
       const angles = ov?.angles?.[digit] ?? (digit === 0
-        ? [0, curl * 50, curl * 70, 0]        // thumb MCP / IP
+        ? [0, curl * 20, curl * 50, curl * 70]   // thumb CMC opposition / MCP / IP
         : [0, curl * 80, curl * 100, curl * 70]); // MCP / PIP / DIP
       let cumulative = new THREE.Matrix4();
       for (let level = 1; level <= 3; level++) {
         const pivot = entry.segments.pivots[`${digit}:${level}`];
+        // Thumb level 1 is the first metacarpal rotating at the CMC
+        // joint about the composite opposition axis; the phalanges
+        // use the tilted flexion axis.
+        const axis = (digit === 0 && level === 1 && entry.segments.cmcAxis)
+          ? entry.segments.cmcAxis : flexAxis;
         if (pivot && angles[level])
           cumulative = cumulative.clone().multiply(rotAbout(pivot, axis, angles[level]));
         mats[`${digit}:${level}`] = cumulative;
@@ -3802,6 +3880,511 @@ function applyFingerCurl() {
     entry.mesh.geometry.computeBoundingSphere();
   }
 }
+// =====================================================================
+// AutoGrip integration (2026-12-29): contact-driven per-digit finger
+// solver, ported from autogrip-test.html and driven by real prop
+// geometry. The user attaches a prop to a hand (gripMode), picks a
+// grip type and presses 自動抓握; the solver flexes each joint in
+// 2-degree steps until that phalanx capsule reaches the prop surface
+// (1.5 mm target gap), so grips follow the prop's actual size and
+// position instead of a fixed curl %. Results are applied through
+// the same per-digit override as the prototype hook and recorded
+// per keyframe in custom actions (pose.fingerGrip).
+// =====================================================================
+const AG_GAP = 0.0015, AG_PEN_TOL = 0.001, AG_STEP = 2;
+const AG_LIMITS = d => d === 0 ? [0, 45, 55, 80] : [0, 100, 110, 80];
+const AG_DIGIT_NAMES = ['拇指', '食指', '中指', '無名指', '小指'];
+const AG_TYPE_LABELS = { wrap: '包覆握', hook: '勾握', cyl: '直握', sphere: '球形握' };
+const AG_TYPE_SCALE = { wrap: 1, hook: 1, cyl: 0.85, sphere: 0.7 };
+let autoGripState = { L: null, R: null }; // side -> {pose, gripType, propId, metrics}
+let autoGripSaved = {};
+try { autoGripSaved = JSON.parse(localStorage.getItem('postureAutoGripV1') || '{}'); }
+catch (e) { autoGripSaved = {}; }
+function persistAutoGripSaved() {
+  try { localStorage.setItem('postureAutoGripV1', JSON.stringify(autoGripSaved)); } catch (e) {}
+}
+function agRotAbout(pivot, axis, deg) {
+  return new THREE.Matrix4().makeTranslation(pivot.x, pivot.y, pivot.z)
+    .multiply(new THREE.Matrix4().makeRotationAxis(axis, THREE.MathUtils.degToRad(deg)))
+    .multiply(new THREE.Matrix4().makeTranslation(-pivot.x, -pivot.y, -pivot.z));
+}
+function agBuildHand(side) {
+  const entry = handMeshes[side];
+  if (!entry?.segments) return null;
+  // IMPORTANT: read the REST vertex positions (entry.original),
+  // not the live geometry: the mesh is deformed every frame by the
+  // current finger curl, and the solver works in rest-pose space.
+  const segments = entry.segments, rest = entry.original;
+  const pos = { getX: i => rest[i * 3], getY: i => rest[i * 3 + 1], getZ: i => rest[i * 3 + 2] };
+  const digits = [];
+  for (let d = 0; d < 5; d++) {
+    const pivots = [], radii = [];
+    let maxLevel = 0;
+    for (let lv = 1; lv <= 3; lv++) if (segments.pivots[`${d}:${lv}`]) maxLevel = lv;
+    let tip = null, tipD = -Infinity;
+    for (let lv = 1; lv <= maxLevel; lv++) {
+      pivots[lv] = segments.pivots[`${d}:${lv}`];
+      const compsLv = segments.comps.filter(c => c.digit === d && c.level === lv && c.verts.length >= 30);
+      const ctr = new THREE.Vector3(); let n = 0;
+      for (const c of compsLv) { ctr.addScaledVector(c.ctr, c.verts.length); n += c.verts.length; }
+      if (n) ctr.divideScalar(n);
+      const axis = ctr.clone().sub(pivots[lv]).normalize();
+      let s = 0, cnt = 0; const v = new THREE.Vector3();
+      for (const c of compsLv) for (const vi of c.verts) {
+        v.set(pos.getX(vi), pos.getY(vi), pos.getZ(vi)).sub(pivots[lv]);
+        s += v.clone().addScaledVector(axis, -v.dot(axis)).length(); cnt++;
+      }
+      radii[lv] = cnt ? THREE.MathUtils.clamp(s / cnt * 1.02, 0.003, 0.0085) : 0.005;
+      // Fingertip = farthest vertex of any component at the top
+      // level (distal tuft fragments included).
+      if (lv === maxLevel) for (const c of segments.comps) {
+        if (c.digit !== d || c.level !== lv) continue;
+        for (const vi of c.verts) {
+          const dd = (pos.getX(vi) - pivots[lv].x) ** 2 + (pos.getY(vi) - pivots[lv].y) ** 2
+            + (pos.getZ(vi) - pivots[lv].z) ** 2;
+          if (dd > tipD) { tipD = dd; tip = new THREE.Vector3(pos.getX(vi), pos.getY(vi), pos.getZ(vi)); }
+        }
+      }
+    }
+    digits.push({ pivots, radii, tip, maxLevel });
+  }
+  return { side, segments, digits };
+}
+function agDigitMats(H, d, angles, thumbTilt) {
+  const sx = H.side === 'R' ? 1 : -1;
+  const flexAxis = d === 0
+    ? new THREE.Vector3(1, 0, sx * thumbTilt).normalize()
+    : new THREE.Vector3(1, 0, 0);
+  const mats = [new THREE.Matrix4()];
+  let cum = new THREE.Matrix4();
+  for (let lv = 1; lv <= 3; lv++) {
+    const pivot = H.digits[d].pivots[lv];
+    const axis = (d === 0 && lv === 1 && H.segments.cmcAxis) ? H.segments.cmcAxis : flexAxis;
+    if (pivot && angles[lv]) cum = cum.clone().multiply(agRotAbout(pivot, axis, angles[lv]));
+    mats[lv] = cum;
+  }
+  return mats;
+}
+function agDigitChain(H, d, angles, thumbTilt) {
+  const D = H.digits[d], mats = agDigitMats(H, d, angles, thumbTilt);
+  const J = [D.pivots[1].clone()];
+  for (let lv = 2; lv <= D.maxLevel; lv++)
+    J[lv - 1] = D.pivots[lv].clone().applyMatrix4(mats[lv - 1]);
+  J[D.maxLevel] = D.tip.clone().applyMatrix4(mats[D.maxLevel]);
+  const segs = [];
+  for (let lv = 1; lv <= D.maxLevel; lv++)
+    segs.push({ level: lv, a: J[lv - 1], b: J[lv], r: D.radii[lv] || 0.005 });
+  return { joints: J, segs, tip: J[D.maxLevel] };
+}
+function agSdCylinder(p, c, u, R, halfLen) {
+  const d = p.clone().sub(c);
+  const x = d.dot(u);
+  const y = d.addScaledVector(u, -x).length();
+  const qx = Math.abs(x) - halfLen, qy = y - R;
+  return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0);
+}
+function agSdBoxLocal(q, h) {
+  const qx = Math.abs(q.x) - h.x, qy = Math.abs(q.y) - h.y, qz = Math.abs(q.z) - h.z;
+  return Math.hypot(Math.max(qx, 0), Math.max(qy, 0), Math.max(qz, 0))
+    + Math.min(Math.max(qx, Math.max(qy, qz)), 0);
+}
+function agSegMinSdf(seg, sdf, n = 12) {
+  let m = Infinity; const p = new THREE.Vector3();
+  for (let i = 0; i <= n; i++) { p.lerpVectors(seg.a, seg.b, i / n); m = Math.min(m, sdf(p)); }
+  return m;
+}
+const agSegGap = (seg, sdf) => agSegMinSdf(seg, sdf) - seg.r;
+const agSegPen = (seg, sdf) => Math.max(0, -agSegGap(seg, sdf));
+// Penetration is judged relative to the rest pose: a hand placed
+// by the app's own modes may already overlap the target slightly
+// (straight fingers reach past a box face the curled fingers wrap),
+// and joint angles cannot go below zero to undo that. Only NEW
+// penetration beyond the per-segment rest overlap counts.
+function agRestPen(H, d, sdf) {
+  const zero = [0, 0, 0, 0];
+  const rp = [0, 0, 0, 0];
+  for (const seg of agDigitChain(H, d, zero, 0.55).segs) rp[seg.level] = agSegPen(seg, sdf);
+  return rp;
+}
+function agPenExcess(H, d, angles, thumbTilt, sdf, restPen) {
+  return Math.max(...agDigitChain(H, d, angles, thumbTilt).segs
+    .map(sg => Math.max(0, agSegPen(sg, sdf) - (restPen[sg.level] || 0))));
+}
+function agRelieve(H, d, angles, thumbTilt, sdf, restPen) {
+  const D = H.digits[d];
+  const rp = restPen || agRestPen(H, d, sdf);
+  const penOf = a => agPenExcess(H, d, a, thumbTilt, sdf, rp);
+  for (let it = 0; it < 240 && penOf(angles) > AG_PEN_TOL; it++) {
+    let done = false;
+    for (let lv = D.maxLevel; lv >= 1 && !done; lv--) {
+      if (angles[lv] <= 0) continue;
+      const trial = angles.slice(); trial[lv] -= 1;
+      if (penOf(trial) < penOf(angles)) { angles[lv] = trial[lv]; done = true; }
+    }
+    if (!done) break;
+  }
+  return angles;
+}
+function agSolveDigit(H, d, sdf, thumbTilt, limitScale = 1, start = null) {
+  const D = H.digits[d], lim = AG_LIMITS(d);
+  const angles = start ? start.slice() : [0, 0, 0, 0];
+  const restPen = agRestPen(H, d, sdf);
+  const penOf = a => agPenExcess(H, d, a, thumbTilt, sdf, restPen);
+  const tipGapOf = a => sdf(agDigitChain(H, d, a, thumbTilt).tip) - (D.radii[D.maxLevel] || 0.005);
+  // Already touching at rest: leave the digit alone. A tip deep
+  // INSIDE the target (negative gap) is not contact: in-place
+  // hands start where the app's curled pose put them, and the
+  // straight-rest tip can poke through the far side; distal
+  // curling is what brings it back around the surface.
+  const tg0 = tipGapOf(angles);
+  if (!start && tg0 <= AG_GAP && tg0 >= -0.002) return angles;
+  let bestA = angles.slice();
+  let bestScore = Math.abs(tg0) + penOf(angles) * 100;
+  for (let lv = 1; lv <= D.maxLevel; lv++) {
+    const limLv = lim[lv] * limitScale;
+    let prevSegGap = agSegGap(agDigitChain(H, d, angles, thumbTilt).segs.find(s => s.level === lv), sdf);
+    let prevTip = tipGapOf(angles);
+    const basePen = penOf(angles);
+    // Roll-around slack: a proximal segment that starts in full
+    // contact can only wrap by rolling on the surface, which the
+    // capsule model reads as up to ~2 mm of extra overlap.
+    const penSlack = (lv === 1 && prevSegGap <= AG_GAP && prevTip > 0.01) ? 0.002 : 0.0008;
+    let stall = 0;
+    while (angles[lv] + AG_STEP <= limLv) {
+      const trial = angles.slice(); trial[lv] += AG_STEP;
+      const { segs } = agDigitChain(H, d, trial, thumbTilt);
+      if (penOf(trial) > basePen + penSlack) break;
+      const my = segs.find(s => s.level === lv);
+      const g = agSegGap(my, sdf), tg = tipGapOf(trial);
+      const progress = (prevSegGap - g) + (prevTip - tg);
+      angles[lv] = trial[lv];
+      prevSegGap = g; prevTip = tg;
+      if (Math.abs(tg) <= AG_GAP) break;
+      if (g <= AG_GAP && tg >= -0.002) break;
+      const stallLimit = (prevSegGap > 0.005 && tg > 0.005) ? 12 : 5;
+      if (progress < 0.00005) { if (++stall >= stallLimit) break; } else stall = 0;
+    }
+    const sc = Math.abs(tipGapOf(angles)) + penOf(angles) * 100;
+    if (sc < bestScore) { bestScore = sc; bestA = angles.slice(); }
+  }
+  const relieved = agRelieve(H, d, angles, thumbTilt, sdf, restPen);
+  const scoreOf = a => Math.abs(tipGapOf(a)) + penOf(a) * 100;
+  return scoreOf(relieved) <= scoreOf(bestA)
+    ? relieved : agRelieve(H, d, bestA, thumbTilt, sdf, restPen);
+}
+function agSolveGrip(H, sdf, gripType) {
+  const scale = AG_TYPE_SCALE[gripType] ?? 1;
+  const pose = { angles: [], thumbTilt: 0.55, preBendDeg: 0 };
+  // Thumb: opposition search over flexion-axis tilts (wrap types),
+  // or a relieved rest pose for the hook grip.
+  if (gripType === 'hook') {
+    pose.angles[0] = agRelieve(H, 0, [0, 0, 6, 8], pose.thumbTilt, sdf, agRestPen(H, 0, sdf));
+  } else {
+    let best = null;
+    const rp0 = agRestPen(H, 0, sdf);
+    for (const tilt of [0.55, 0.8, 1.05, 1.3]) {
+      const a = agSolveDigit(H, 0, sdf, tilt, scale);
+      const ch = agDigitChain(H, 0, a, tilt);
+      const pen = agPenExcess(H, 0, a, tilt, sdf, rp0);
+      const tipGap = sdf(ch.tip) - (H.digits[0].radii[H.digits[0].maxLevel] || 0.005);
+      const score = Math.abs(tipGap) + pen * 100;
+      if (!best || score < best.score) best = { tilt, angles: a, score };
+    }
+    pose.thumbTilt = best.tilt; pose.angles[0] = best.angles;
+  }
+  // Coordination layer: solve each finger once, take the median
+  // MCP angle as a shared pre-bend (scaled by the target's size
+  // through the solve itself), then re-solve every finger starting
+  // from that pre-bend so the four fingers flex in rhythm.
+  const first = {};
+  const lv1s = [];
+  for (let d = 1; d < 5; d++) { first[d] = agSolveDigit(H, d, sdf, pose.thumbTilt, scale); lv1s.push(first[d][1]); }
+  const sorted = [...lv1s].sort((a, b) => a - b);
+  const preBend = (sorted[1] + sorted[2]) / 2;
+  pose.preBendDeg = Math.round(preBend);
+  const restPens = {};
+  for (let d = 1; d < 5; d++) restPens[d] = agRestPen(H, d, sdf);
+  const penOf = (d, a) => agPenExcess(H, d, a, pose.thumbTilt, sdf, restPens[d]);
+  for (let d = 1; d < 5; d++) {
+    const start = [0, Math.min(preBend, AG_LIMITS(d)[1] * scale), 0, 0];
+    pose.angles[d] = penOf(d, start) > penOf(d, first[d]) + 0.0008
+      ? first[d] : agSolveDigit(H, d, sdf, pose.thumbTilt, scale, start);
+  }
+  return pose;
+}
+function agMeasure(H, pose, sdf) {
+  const out = { digits: [], maxPenMm: 0, restPenMm: 0 };
+  for (let d = 0; d < 5; d++) {
+    const ch = agDigitChain(H, d, pose.angles[d], pose.thumbTilt);
+    const rp = agRestPen(H, d, sdf);
+    out.restPenMm = Math.max(out.restPenMm, Math.max(...rp) * 1000);
+    const pen = agPenExcess(H, d, pose.angles[d], pose.thumbTilt, sdf, rp);
+    out.maxPenMm = Math.max(out.maxPenMm, pen * 1000);
+    out.digits.push({ name: AG_DIGIT_NAMES[d],
+      angles: pose.angles[d].slice(1, H.digits[d].maxLevel + 1).map(Math.round),
+      tipGapMm: Math.round((sdf(ch.tip) - (H.digits[d].radii[H.digits[d].maxLevel] || 0.005)) * 10000) / 10 });
+  }
+  out.maxPenMm = Math.round(out.maxPenMm * 10) / 10;
+  out.restPenMm = Math.round(out.restPenMm * 10) / 10;
+  return out;
+}
+function agPcaAxis(pts, cen) {
+  let xx = 0, xy = 0, xz = 0, yy = 0, yz = 0, zz = 0;
+  for (const p of pts) {
+    const dx = p.x - cen.x, dy = p.y - cen.y, dz = p.z - cen.z;
+    xx += dx * dx; xy += dx * dy; xz += dx * dz; yy += dy * dy; yz += dy * dz; zz += dz * dz;
+  }
+  const A = [[xx, xy, xz], [xy, yy, yz], [xz, yz, zz]];
+  const v = new THREE.Vector3(1, 0.3, 0.2).normalize();
+  for (let i = 0; i < 60; i++) {
+    const w = new THREE.Vector3(
+      A[0][0] * v.x + A[0][1] * v.y + A[0][2] * v.z,
+      A[1][0] * v.x + A[1][1] * v.y + A[1][2] * v.z,
+      A[2][0] * v.x + A[2][1] * v.y + A[2][2] * v.z);
+    if (w.lengthSq() < 1e-12) break;
+    v.copy(w.normalize());
+  }
+  return v;
+}
+// Prop geometry -> grip target in hand-mesh local space. The hand
+// solver works on the rest-pose finger geometry, so the prop's
+// current world shape is re-expressed in the hand mesh frame.
+function agTargetFor(desc, side) {
+  const node = propNodeForDescriptor(desc);
+  const entry = handMeshes[side];
+  if (!node || !entry?.mesh || !model) return null;
+  model.updateMatrixWorld(true);
+  const handMesh = entry.mesh;
+  const invNode = node.matrixWorld.clone().invert();
+  const pts = [];
+  node.traverse(o => {
+    if (!o.isMesh) return;
+    const g = o.geometry, p = g?.attributes?.position;
+    if (!p) return;
+    const mats = Array.isArray(o.material) ? o.material : [o.material];
+    const groups = g.groups?.length ? g.groups : [{ start: 0, count: p.count, materialIndex: 0 }];
+    for (const gr of groups) {
+      const matName = mats[gr.materialIndex]?.name || '';
+      const end = Math.min(p.count, gr.start + gr.count);
+      for (let i = gr.start; i < end; i += 2) {
+        const world = new THREE.Vector3().fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld);
+        pts.push({ world, local: world.clone().applyMatrix4(invNode), matName });
+      }
+    }
+  });
+  if (!pts.length) return null;
+  const toHL = wp => handMesh.worldToLocal(wp.clone());
+  const dirHL = wd => wd.clone().transformDirection(
+    new THREE.Matrix4().copy(handMesh.matrixWorld).invert());
+  const fitTube = (ptsW, label) => {
+    // Least-squares tube fit: the part's surface points lie ~R from
+    // the bar's centre line. PCA gives the line direction; a small
+    // grid search over the line's offset (in the plane perpendicular
+    // to it) and R minimises (distance - R)^2 on the central section
+    // (the handle arc curves away at the ends, so the ends only set
+    // the length, not the fit).
+    const cen = ptsW.reduce((a, p) => a.add(p), new THREE.Vector3()).divideScalar(ptsW.length);
+    const axisW = agPcaAxis(ptsW, cen);
+    const u = (Math.abs(axisW.y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0))
+      .cross(axisW).normalize();
+    const v = new THREE.Vector3().crossVectors(axisW, u).normalize();
+    const rel = ptsW.map(p => {
+      const d = p.clone().sub(cen);
+      return { t: d.dot(axisW), a: d.dot(u), b: d.dot(v) };
+    });
+    const central = rel.filter(r => Math.abs(r.t) < 0.035);
+    const use = central.length >= 12 ? central : rel;
+    let best = null;
+    for (let da = -0.03; da <= 0.0301; da += 0.004)
+      for (let db = -0.03; db <= 0.0301; db += 0.004)
+        for (let R = 0.010; R <= 0.0241; R += 0.002) {
+          let sc = 0;
+          for (const r of use) { const dd = Math.hypot(r.a - da, r.b - db) - R; sc += dd * dd; }
+          if (!best || sc < best.s) best = { da, db, R, s: sc };
+        }
+    const centerW = cen.clone().addScaledVector(u, best.da).addScaledVector(v, best.db);
+    const ts = rel.map(r => r.t);
+    const halfLen = Math.min(0.055, Math.max(0.02, (Math.max(...ts) - Math.min(...ts)) / 2 * 0.95));
+    return { kind: 'cyl', center: toHL(centerW), axis: dirHL(axisW), R: best.R, halfLen, label };
+  };
+  if (desc.type === 'kettlebell' || desc.type === 'chair') {
+    let cand = desc.type === 'kettlebell'
+      ? pts.filter(pt => pt.matName === 'Cavity_Dark')
+      : pts.filter(pt => pt.local.y > 0.88);
+    if (desc.type === 'kettlebell' && cand.length >= 10) {
+      // The handle is a closed loop; only its top arc is the bar.
+      const ys = cand.map(p => p.local.y).sort((a, b) => a - b);
+      cand = cand.filter(p => p.local.y >= ys[Math.floor(ys.length * 0.6)]);
+    }
+    if (cand.length < 20) cand = pts.filter(pt => pt.local.y > 0.10);
+    if (cand.length < 10) return null;
+    // Fit the bar section this hand actually grips: the handle is
+    // a curved arc and the two hands hold different sections, so a
+    // single straight cylinder through the whole arc misses the
+    // bar at the hand by centimetres. Restrict the fit to points
+    // near the palm and fit a local tangent cylinder there.
+    const palmW = handMesh.localToWorld(new THREE.Vector3(0, 0.03, -0.08));
+    const near = cand.filter(p => p.world.distanceTo(palmW) < 0.085);
+    if (near.length >= 12) cand = near;
+    return fitTube(cand.map(p => p.world),
+      desc.type === 'kettlebell' ? '壺鈴把手' : '椅子椅背橫桿');
+  }
+  if (desc.type === 'box') {
+    // Grip surfaces on the hand's side: the side face slab (fingers
+    // press and slide on the face) plus the vertical frame bar at
+    // the side (fingers hook it). Load_Box_Edge is the frame trim;
+    // its side bars are the parts with |x| near the side face.
+    const edge = pts.filter(pt => pt.matName === 'Load_Box_Edge' && Math.abs(pt.local.x) > 0.15);
+    let bar = null, sideSign = 1;
+    if (edge.length >= 20) {
+      const groups = [edge.filter(p => p.local.x >= 0), edge.filter(p => p.local.x < 0)]
+        .filter(g => g.length >= 10);
+      let bestG = null, bestD = Infinity;
+      for (const g of groups) {
+        const c = g.reduce((a, p) => a.add(p.world.clone()), new THREE.Vector3()).divideScalar(g.length);
+        const d = toHL(c).length();
+        if (d < bestD) { bestD = d; bestG = g; }
+      }
+      if (bestG) {
+        sideSign = bestG[0].local.x >= 0 ? 1 : -1;
+        bar = fitTube(bestG.map(p => p.world), '箱子側把手');
+      }
+    }
+    let candB = pts.filter(pt => pt.matName === 'Load_Box_Yellow');
+    if (candB.length < 10) candB = pts;
+    const bb = new THREE.Box3();
+    for (const p of candB) bb.expandByPoint(p.local);
+    const centerL = bb.getCenter(new THREE.Vector3());
+    const halfL = bb.getSize(new THREE.Vector3()).multiplyScalar(0.5);
+    const centerW = node.localToWorld(centerL.clone());
+    const nodeQ = node.getWorldQuaternion(new THREE.Quaternion());
+    const handQ = handMesh.getWorldQuaternion(new THREE.Quaternion());
+    const scaleW = node.getWorldScale(new THREE.Vector3());
+    return { kind: 'boxside', center: toHL(centerW),
+      quat: handQ.invert().multiply(nodeQ),
+      half: new THREE.Vector3(halfL.x * scaleW.x, halfL.y * scaleW.y, halfL.z * scaleW.z),
+      sideSign, bar, label: bar ? '箱子側把手' : '箱子側面' };
+  }
+  // Box: oriented bounding box of the body primitive.
+  let cand = pts.filter(pt => pt.matName === 'Load_Box_Yellow');
+  if (cand.length < 10) cand = pts;
+  const bb = new THREE.Box3();
+  for (const p of cand) bb.expandByPoint(p.local);
+  const centerL = bb.getCenter(new THREE.Vector3());
+  const halfL = bb.getSize(new THREE.Vector3()).multiplyScalar(0.5);
+  // Generic boxes without side handles: hook the top rim slab
+  // rather than the whole solid volume.
+  centerL.y = bb.max.y - 0.012; halfL.y = 0.012;
+  const centerW = node.localToWorld(centerL.clone());
+  const nodeQ = node.getWorldQuaternion(new THREE.Quaternion());
+  const handQ = handMesh.getWorldQuaternion(new THREE.Quaternion());
+  const scaleW = node.getWorldScale(new THREE.Vector3());
+  return { kind: 'box', center: toHL(centerW),
+    quat: handQ.invert().multiply(nodeQ),
+    half: new THREE.Vector3(halfL.x * scaleW.x, halfL.y * scaleW.y, halfL.z * scaleW.z),
+    label: '箱子本體' };
+}
+function agSdfFor(target) {
+  if (target.kind === 'cyl')
+    return p => agSdCylinder(p, target.center, target.axis, target.R, target.halfLen);
+  if (target.kind === 'boxside') {
+    const qi = target.quat.clone().invert();
+    const slabC = new THREE.Vector3(target.sideSign * (target.half.x + 0.003), 0, 0);
+    const slabH = new THREE.Vector3(0.006, target.half.y * 0.98, target.half.z * 0.98);
+    const slab = p => agSdBoxLocal(
+      p.clone().sub(target.center).applyQuaternion(qi).sub(slabC), slabH);
+    if (!target.bar) return slab;
+    const barSdf = p => agSdCylinder(p, target.bar.center, target.bar.axis, target.bar.R, target.bar.halfLen);
+    return p => Math.min(slab(p), barSdf(p));
+  }
+  const qi = target.quat.clone().invert();
+  return p => agSdBoxLocal(p.clone().sub(target.center).applyQuaternion(qi), target.half);
+}
+function agApplySide(side) {
+  window.setFingerPoseOverride(side, autoGripState[side]?.pose || null);
+}
+function updateAutoGripStatus() {
+  const el = document.getElementById('autoGripStatus');
+  if (!el) return;
+  const parts = [];
+  for (const side of ['L', 'R']) {
+    const st = autoGripState[side];
+    if (!st?.metrics) continue;
+    parts.push(`${side === 'L' ? '左' : '右'}手（${AG_TYPE_LABELS[st.gripType] || st.gripType}）：` +
+      `指尖間隙 ${st.metrics.digits.map(d => d.tipGapMm).join('／')} mm、最大穿入 ${st.metrics.maxPenMm} mm`);
+  }
+  el.textContent = parts.length ? `自動抓握結果：${parts.join('；')}` : '';
+}
+function saveAutoGripForCurrent(desc, sides) {
+  const key = `${propContext === 'custom' ? 'custom' : currentMode}|${desc.id}`;
+  for (const side of sides)
+    if (autoGripState[side]) autoGripSaved[key + '|' + side] = autoGripState[side];
+}
+function restoreAutoGripForMode(mode) {
+  for (const side of ['L', 'R']) { autoGripState[side] = null; agApplySide(side); }
+  for (const desc of currentPropDescriptors()) {
+    for (const side of ['L', 'R']) {
+      const st = autoGripSaved[`${mode}|${desc.id}|${side}`] || autoGripSaved[`extra|${desc.id}|${side}`];
+      if (st && desc.id === st.propId) { autoGripState[side] = st; agApplySide(side); }
+    }
+  }
+  updateAutoGripStatus();
+}
+function runAutoGrip() {
+  const el = document.getElementById('autoGripStatus');
+  const desc = selectedPropDescriptor();
+  if (!desc) { el.textContent = '先選取一個道具。'; return; }
+  let attachMode = (activeCustom && isEditingAtKeyframe())
+    ? gripStateFromUI().mode : propAttachState(desc)?.mode;
+  let sides = attachMode === 'left' ? ['L'] : attachMode === 'right' ? ['R']
+    : attachMode === 'both' ? ['L', 'R'] : null;
+  if (!sides) {
+    // Built-in lift modes hold their prop parametrically: the box
+    // is hooked by both hands, the kettlebell by the gripping hand.
+    if (desc.builtin && currentMode === 'SquatLift' || desc.builtin && currentMode === 'WrongLift')
+      sides = ['L', 'R'];
+    else if (desc.builtin && currentMode === 'Deadlift') sides = ['L', 'R'];
+    else if (desc.builtin && currentMode === 'GolfersLift') sides = ['R'];
+    if (!sides) { el.textContent = '先把上方「握持」設為附著左手、右手或雙手，再按自動抓握。'; return; }
+  }
+  if (activeCustom && activeCustom === editingCustom && !isEditingAtKeyframe())
+    insertKeyframeAtCurrentTime();
+  const typeSel = document.getElementById('autoGripType').value;
+  const resolved = typeSel === 'auto' ? (desc.type === 'box' ? 'hook' : 'wrap') : typeSel;
+  const summary = [];
+  for (const side of sides) {
+    const H = agBuildHand(side);
+    const target = agTargetFor(desc, side);
+    if (!H || !target) { summary.push(`${side === 'L' ? '左' : '右'}手：無法取得道具形狀`); continue; }
+    const sdf = agSdfFor(target);
+    const pose = agSolveGrip(H, sdf, resolved);
+    const metrics = agMeasure(H, pose, sdf);
+    autoGripState[side] = { pose, gripType: resolved, propId: desc.id, metrics };
+    agApplySide(side);
+    summary.push(`${side === 'L' ? '左' : '右'}手（${target.label}，${AG_TYPE_LABELS[resolved]}）：` +
+      `指尖間隙 ${metrics.digits.map(d => `${d.name} ${d.tipGapMm}`).join('、')} mm，` +
+      `最大穿入 ${metrics.maxPenMm} mm，全指預彎 ${pose.preBendDeg}°`);
+  }
+  updateAutoGripStatus();
+  if (activeCustom && isEditingAtKeyframe()) forceWriteback();
+  else if (!activeCustom) { saveAutoGripForCurrent(desc, sides); persistAutoGripSaved(); }
+  status.textContent = `自動抓握完成：${summary.join('；')}`;
+}
+function clearAutoGrip() {
+  const desc = selectedPropDescriptor();
+  for (const side of ['L', 'R']) {
+    if (!desc || autoGripState[side]?.propId === desc.id) {
+      autoGripState[side] = null; agApplySide(side);
+    }
+  }
+  if (desc) for (const k of Object.keys(autoGripSaved))
+    if (k.endsWith(`|${desc.id}|L`) || k.endsWith(`|${desc.id}|R`)) delete autoGripSaved[k];
+  persistAutoGripSaved();
+  updateAutoGripStatus();
+  if (activeCustom && isEditingAtKeyframe()) forceWriteback();
+  status.textContent = '已清除自動抓握，手指回到滑桿控制。';
+}
+
 function collisionCheck() {
   // Simplified capsule-segment distances between major bones
   // (real-time on iPad): femur-pelvis, humerus-ribcage,
@@ -4764,7 +5347,8 @@ function capturePose() {
     // Legacy mirrors of the first prop for older readers.
     propOffset: main ? propsState[main.id].offset : { x:0, y:0, z:0 },
     attach: main ? propsState[main.id].attach : defaultAttach(),
-    propTransform: main ? propsState[main.id].transform : null
+    propTransform: main ? propsState[main.id].transform : null,
+    fingerGrip: JSON.parse(JSON.stringify(autoGripState))
   };
 }
 function applyCustomPose(action, time) {
@@ -4861,6 +5445,16 @@ function applyCustomPose(action, time) {
     }
   }
   poseAttachState = action.props?.[0] ? posePropStates[action.props[0].id]?.attach : null;
+  // AutoGrip results switch discretely at keyframes, like prop
+  // attachment: the target keyframe's recorded grip wins.
+  const fgPose = (time >= b.time ? b.pose : a.pose).fingerGrip || null;
+  for (const side of ['L', 'R']) {
+    const want = fgPose?.[side] || null;
+    if (JSON.stringify(want) !== JSON.stringify(autoGripState[side])) {
+      autoGripState[side] = want;
+      agApplySide(side);
+    }
+  }
   if (!isEditingAtKeyframe()) { propAdjust = nextAdjust; syncPropAdjustUI(); }
   document.getElementById('timeLabel').textContent = `${time.toFixed(1)} 秒`;
 }
@@ -5001,6 +5595,9 @@ function setKeyframeTime(kf, time) {
   renderEditor();
 }
 function enterEditSession(kf) {
+  autoGripState = { L: kf.pose.fingerGrip?.L || null, R: kf.pose.fingerGrip?.R || null };
+  agApplySide('L'); agApplySide('R');
+  updateAutoGripStatus();
   editSession = { kf,
     baseTweaks: normalizeTweaks(kf.pose.tweaks || {}),
     baseBoneOffsets: new Map(Object.entries(kf.pose.boneOffsets || {})
@@ -5050,7 +5647,8 @@ function writebackEditSession() {
     prop: main?.type || 'none', propsState,
     propOffset: main ? propsState[main.id].offset : { x:0, y:0, z:0 },
     attach: main ? propsState[main.id].attach : defaultAttach(),
-    propTransform: main ? propsState[main.id].transform : null };
+    propTransform: main ? propsState[main.id].transform : null,
+    fingerGrip: JSON.parse(JSON.stringify(autoGripState)) };
   editSession.baseTweaks = { ...tweaks };
   editSession.baseBoneOffsets = new Map([...boneOffsets].map(([n, q]) => [n, q.clone()]));
   editDirty = false;
@@ -5097,7 +5695,8 @@ function insertKeyframeAtCurrentTime() {
     prop: main?.type || 'none', propsState,
     propOffset: main ? propsState[main.id].offset : { x:0, y:0, z:0 },
     attach: main ? propsState[main.id].attach : defaultAttach(),
-    propTransform: main ? propsState[main.id].transform : null } };
+    propTransform: main ? propsState[main.id].transform : null,
+    fingerGrip: JSON.parse(JSON.stringify(autoGripState)) } };
   draft.keyframes.push(kf);
   enforceKeyframeSpacing();
   selectedKeyframe = draft.keyframes.indexOf(kf);
@@ -5155,6 +5754,9 @@ function selectKeyframe(i) {
   status.textContent = `擺好第 ${i + 1} 個關鍵姿勢後，按「記錄此姿勢」。`;
 }
 function setCustomMode(action, useAsDraft = false) {
+  autoGripState = { L: null, R: null };
+  agApplySide('L'); agApplySide('R');
+  updateAutoGripStatus();
   propContext = 'custom';
   playDirection = 1;
   editingCustom = normalizeCustomAction(useAsDraft ? action : JSON.parse(JSON.stringify(action)));
@@ -5415,7 +6017,7 @@ function setMode(mode, keepTime = true, opts = {}) {
   editSession = null;
   document.getElementById('scrub').max = 5;
   currentMode = mode;
-  if (!opts.skipPropLoad) loadBuiltinPropState(mode);
+  if (!opts.skipPropLoad) { loadBuiltinPropState(mode); restoreAutoGripForMode(mode); }
   document.querySelectorAll('#modes button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
   const pitchPanel = document.getElementById('pitchPanel');
   if (pitchPanel) pitchPanel.hidden = mode !== 'BaseballPitch';
@@ -6355,6 +6957,14 @@ for (const [, key, inputId, labelId, unit] of TWEAK_DEFS) {
     else clearLimbHighlight();  // slider back to zero: highlight off
     if (activeCustom && activeCustom === editingCustom && !isEditingAtKeyframe())
       insertKeyframeAtCurrentTime(); // adjust here -> keyframe here
+    if (key.startsWith('fingerDeg')) {
+      const sd = key.endsWith('L') ? 'L' : 'R';
+      const sds = (pair && document.getElementById('tweakSync').checked) ? ['L', 'R'] : [sd];
+      for (const s2 of sds) if (autoGripState[s2]) {
+        autoGripState[s2] = null; agApplySide(s2);
+      }
+      updateAutoGripStatus();
+    }
     tweaks[key] = value;
     document.getElementById(labelId).textContent = `${value}${unit}`;
     if (synced) {
@@ -6580,6 +7190,8 @@ for (const id of ['gripX','gripY','gripZ','gripRotX','gripRotY','gripRotZ',
     if (isEditingAtKeyframe()) editDirty = true;
   });
 }
+document.getElementById('autoGripRun').addEventListener('click', runAutoGrip);
+document.getElementById('autoGripClear').addEventListener('click', clearAutoGrip);
 document.getElementById('gripFromCurrent').addEventListener('click', () => {
   const mode = document.getElementById('gripMode').value;
   if (mode === 'none') { status.textContent = '先選擇附著左手／右手／雙手中心。'; return; }
@@ -7103,6 +7715,7 @@ function animate() {
   renderer.render(scene, camera);
   if (model && !window.__recordReady) window.__recordReady = true;
 }
+
 animate();
 </script>
 </body>

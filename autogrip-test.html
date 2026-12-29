@@ -41,10 +41,27 @@ const PEN_TOL = 0.001; // relief target: <=1 mm penetration      // tolerated pe
 const STEP = 2;              // solver step, degrees
 const DIGIT_NAMES = ['拇指','食指','中指','無名指','小指'];
 const JOINT_NAMES = ['MCP','PIP','DIP'];
-const LIMITS = d => d === 0 ? [0, 55, 80, 0] : [0, 100, 110, 80]; // per level 1..3
+const LIMITS = d => d === 0 ? [0, 45, 55, 80] : [0, 100, 110, 80]; // per level 1..3 (thumb L1 = CMC)
 
 // ---------- segment classification: verbatim copy from index.html ----------
 function classifyHandSegments(handMesh, side) {
+  // The hand is one merged geometry of separate bones (8 carpals,
+  // 5 metacarpals, 14 phalanges) plus tiny fragment components.
+  // Split by connectivity so finger curl can rotate each phalanx
+  // rigidly about its joint (MCP/PIP/DIP) instead of bending
+  // vertices, which stretched triangles into blade artifacts.
+  // Hand-local frame: -Z distal (fingertips z=-0.171), +Y palmar,
+  // X mediolateral (thumb at sx*x > 0.034, sx = +1 R / -1 L).
+  //
+  // 2026-12-29 rework: levels are assigned by per-digit ordering
+  // (proximal -> distal along the ray) instead of absolute z bands.
+  // The z bands merged the pinky middle phalanx into the proximal
+  // level (short rays never reach the level-2 band) and left the
+  // first metacarpal in the static palm, so the thumb had no CMC
+  // joint and its flexion arc started at the MCP joint, leaving
+  // the thumb tip 7-16 mm short of cylindrical grips. Now the
+  // thumb metacarpal is its own level-1 segment rotating at the
+  // CMC joint (trapezium), with a composite opposition axis.
   const sx = side === 'R' ? 1 : -1;
   const pos = handMesh.geometry.attributes.position;
   const idx = handMesh.geometry.index?.array || [];
@@ -64,49 +81,99 @@ function classifyHandSegments(handMesh, side) {
       for (const w of adj[v]) if (compOf[w] < 0) { compOf[w] = id; stack.push(w); }
     }
     const ctr = new THREE.Vector3();
-    let zMax = -Infinity;
+    let zMax = -Infinity, zMin = Infinity;
     for (const v of verts) {
       ctr.x += pos.getX(v); ctr.y += pos.getY(v); ctr.z += pos.getZ(v);
-      zMax = Math.max(zMax, pos.getZ(v));
+      zMax = Math.max(zMax, pos.getZ(v)); zMin = Math.min(zMin, pos.getZ(v));
     }
     ctr.divideScalar(verts.length);
+    // Joint pivot = centroid of the proximal slice of the bone.
     const pivot = new THREE.Vector3(); let pn = 0;
     for (const v of verts) if (pos.getZ(v) > zMax - 0.006) {
       pivot.x += pos.getX(v); pivot.y += pos.getY(v); pivot.z += pos.getZ(v); pn++;
     }
     if (pn) pivot.divideScalar(pn);
-    comps.push({ verts, ctr, pivot, digit: -1, level: 0 });
+    comps.push({ verts, ctr, pivot, zMin, zMax, digit: -1, level: 0 });
   }
   const digitOf = u => u > 0.034 ? 0 : u > 0.008 ? 1 : u > -0.008 ? 2 : u > -0.03 ? 3 : 4;
-  for (const c of comps) {
-    if (c.verts.length < 30) continue;
-    const u = sx * c.ctr.x;
-    c.digit = digitOf(u);
-    if (c.ctr.z > -0.062) c.level = 0;
-    else if (c.digit === 0) c.level = c.ctr.z > -0.085 ? 1 : 2;
-    else c.level = c.ctr.z > -0.12 ? 1 : c.ctr.z > -0.148 ? 2 : 3;
-    if (c.level === 0) c.digit = -1;
-  }
   const bones = comps.filter(c => c.verts.length >= 30);
+  for (const c of bones) c.digitCand = digitOf(sx * c.ctr.x);
+  // Fingers: phalanx candidates sit distal to the metacarpals
+  // (ctr.z <= -0.062); order them proximal -> distal along the ray.
+  for (let d = 1; d <= 4; d++) {
+    bones.filter(c => c.digitCand === d && c.ctr.z <= -0.062)
+      .sort((a, b) => b.ctr.z - a.ctr.z)
+      .forEach((c, i) => { if (i < 3) { c.digit = d; c.level = i + 1; } });
+  }
+  // Thumb: the two phalanges become levels 2/3; the first
+  // metacarpal (the one elongated bone on the thumb ray proximal
+  // to the phalanges, z extent >= 30 mm; carpals are compact)
+  // becomes level 1, rotating at the CMC joint.
+  const tcand = bones.filter(c => c.digitCand === 0);
+  tcand.filter(c => c.ctr.z <= -0.062)
+    .sort((a, b) => b.ctr.z - a.ctr.z)
+    .forEach((c, i) => { if (i < 2) { c.digit = 0; c.level = i + 2; } });
+  const tmeta = tcand
+    .filter(c => c.ctr.z > -0.062 && c.zMax - c.zMin >= 0.03)
+    .sort((a, b) => (b.zMax - b.zMin) - (a.zMax - a.zMin))[0];
+  if (tmeta) { tmeta.digit = 0; tmeta.level = 1; }
+  // Fragments (and any unexpected unassigned bone) rigidly follow
+  // the nearest assigned bone when they lie within that bone's own
+  // extent plus a small margin (distal tuft / nail fragments sit
+  // ~12 mm from their phalanx centroid, sesamoids hug the MCP
+  // joints); palm fragments farther away stay with the palm.
+  const assigned = bones.filter(c => c.digit >= 0);
+  for (const b of assigned) {
+    b.span = 0;
+    for (const v of b.verts) {
+      const p = new THREE.Vector3(pos.getX(v), pos.getY(v), pos.getZ(v));
+      b.span = Math.max(b.span, p.distanceTo(b.ctr));
+    }
+  }
   for (const c of comps) {
-    if (c.verts.length >= 30) continue;
+    if (c.digit >= 0) continue;
     let best = null, bd = Infinity;
-    for (const b of bones) {
-      const d = c.ctr.distanceToSquared(b.ctr);
+    for (const b of assigned) {
+      const d = c.ctr.distanceTo(b.ctr) - b.span;
       if (d < bd) { bd = d; best = b; }
     }
-    if (best) { c.digit = best.digit; c.level = best.level; }
+    if (best && bd < 0.004) { c.digit = best.digit; c.level = best.level; }
   }
+  // Per-digit joint pivots from the classified phalanges. For the
+  // thumb, the level-1 pivot is the metacarpal base slice centroid,
+  // i.e. the CMC joint location at the trapezium.
   const pivots = {};
   for (const c of bones) {
     if (c.level === 0) continue;
     const key = `${c.digit}:${c.level}`;
     if (!pivots[key]) pivots[key] = c.pivot;
   }
+  // CMC opposition axis: rotating the metacarpal about this axis
+  // moves the thumb tip palmarward and toward the midline, with an
+  // axial (pronation) component along the metacarpal itself. The
+  // axis is derived from the actual CMC->MCP direction so the tip
+  // velocity has a positive component along the desired direction.
+  let cmcAxis = null;
+  if (pivots['0:1'] && pivots['0:2']) {
+    const dir = pivots['0:2'].clone().sub(pivots['0:1']).normalize();
+    // Desired tip travel is midline-dominant with a modest palmar
+    // component: an offline grid search over axis parameters showed
+    // a palmar-dominant axis caps the thumb tip ~7 mm short of a
+    // cross-palm bar, while this direction lets the CMC swing alone
+    // carry the tip onto the bar surface.
+    const desired = new THREE.Vector3(-sx * 0.92, 0.28, -0.28).normalize();
+    const ax = new THREE.Vector3().crossVectors(dir, desired).addScaledVector(dir, 0.25);
+    if (ax.lengthSq() > 1e-6) {
+      ax.normalize();
+      const vel = new THREE.Vector3().crossVectors(ax, dir);
+      if (vel.dot(desired) < 0) ax.negate();
+      cmcAxis = ax;
+    }
+  }
   const vertexSeg = new Array(pos.count);
   for (const c of comps)
     for (const v of c.verts) vertexSeg[v] = { digit: c.digit, level: c.level };
-  return { vertexSeg, pivots, comps,
+  return { vertexSeg, pivots, comps, cmcAxis,
     componentCount: comps.length, boneCount: bones.length };
 }
 
@@ -132,11 +199,9 @@ const objMats = {
   ball:       new THREE.MeshStandardMaterial({ color: 0xc65a1e, roughness: 0.55, metalness: 0.0 }),
   boxedge:    new THREE.MeshStandardMaterial({ color: 0x8a6b42, roughness: 0.8,  metalness: 0.0 }),
 };
-// forearm proxy (context only, clearly a simple tapered cylinder)
-const forearm = new THREE.Mesh(
-  new THREE.CylinderGeometry(0.026, 0.034, 0.22, 20),
-  new THREE.MeshStandardMaterial({ color: 0xcfc5ae, roughness: 0.7 }));
-forearm.rotation.x = Math.PI / 2; forearm.position.set(0, 0.002, 0.10); forearm.scale.set(1, 1.18, 1);
+// Real radius/ulna meshes from the same GLB are added after load
+// (positioned by their world transform relative to the hand), so
+// screenshots show the actual forearm bones, not a proxy.
 // (added to anchorGroup after load)
 
 // ---------- hand data ----------
@@ -146,9 +211,8 @@ function buildHandData(mesh, side) {
   const pos = mesh.geometry.attributes.position;
   const digits = [];
   for (let d = 0; d < 5; d++) {
-    // Levels actually present in the classification (the pinky distal
-    // phalanx is merged into level 2 by the z thresholds in the source
-    // classifier, so chains must follow the pivots that really exist).
+    // Levels present in the classification (per-digit ordering:
+    // every digit has 3 segments; thumb L1 is the metacarpal/CMC).
     const pivots = [], radii = [];
     let maxLevel = 0;
     for (let lv = 1; lv <= 3; lv++) if (segments.pivots[`${d}:${lv}`]) maxLevel = lv;
@@ -186,13 +250,17 @@ function rotAbout(pivot, axis, deg) {
 }
 function digitMats(d, angles, thumbTilt) {
   const sx = 1; // R hand
-  const axis = d === 0
+  const flexAxis = d === 0
     ? new THREE.Vector3(1, 0, sx * thumbTilt).normalize()
     : new THREE.Vector3(1, 0, 0);
   const mats = [new THREE.Matrix4()];
   let cum = new THREE.Matrix4();
   for (let lv = 1; lv <= 3; lv++) {
     const pivot = hand.digits[d].pivots[lv];
+    // Thumb level 1 = first metacarpal at the CMC joint, rotating
+    // about the composite opposition axis from the classifier.
+    const axis = (d === 0 && lv === 1 && hand.segments.cmcAxis)
+      ? hand.segments.cmcAxis : flexAxis;
     if (pivot && angles[lv]) cum = cum.clone().multiply(rotAbout(pivot, axis, angles[lv]));
     mats[lv] = cum;
   }
@@ -252,6 +320,21 @@ const segGap = (seg, sdf) => segMinSdf(seg, sdf) - seg.r;      // >0 clear, <0 p
 const segPen = (seg, sdf) => Math.max(0, -segGap(seg, sdf));
 
 // ---------- solver ----------
+function relieveDigit(d, angles, thumbTilt, sdf) {
+  // penetration relief: back off distal->proximal until within tolerance
+  const D = hand.digits[d];
+  const penOf = a => Math.max(...digitChain(d, a, thumbTilt).segs.map(s => segPen(s, sdf)));
+  for (let it = 0; it < 240 && penOf(angles) > PEN_TOL; it++) {
+    let done = false;
+    for (let lv = D.maxLevel; lv >= 1 && !done; lv--) {
+      if (angles[lv] <= 0) continue;
+      const trial = angles.slice(); trial[lv] -= 1;
+      if (penOf(trial) < penOf(angles)) { angles[lv] = trial[lv]; done = true; }
+    }
+    if (!done) break;
+  }
+  return angles;
+}
 function solveDigit(d, sdf, thumbTilt) {
   const D = hand.digits[d], lim = LIMITS(d);
   const angles = [0, 0, 0, 0];
@@ -263,10 +346,15 @@ function solveDigit(d, sdf, thumbTilt) {
     const ch = digitChain(d, a, thumbTilt);
     return sdf(ch.tip) - (D.radii[D.maxLevel] || 0.005);
   };
+  // Already in contact at rest (e.g. the thumb lying against a fat
+  // bottle): moving off in search of segment contact only loses
+  // the contact, so leave the digit where it is.
+  if (tipGapOf(angles) <= GAP) return angles;
   for (let lv = 1; lv <= D.maxLevel; lv++) {
-    let prevGap = segGap(digitChain(d, angles, thumbTilt).segs.find(s => s.level === lv), sdf);
-    let minTip = tipGapOf(angles);
+    let prevSegGap = segGap(digitChain(d, angles, thumbTilt).segs.find(s => s.level === lv), sdf);
+    let bestTip = tipGapOf(angles);
     const basePen = penOf(angles);
+    let stall = 0;
     while (angles[lv] + STEP <= lim[lv]) {
       const trial = angles.slice(); trial[lv] += STEP;
       const { segs } = digitChain(d, trial, thumbTilt);
@@ -274,27 +362,19 @@ function solveDigit(d, sdf, thumbTilt) {
       if (Math.max(...segs.map(s => segPen(s, sdf))) > basePen + 0.0008) break;
       const my = segs.find(s => s.level === lv);
       const g = segGap(my, sdf), tg = tipGapOf(trial);
-      // stop if this phalanx starts moving away from the surface, or the
-      // fingertip has receded >1.5 mm from its closest approach so far
-      // (prevents empty curling to the limit, allows the thumb's
-      // opposition swing which first moves sideways)
-      if (g > prevGap + 0.0002) break;
-      if (tg > minTip + 0.0015 && tg > GAP) break;
-      angles[lv] = trial[lv]; prevGap = g; minTip = Math.min(minTip, tg);
-      if (g <= GAP) break; // this phalanx reached the surface
+      // Progress = this segment closing on the surface OR the
+      // fingertip closing on it. Proximal segments far from the
+      // object (thumb metacarpal at the CMC joint) barely change
+      // their own gap while the tip swings in, so the tip term is
+      // what carries them; distal segments are carried by both.
+      const progress = (prevSegGap - g) + (bestTip - tg);
+      angles[lv] = trial[lv];
+      prevSegGap = g; bestTip = Math.min(bestTip, tg);
+      if (g <= GAP || tg <= GAP) break; // contact reached
+      if (progress < 0.00005) { if (++stall >= 2) break; } else stall = 0;
     }
   }
-  // penetration relief: back off distal->proximal until within tolerance
-  for (let it = 0; it < 240 && penOf(angles) > PEN_TOL; it++) {
-    let done = false;
-    for (let lv = D.maxLevel; lv >= 1 && !done; lv--) {
-      if (angles[lv] <= 0) continue;
-      const trial = angles.slice(); trial[lv] -= 1;
-      if (penOf(trial) < penOf(angles)) { angles[lv] = trial[lv]; done = true; }
-    }
-    if (!done) break;
-  }
-  return angles;
+  return relieveDigit(d, angles, thumbTilt, sdf);
 }
 function solveGrip(def) {
   const pose = { angles: [], thumbTilt: 0.55 };
@@ -312,7 +392,9 @@ function solveGrip(def) {
     }
     pose.thumbTilt = best.tilt; pose.angles[0] = best.angles;
   } else {
-    pose.angles[0] = [0, 8, 10, 0]; // hook grip: thumb rests, not wrapping
+    // hook grip: thumb rests (slight MCP/IP flexion, no CMC swing),
+    // relieved against the object so it cannot end up inside it
+    pose.angles[0] = relieveDigit(0, [0, 0, 6, 8], pose.thumbTilt, def.sdf);
   }
   for (let d = 1; d < 5; d++) pose.angles[d] = solveDigit(d, def.sdf, pose.thumbTilt);
   return pose;
@@ -334,10 +416,10 @@ function measure(pose, sdf) {
   out.maxPenMm = Math.round(out.maxPenMm * 10) / 10;
   return out;
 }
-const legacyPose = pct => { // old fixed-% preset from applyFingerCurl
+const legacyPose = pct => { // fixed-% preset from applyFingerCurl (current main-app mapping)
   const c = pct / 100, angles = [];
   for (let d = 0; d < 5; d++)
-    angles[d] = d === 0 ? [0, c * 50, c * 70, 0] : [0, c * 80, c * 100, c * 70];
+    angles[d] = d === 0 ? [0, c * 20, c * 50, c * 70] : [0, c * 80, c * 100, c * 70];
   return { angles, thumbTilt: 0.55 };
 };
 
@@ -477,7 +559,19 @@ new GLTFLoader().load('exports/spine_lifting_3d.glb', gltf => {
   anchorGroup = new THREE.Group();
   mesh.matrixWorld.decompose(anchorGroup.position, anchorGroup.quaternion, anchorGroup.scale);
   scene.add(anchorGroup);
-  anchorGroup.add(forearm);
+  // Real radius + ulna, placed by their world transform relative
+  // to the hand mesh so they sit exactly where the model puts them.
+  const handWorldInv = mesh.matrixWorld.clone().invert();
+  for (const nm of ['Skeleton_Forearm_R_radius', 'Skeleton_Forearm_R_ulna']) {
+    let fm = null;
+    gltf.scene.traverse(o => { if (o.name === nm && o.isMesh) fm = o; });
+    if (!fm) continue;
+    const rel = handWorldInv.clone().multiply(fm.matrixWorld);
+    const m2 = new THREE.Mesh(fm.geometry, boneMat);
+    m2.matrixAutoUpdate = false;
+    m2.matrix.copy(rel);
+    anchorGroup.add(m2);
+  }
   hand = buildHandData(mesh, 'R');
   buildGrips();
   window.__setGrip('kettlebell');
