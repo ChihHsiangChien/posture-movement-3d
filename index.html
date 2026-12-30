@@ -1984,7 +1984,13 @@ function applyPosture() {
   undoPosture();
   if (!model) return;
   const prm = postureParams();
-  const standActive = currentMode === 'StandPose';
+  // A custom action's baked pose already contains the stand overlay
+  // (captureStandingPose snapshots it into the keyframe bones), so
+  // re-applying it while a custom action is active stacks the elbow
+  // -51 deg a second time: the new-file first keyframe read -55 deg
+  // of elbow hyperextension (forearm bent backwards) instead of the
+  // standing -5 deg. Same guard as pronationDegFor's standPron.
+  const standActive = !activeCustom && currentMode === 'StandPose';
   const pitchActive = currentMode === 'BaseballPitch';
   const mocapActive = pitchActive || currentMode === 'Walking'
     || currentMode === 'Running' || currentMode === 'CounterMovementJump';
