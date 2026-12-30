@@ -3642,7 +3642,19 @@ function undoPronation() {
 // flexion + deviation + pronation offset (sliders add on top)
 // lays the palm flat on the box side for the whole lift.
 const GRIP_WRIST_DEFAULT = { flex: 25, dev: 0, pronation: 15 };
+// Standing wrist default for StandPose: the baked model hand is
+// pitched ~53 deg off the forearm, so with only the stand pronation
+// (-65 deg) applied the palm ended up facing DOWN (palm normal
+// [0.07,-0.92,0.40]). A constant +60 deg wrist-flex offset cancels
+// the baked pitch: measured palm normal [0.01,-0.11,0.99], i.e.
+// palms forward (anterior, +Z) within ~6 deg, fingers pointing
+// down, metacarpals ~7 deg off the forearm line. (Flex 65 makes
+// the palm exactly forward but bends the wrist ~12 deg; 60 is the
+// measured compromise.) Pronation stays 0 here: the stand pronation
+// is folded in separately via pronationDegFor's standPron.
+const STAND_WRIST_DEFAULT = { flex: 60, dev: 0, pronation: 0 };
 function gripWristDefault() {
+  if (!activeCustom && currentMode === 'StandPose') return STAND_WRIST_DEFAULT;
   return (!activeCustom && (currentMode === 'SquatLift' || currentMode === 'WrongLift'))
     ? GRIP_WRIST_DEFAULT : { flex: 0, dev: 0, pronation: 0 };
 }
